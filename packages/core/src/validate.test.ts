@@ -39,11 +39,11 @@ describe('validateDay: valid days', () => {
   });
 
   it('idli at breakfast does not use the rice slot; sambar thali on rice; omelette dinner', () => {
-    expect(validateDay(day(solo('idli', 'breakfast'), thali('sambar', 'beans-poriyal', 'plain-rice'), solo('masala-omelette', 'dinner')), household, cat)).toEqual([]);
+    expect(validateDay(day(solo('idli', 'breakfast'), thali('sambar', 'goan-egg-curry', 'plain-rice'), solo('masala-omelette', 'dinner')), household, cat)).toEqual([]);
   });
 
   it('a gravy sabzi may sit on the thali base when it suits it; a dry sabzi goes with either', () => {
-    expect(validateDay(day(undefined, thali('dal-tadka', 'chicken-curry', 'plain-rice'), leftovers), LD, cat)).toEqual([]);
+    expect(validateDay(day(undefined, thali('dal-tadka', 'goan-egg-curry', 'plain-rice'), leftovers), LD, cat)).toEqual([]);
     expect(validateDay(day(undefined, thali('dal-tadka', 'bhindi-masala', 'plain-rice'), leftovers), LD, cat)).toEqual([]);
   });
 
@@ -141,7 +141,20 @@ describe('validateDay: one main session a day', () => {
     const d = day(undefined, thali('sambar', 'beans-poriyal', 'plain-rice'), solo('curd-rice', 'dinner'));
     expect(validateDay(d, { ...LD, cuisines: ['south'] }, cat)).toEqual([]);
     expect(validateDay(d, { ...LD, cuisines: ['north'], food_region: 'rice_led' }, cat)).toEqual([]);
-    expect(codes(validateDay(d, LD, cat))).toEqual(['multiple_rice_meals']);
+    expect(codes(validateDay(d, LD, cat))).toEqual(['multiple_rice_meals', 'dry_sabzi_not_carried']);
+  });
+
+  it('carries a dry sabzi at a rice lunch forward to dinner: it is cooked for the evening rotis', () => {
+    const lunch = thali('dal-tadka', 'aloo-gobi', 'plain-rice');
+    expect(validateDay(day(undefined, lunch, plate('aloo-gobi')), LD, cat)).toEqual([]);
+    expect(validateDay(day(undefined, lunch, leftovers), LD, cat)).toEqual([]); // the leftovers night eats it
+    expect(validateDay(day(undefined, lunch, plate('egg-bhurji')), LD, cat))
+      .toEqual([{ code: 'dry_sabzi_not_carried', dish_id: 'aloo-gobi' }]);
+    // A gravy sabzi at a rice lunch, or a dry one at a roti lunch, may be followed by a quick dish.
+    expect(validateDay(day(undefined, thali('dal-tadka', 'goan-egg-curry', 'plain-rice'), solo('masala-omelette', 'dinner')), LD, cat)).toEqual([]);
+    expect(validateDay(day(undefined, thali('dal-tadka', 'aloo-gobi'), plate('egg-bhurji')), LD, cat)).toEqual([]);
+    // Rice-led: poriyal with sambar-rice is the meal itself, not a roti dish in waiting.
+    expect(validateDay(day(undefined, thali('sambar', 'beans-poriyal', 'plain-rice'), solo('masala-omelette', 'dinner')), { ...LD, cuisines: ['south'] }, cat)).toEqual([]);
   });
 
   it('rejects dal, two sabzis and a dinner dish: a fresh dinner after a thali is not a second sabzi', () => {
@@ -165,7 +178,7 @@ describe('validateDay: one main session a day', () => {
   });
 
   it('only the thali sabzi may be carried forward: never the dal', () => {
-    expect(validateDay(day(undefined, thali('dal-tadka', 'aloo-gobi', 'plain-rice'), plate('dal-tadka')), LD, cat))
+    expect(validateDay(day(undefined, thali('dal-tadka', 'goan-egg-curry', 'plain-rice'), plate('dal-tadka')), LD, cat))
       .toEqual([{ code: 'dish_repeated_in_day', dish_id: 'dal-tadka', slots: ['lunch', 'dinner'] }]);
   });
 
@@ -245,7 +258,7 @@ describe('validateWeek', () => {
     expect(validateWeek({ week_of: '2026-12-28', days: swapped.map(good) }, household, cat).map((v) => v.code))
       .toEqual(['date_out_of_sequence', 'date_out_of_sequence']);
     const days = dates.map(good);
-    days[3] = day(solo('kanda-poha', 'breakfast'), thali('dal-tadka', 'jeera-aloo', 'plain-rice'), solo('egg-fried-rice', 'dinner'), dates[3]);
+    days[3] = day(solo('kanda-poha', 'breakfast'), thali('dal-tadka', 'goan-egg-curry', 'plain-rice'), solo('egg-fried-rice', 'dinner'), dates[3]);
     expect(validateWeek({ week_of: '2026-12-28', days }, household, cat))
       .toEqual([{ code: 'day', date: '2026-12-31', violations: [{ code: 'multiple_rice_meals', slots: ['lunch', 'dinner'] }] }]);
   });

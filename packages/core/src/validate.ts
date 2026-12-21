@@ -31,6 +31,7 @@ export type DayViolation =
   | { code: 'multiple_dals'; dish_ids: string[] }                           // one dal a day, one session
   | { code: 'dinner_not_quick'; dish_id: string; prep_mins: number }        // fresh dinner after a thali
   | { code: 'second_sabzi'; dish_id: string }                               // a second vegetable sabzi after a thali
+  | { code: 'dry_sabzi_not_carried'; dish_id: string }                      // rice lunch with a dry sabzi, and dinner isn't that sabzi on roti
   | { code: 'cook_time_exceeded'; minutes: number }
   | { code: 'dish_repeated_in_day'; dish_id: string; slots: MealSlot[] }   // only a carried-forward sabzi may repeat
   | { code: 'vegetable_repeated_in_day'; family: string; dish_ids: string[] }; // patta gobhi at lunch, gobhi paratha at dinner
@@ -150,6 +151,10 @@ function validateMeal(slot: MealSlot, meal: Meal, date: string, household: House
  *  - lunch + dinner cooking fits COOK_MINS_CAP
  *  - no dish twice in a day, except the thali sabzi carried forward to dinner
  *  - no vegetable family leading two dishes in a day (patta gobhi, then gobhi paratha). Snacks aside.
+ *  - a dry sabzi at a rice thali lunch carries forward to dinner: dry sabzi is roti food, so at a
+ *    dal-chawal lunch it is really cooked for the evening rotis. Dinner is that sabzi (on roti, since a
+ *    dry dish never goes on rice) or the leftovers night, which eats it. Not in rice-led households,
+ *    where poriyal or thoran with rice is the meal itself.
  */
 export function validateDay(day: Day, household: Household, catalogue: Catalogue): DayViolation[] {
   const out: DayViolation[] = [];
@@ -197,6 +202,11 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
       if (isVegetableSabzi(d)) out.push({ code: 'second_sabzi', dish_id: id });
     }
   }
+
+  const lunch = day.meals.lunch;
+  if (lunch?.shape === 'thali' && dinner && dinner.shape !== 'leftovers' && cerealRegime(household) !== 'rice_led' &&
+    catalogue.bases.get(lunch.base_id)?.kind === 'rice' && catalogue.dishes.get(lunch.sabzi_id)!.texture === 'dry' &&
+    !isCarriedForward(day, 'dinner')) out.push({ code: 'dry_sabzi_not_carried', dish_id: lunch.sabzi_id });
 
   const minutes = cookMinutes(day, catalogue);
   if (minutes > COOK_MINS_CAP) out.push({ code: 'cook_time_exceeded', minutes });

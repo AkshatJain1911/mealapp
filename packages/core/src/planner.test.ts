@@ -7,7 +7,7 @@ import {
 } from './quantities';
 import { RICE_MEALS_PER_WEEK, cerealRegime, defaultDietFor, foodRegionFor, nonvegSittingsPerWeek } from './household';
 import {
-  EVERYDAY_DAL, HEAVY_DISHES_PER_WEEK, PANEER_SITTINGS_PER_WEEK, SABZI_GAP_DAYS, SNACK_DAYS_PER_WEEK, SNACK_FORM_DAYS_PER_WEEK,
+  DAL_GAP_DAYS, EFFORTFUL_BREAKFAST_MINS, EVERYDAY_DAL, HEAVY_DISHES_PER_WEEK, PANEER_SITTINGS_PER_WEEK, SABZI_GAP_DAYS, SNACK_DAYS_PER_WEEK, SNACK_FORM_DAYS_PER_WEEK,
   VARIETY_SITTINGS_PER_WEEK, dishPool, planWeek, varietiesOf,
 } from './planner';
 import { COOK_MINS_CAP, addDays, consumesRice, isCarriedForward, isVegetableSabzi, validateWeek } from './validate';
@@ -492,11 +492,53 @@ describe('planWeek', () => {
       }
     });
 
-    it('keeps paratha off most breakfasts', () => {
+    it('keeps paratha off most weekday breakfasts', () => {
       for (const { seed, r } of weeks) {
-        const parathas = r.week.days.filter((d) => /paratha|thepla/.test((d.meals.breakfast as { dish_id: string }).dish_id)).length;
-        expect(parathas, `seed ${seed}`).toBeLessThanOrEqual(2);
+        const parathas = r.week.days.slice(0, 5).filter((d) => /paratha|thepla/.test((d.meals.breakfast as { dish_id: string }).dish_id)).length;
+        expect(parathas, `seed ${seed}`).toBeLessThanOrEqual(1);
       }
+    });
+
+    it('gives weekends the effortful breakfasts (puri-aloo, stuffed paratha), weekdays the quick ones', () => {
+      const mins = (m: Meal) => mealDishIds(m).reduce((s, id) => s + dish(id).prep_mins, 0) +
+        (m.shape === 'plate' ? cat.bases.get(m.base_id)!.prep_mins : 0);
+      for (const { seed, r } of weeks) {
+        for (const d of r.week.days.slice(5)) expect(mins(d.meals.breakfast!), `seed ${seed} ${d.date}`).toBeGreaterThanOrEqual(EFFORTFUL_BREAKFAST_MINS);
+        const effortfulWeekdays = r.week.days.slice(0, 5).filter((d) => mins(d.meals.breakfast!) >= EFFORTFUL_BREAKFAST_MINS).length;
+        expect(effortfulWeekdays, `seed ${seed}`).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it('counts rava and vermicelli upma as one upma: at most twice a week', () => {
+      for (const { seed, r } of weeks) {
+        const upma = r.week.days.flatMap(dishIdsOf).filter((id) => varietiesOf(dish(id), cat).includes('sooji')).length;
+        expect(upma, `seed ${seed}`).toBeLessThanOrEqual(VARIETY_SITTINGS_PER_WEEK);
+      }
+    });
+
+    it('never cooks the same dal again within two days', () => {
+      for (const { seed, r } of weeks) {
+        const last = new Map<string, number>();
+        r.week.days.forEach((d, i) => {
+          for (const [slot, m] of Object.entries(d.meals) as [Meal['slot'], Meal][]) {
+            if (isCarriedForward(d, slot)) continue;
+            for (const id of mealDishIds(m)) {
+              if (dish(id).course !== 'dal') continue;
+              if (last.has(id)) expect(i - last.get(id)!, `seed ${seed}: ${id} on ${d.date}`).toBeGreaterThan(DAL_GAP_DAYS);
+              last.set(id, i);
+            }
+          }
+        });
+      }
+    });
+
+    it('carries a dry sabzi at a rice lunch forward to the dinner rotis', () => {
+      for (const { seed, r } of weeks)
+        for (const d of r.week.days) {
+          const l = d.meals.lunch;
+          if (l?.shape !== 'thali' || !consumesRice(l, cat) || dish(l.sabzi_id).texture !== 'dry' || d.meals.dinner?.shape === 'leftovers') continue;
+          expect(isCarriedForward(d, 'dinner'), `seed ${seed} ${d.date}`).toBe(true);
+        }
     });
   });
 

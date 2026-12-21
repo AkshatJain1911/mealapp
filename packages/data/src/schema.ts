@@ -26,8 +26,10 @@ export type VegDensity = 'leafy' | 'gourd' | 'root' | 'regular';
  *    dishes led by the same family are not served on one day.
  *  - pulses: moong dal and whole moong are "moong"; chana dal, kala chana and roasted chana are "chana".
  *    Pulses and non-staple grains count toward the weekly variety cap as a family.
+ *  - grains: rava and vermicelli are both "sooji" (vermicelli is made from it), so rava upma and
+ *    vermicelli upma are one upma as far as the week's variety goes.
  */
-export type IngredientFamily = 'gobhi' | 'saag' | 'moong' | 'chana';
+export type IngredientFamily = 'gobhi' | 'saag' | 'moong' | 'chana' | 'sooji';
 
 /**
  * How a batch quantity grows with the number of portions n:
@@ -55,7 +57,7 @@ export interface Ingredient {
   food_group: FoodGroup;
   /** Vegetables only. */
   veg_density?: VegDensity;
-  /** See IngredientFamily. Vegetables and pulses only. */
+  /** See IngredientFamily. Vegetables, pulses and non-staple grains only. */
   family?: IngredientFamily;
   /**
    * Eaten most days by design (atta, rice, idli-dosa batter, makki atta): exempt from the weekly variety

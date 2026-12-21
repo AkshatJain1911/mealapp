@@ -174,7 +174,7 @@ Source of truth is the code: `packages/data/src/schema.ts` (dataset) and `packag
 Ingredient    id, name, name_hi, category (staple|perishable|spice|dairy),
               cadence (monthly|weekly), base_unit (g|ml|piece), typical_pack_size,
               allergens[], protein_g_per_100 (per piece for 'piece'), volatile,
-              seasons? (winter|summer|monsoon; vegetables only), family? (gobhi|saag|moong|chana),
+              seasons? (winter|summer|monsoon; vegetables only), family? (gobhi|saag|moong|chana|sooji),
               everyday_staple? (atta, rice, makki atta, idli batter: exempt from the variety cap)
 PriceSeed     ingredient_id, provider_id ('estimate'), pack_size, pack_price_paise, as_of, source
 Base          id, name, name_hi, kind (rice|roti|puri|makki), prep_mins, ingredients[]
@@ -237,6 +237,10 @@ Week      week_of (Monday, IST), days: Day[7]
   dish. Lunch + dinner cooking within 120 minutes. No dish twice in a day, except the thali sabzi
   carried forward to dinner. No vegetable family leading two dishes in a day (patta gobhi at lunch,
   gobhi paratha at dinner): the lead vegetable is the largest one ≥ 40 g, grouped by `family`.
+  **A dry sabzi at a rice thali lunch must carry forward to dinner** (founder rule, Dec 2026): dry
+  sabzi is roti food, so at a dal-chawal lunch it is really cooked for the evening rotis. Dinner is
+  that sabzi on roti, or the leftovers night (which eats it). Not applied to rice-led households,
+  where poriyal or thoran with sambar-rice is the meal itself.
 - Lunch and dinner are linked by these rules, so the planner builds whole days, never lone meals.
 - How often rice appears depends on the household's cereal regime (see Consumption model). It is a
   weighting with a weekly target, never an exclusion.
@@ -365,13 +369,15 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
 
 - **Dal** appears at the thali most days. It is a constant: rotate the variety (toor, moong, masoor,
   chana with lauki, sambar, kootu, Gujarati dal, amti), not its presence. A dish is cooked on at most
-  2 days a week. Dal makhani is an occasion dish, outside the rotation (special days only).
+  2 days a week, and the same dal never within two days of itself (dal tadka Monday, Thursday at the
+  earliest); both relax together only when nothing else fits. Dal makhani is an occasion dish, outside the rotation (special days only).
 - **Toor/arhar is the everyday dal** and is weighted highest at the thali; moong, masoor, chana and
   urad rotate underneath it.
 - **Variety cap across all slots**: a pulse family (toor, moong, masoor, chana, urad, rajma, besan…) or
   a non-staple grain (poha, rava, vermicelli, sattu…) is in at most 2 sittings a week, breakfast and
   snacks included. Moong dal at lunch, moong khichdi and a moong chilla are three moong; kanda poha and
-  two poha chivdas are three poha. A pulse or grain counts when ≥ 15 g of the dish. Atta, rice, makki
+  two poha chivdas are three poha. Rava and vermicelli are one `sooji` family, so rava upma and
+  vermicelli upma are two upmas. A pulse or grain counts when ≥ 15 g of the dish. Atta, rice, makki
   atta and idli batter are everyday staples and exempt. **Rice-led households are exempt on toor**:
   sambar and rasam are eaten most days in the South, and capping them left four dal-less days a week.
   Relaxed only when nothing else fits, with a `variety_cap_relaxed` warning.
@@ -481,6 +487,11 @@ omelette are standalone. Idli, dosa and chilla are not: they list `pairs_with` (
 sambar and coconut chutney; chilla → hari chutney), and the pairing is bought and served at whatever
 sitting the dish lands in. A sweet dish never gets dahi or chutney (no pickle is seeded yet). Dalia
 was removed: at home it is the sweet milk-and-jaggery version, not a meal on its own.
+
+**Weekend breakfasts are the effortful ones**: a breakfast taking ≥ 35 minutes with its base (stuffed
+paratha, puri-aloo, masala dosa, thepla) is weighted up on Saturday and Sunday and down on weekdays;
+quick ones (poha, upma, chilla, omelette) the reverse. A gravy at breakfast goes on puri only
+(puri-aloo is aloo tamatar on puri). Chole bhature awaits a bhatura base.
 
 ### Evening snack — implemented
 

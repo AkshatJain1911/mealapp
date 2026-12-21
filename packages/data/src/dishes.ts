@@ -310,7 +310,8 @@ export const dishes: Dish[] = [
   dish({ id: 'patta-gobhi', weight: 'light', name: 'Patta Gobhi Matar', name_hi: 'पत्ता गोभी मटर', type: 'veg', regions: ['north', 'west'], meal_slots: LD,
     prep_mins: 20, difficulty: 1, texture: 'dry', no_onion_garlic: true,
     ingredients: [['cabbage', 150], ['green-peas', 25], ['green-chilli', 2], ['ginger', 2], ['oil', 8], ['cumin-seeds', 1], ['turmeric', 0.3], ['salt', 1.5]] }),
-  dish({ id: 'aloo-tamatar', weight: 'light', kitchen: 'up', name: 'Aloo Tamatar', name_hi: 'आलू टमाटर', type: 'veg', regions: ['north'], meal_slots: LD,
+  // Also the puri-aloo breakfast: the weekend's effortful breakfast in UP and Punjab households.
+  dish({ id: 'aloo-tamatar', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'up', name: 'Aloo Tamatar', name_hi: 'आलू टमाटर', type: 'veg', regions: ['north'], meal_slots: ['breakfast', 'lunch', 'dinner'],
     prep_mins: 25, difficulty: 1, texture: 'gravy', bases: ['roti', 'puri'], no_onion_garlic: true,
     ingredients: [['potato', 120], ['tomato', 60], ['ginger', 2], ['green-chilli', 2], ['oil', 8], ['cumin-seeds', 1], ['hing', 0.05],
       ['turmeric', 0.4], ['red-chilli-powder', 0.6], ['coriander-powder', 1], ['salt', 2], ['coriander-leaves', 2]] }),

@@ -43,7 +43,9 @@ describe('ingredients', () => {
   });
 
   it('give families only to vegetables and pulses: both gobhis are gobhi, dal and sprouts are moong', () => {
-    for (const i of ingredients) if (i.family) expect(['vegetable', 'pulse'], i.id).toContain(i.food_group);
+    for (const i of ingredients) if (i.family) expect(['vegetable', 'pulse', 'cereal'], i.id).toContain(i.food_group);
+    expect(idx.get('rava')?.family).toBe('sooji');
+    expect(idx.get('vermicelli')?.family).toBe('sooji');
     expect(idx.get('cabbage')?.family).toBe('gobhi');
     expect(idx.get('cauliflower')?.family).toBe('gobhi');
     expect(idx.get('moong-whole')?.family).toBe('moong');

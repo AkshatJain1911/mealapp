@@ -13,6 +13,16 @@ import { seasonFit, seasonOf } from './season';
 
 /** A sabzi may not recur within this many days after it was served (4-day cycle). */
 export const SABZI_GAP_DAYS = 3;
+/**
+ * The same dal is not cooked again within this many days: two clear days between repeats, so dal tadka
+ * on Monday comes back Thursday at the earliest. Alongside MAX_DAYS_PER_DISH, and relaxed with it.
+ */
+export const DAL_GAP_DAYS = 2;
+/**
+ * A breakfast is effortful when it takes at least this long, base included: stuffed parathas, puri-aloo,
+ * masala dosa. Quicker ones (poha, upma, chilla, omelette) are weekday food; weekends get the effortful ones.
+ */
+export const EFFORTFUL_BREAKFAST_MINS = 35;
 /** Variety: a dish is cooked on at most this many days a week, relaxed only when nothing else fits. */
 export const MAX_DAYS_PER_DISH = 2;
 /** Paneer is a treat: at most this many sittings a week, across all paneer dishes. */
@@ -71,9 +81,11 @@ const W = {
   riceAfterRice: -1.5,   // rice the day after a rice day: spread the week's rice meals out
   paneerUrgency: 2.0,    // pulls paneer in while a veg household is below its one sitting
   flatbreadRepeat: -0.8, // per earlier paratha/thepla meal this week, so breakfast is not paratha most days
-  pulseSpecial: 2.0,
+  pulseSpecial: 2.0,      // a weekend special built on a home pulse dish (rajma-chawal, chole), until one is planned
   signature: 4.0,        // the cuisine's signature special (rajma-chawal), until one special day has it
-  everydayDal: 1.0,      // a toor dal at the thali     // a weekend special built on a home pulse dish (rajma-chawal, chole), until one is planned
+  everydayDal: 1.0,      // a toor dal at the thali
+  weekendBreakfast: 1.5, // Sat/Sun: up for an effortful breakfast, down for a quick one
+  weekdayEffort: -1.0,   // Mon–Fri: an effortful breakfast, so the weekend keeps them
   theme: 3.0,            // a meal carrying the day's theme, in the theme's slot
   notThali: -2.5,        // a main meal that is not a thali, unless the theme asks for it
   carryForward: 0.4,     // dinner from the lunch sabzi: what real households do
@@ -105,7 +117,7 @@ export interface BudgetOutcome {
 
 export type PlanWarning =
   | { code: 'thin_pool'; slot: MealSlot; dishes: number }                    // fewer than 3 dishes fit this slot
-  | { code: 'repeat_cap_relaxed'; date: string; dish_ids: string[] }         // pool too thin for the variety cap
+  | { code: 'repeat_cap_relaxed'; date: string; dish_ids: string[] }         // pool too thin for the variety cap or the dal gap
   | { code: 'variety_cap_relaxed'; date: string; families: string[] }        // a pulse or grain past twice a week
   | { code: 'nonveg_below_default'; planned: number; default_min: number }   // not enough non-veg days or options
   | { code: 'paneer_below_default'; planned: number; default_min: number }
@@ -200,6 +212,7 @@ function hash(seed: number, ...parts: (string | number)[]): number {
 class WeekState {
   daysCooked = new Map<string, number>();
   sabziLastDay = new Map<string, number>();
+  dalLastDay = new Map<string, number>();
   snackDays = new Map<string, number>();
   lastSnack: string | null = null;
   snackFormDays = new Map<string, number>();
@@ -260,6 +273,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const season = seasonOf(date);
     const featured = kitchens.length ? kitchens[(kOffset + di) % kitchens.length] : undefined;
     const isLeftoversDay = leftoversDay === weekday && light !== undefined;
+    const isWeekend = weekday === 'sat' || weekday === 'sun';
     const specialsAhead = Array.from({ length: 6 - di }, (_, k) => themeFor(weekdayOf(addDays(opts.week_of, di + 1 + k)), h, opts.themes))
       .filter((t) => t === 'special' && themeServable(t, pool, cat)).length;
     const heavyCap = HEAVY_DISHES_PER_WEEK - specialsAhead;
@@ -308,6 +322,10 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / (7 - di);
       if (!carried && ds.some((d) => d.course === 'dal' && varieties(d).includes(EVERYDAY_DAL))) score += W.everydayDal;
       if (ds.some(isFlatbread) && !carriesTheme) score += W.flatbreadRepeat * st.flatbreadMeals;
+      if (meal.slot === 'breakfast') {
+        const effortful = ds.reduce((m, d) => m + d.prep_mins, 0) + (base?.prep_mins ?? 0) >= EFFORTFUL_BREAKFAST_MINS;
+        score += isWeekend ? (effortful ? W.weekendBreakfast : -W.weekendBreakfast) : effortful ? W.weekdayEffort : 0;
+      }
       if (carriesTheme) {
         score += W.theme;
         if (theme === 'special' && st.pulseSpecials === 0 && ds.some(isPulseSpecial)) score += W.pulseSpecial;
@@ -332,6 +350,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
         if (slot === 'snack') continue;
         for (const b of baseList) {
           if (!d.bases.includes(b.kind) || (b.kind === 'rice' && (d.texture !== 'gravy' || slot === 'breakfast'))) continue;
+          // A gravy at breakfast is puri-aloo or chole-puri, not a phulka meal.
+          if (slot === 'breakfast' && d.texture === 'gravy' && b.kind !== 'puri') continue;
           out.push(make({ shape: 'plate', slot, base_id: b.id, dish_id: d.id }, [d]));
         }
       }
@@ -354,6 +374,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const optionBlocked = (o: Option, relax: boolean) => o.dishes.some((d) =>
       (!o.carried && !relax && (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH) ||
       (!o.carried && isVegSabzi(d, cat) && di - (st.sabziLastDay.get(d.id) ?? -99) <= SABZI_GAP_DAYS) ||
+      (!relax && d.course === 'dal' && di - (st.dalLastDay.get(d.id) ?? -99) <= DAL_GAP_DAYS) ||
       (d.weekly_cap !== undefined && (st.daysCooked.get(d.id) ?? 0) >= d.weekly_cap) ||
       (d.type === 'nonveg' && st.nonvegSittings >= nonvegTarget.max) ||
       (isPaneer(d) && st.paneerSittings >= PANEER_SITTINGS_PER_WEEK) ||
@@ -433,7 +454,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       best = assemble(true);
       if (best) {
         const over = best.chosen.filter((o) => !o.carried).flatMap((o) => o.dishes)
-          .filter((d) => (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH).map((d) => d.id);
+          .filter((d) => (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH ||
+            (d.course === 'dal' && di - (st.dalLastDay.get(d.id) ?? -99) <= DAL_GAP_DAYS)).map((d) => d.id);
         if (over.length) warnings.push({ code: 'repeat_cap_relaxed', date, dish_ids: over });
         const counts = new Map(st.varietySittings);
         for (const o of best.chosen) for (const v of optionVarieties(o)) counts.set(v, (counts.get(v) ?? 0) + 1);
@@ -464,6 +486,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       }
       st.daysCooked.set(d.id, (st.daysCooked.get(d.id) ?? 0) + 1);
       if (isVegSabzi(d, cat)) st.sabziLastDay.set(d.id, di);
+      if (d.course === 'dal') st.dalLastDay.set(d.id, di);
       if (d.kitchen) st.yesterdayKitchens.add(d.kitchen);
     }
     st.heavyDishes += heavyToday;
