@@ -18,29 +18,47 @@ export const householdBudgetWeeklyPaise = (h: Pick<Household, 'members' | 'budge
   h.budget_per_person_weekly_paise * h.members.length;
 
 /**
- * Cuisine sets the cereal regime by default. South (and Bengal/East, which the research puts in the
- * rice-only states) → rice-led; North → wheat-led; West, any mix, or no preference → mixed.
+ * Cereal regime by state (HCES 2023-24, rice vs wheat per person per month). Only Punjab, Haryana and
+ * Rajasthan are wheat-only (Punjab: 0.70 kg rice vs 6.78 kg wheat). UP is mixed (3.41 vs 5.61), as are
+ * Delhi, Bihar, MP and every state not listed here.
+ */
+const WHEAT_LED_STATES: ReadonlySet<IndianState> = new Set<IndianState>(['punjab', 'haryana', 'rajasthan']);
+const RICE_LED_STATES: ReadonlySet<IndianState> = new Set<IndianState>([
+  'odisha', 'chhattisgarh', 'telangana', 'andhra-pradesh', 'tamil-nadu', 'kerala', 'assam', 'west-bengal',
+  'arunachal-pradesh', 'manipur', 'meghalaya', 'mizoram', 'nagaland', 'sikkim', 'tripura',
+]);
+
+export const foodRegionForState = (state: IndianState): FoodRegion =>
+  WHEAT_LED_STATES.has(state) ? 'wheat_led' : RICE_LED_STATES.has(state) ? 'rice_led' : 'mixed';
+
+/**
+ * The cereal regime a cuisine choice implies when home_state is unknown. South and East (the rice-only
+ * states) → rice-led. North is NOT wheat-led: it covers UP, Delhi, Bihar and MP, which are mixed, and
+ * only Punjab, Haryana and Rajasthan are wheat-only, which takes home_state to know. Anything else → mixed.
  */
 export function foodRegionFor(cuisines: readonly Cuisine[]): FoodRegion {
-  if (cuisines.length === 0) return 'mixed';
-  if (cuisines.every((c) => c === 'south' || c === 'east')) return 'rice_led';
-  if (cuisines.every((c) => c === 'north')) return 'wheat_led';
+  if (cuisines.length > 0 && cuisines.every((c) => c === 'south' || c === 'east')) return 'rice_led';
   return 'mixed';
 }
 
-export const cerealRegime = (h: Pick<Household, 'cuisines' | 'food_region'>): FoodRegion => h.food_region ?? foodRegionFor(h.cuisines);
+/** The household's override, else its home state, else its cuisines. */
+export const cerealRegime = (h: Pick<Household, 'cuisines' | 'food_region' | 'home_state'>): FoodRegion =>
+  h.food_region ?? (h.home_state ? foodRegionForState(h.home_state) : foodRegionFor(h.cuisines));
 
 /** Rice-consuming meals allowed per day: unlimited when rice-led, one otherwise. */
 export const riceCapPerDay = (region: FoodRegion): number => (region === 'rice_led' ? Infinity : 1);
 
 /**
- * Rice meals a week, a weighting target rather than an exclusion: even wheat-led households eat rice
- * two or three times a week (rajma-chawal, dal-chawal, a pulao). Reasoned from real household plans,
- * not measured. Rice-led households have no target; roti is weighted down there instead.
+ * Rice meals a week, a weighting target rather than an exclusion. Wheat-only households (Punjab,
+ * Haryana, Rajasthan) still eat rice two or three times a week (rajma-chawal, dal-chawal, a pulao).
+ * Mixed households eat it most days: dal is served at lunch only with rice, so rice lunches carry the
+ * week's dal. Six rice meals at 80 g is ~2.1 kg a month per adult, under UP's measured 3.41 kg.
+ * Frequencies are reasoned from real household plans; the kilograms are HCES. Rice-led households
+ * have no target; roti is weighted down there instead.
  */
 export const RICE_MEALS_PER_WEEK: Readonly<Record<FoodRegion, { min: number; max: number }>> = {
   wheat_led: { min: 2, max: 3 },
-  mixed: { min: 3, max: 5 },
+  mixed: { min: 5, max: 6 },
   rice_led: { min: 0, max: Infinity },
 };
 

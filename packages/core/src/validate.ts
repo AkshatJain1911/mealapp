@@ -1,4 +1,4 @@
-import type { Dish } from '@mealapp/data';
+import { isPulseCourse, type Dish } from '@mealapp/data';
 import type { Catalogue, Day, Household, Meal, MealSlot, Week } from './types';
 import { SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds } from './types';
 import { cerealRegime, riceCapPerDay } from './household';
@@ -28,10 +28,11 @@ export type DayViolation =
   | { code: 'base_not_allowed_for_dish'; slot: MealSlot; dish_id: string }  // rajma with phulka, sambar with roti
   | { code: 'multiple_rice_meals'; slots: MealSlot[] }
   | { code: 'multiple_thalis'; slots: MealSlot[] }
-  | { code: 'multiple_dals'; dish_ids: string[] }                           // one dal a day, one session
+  | { code: 'multiple_dals'; dish_ids: string[] }                           // one wet pulse dish (dal or legume curry) a day
   | { code: 'dinner_not_quick'; dish_id: string; prep_mins: number }        // fresh dinner after a thali
   | { code: 'second_sabzi'; dish_id: string }                               // a second vegetable sabzi after a thali
   | { code: 'dry_sabzi_not_carried'; dish_id: string }                      // rice lunch with a dry sabzi, and dinner isn't that sabzi on roti
+  | { code: 'dal_at_roti_lunch'; dish_id: string }                          // dal at a lunch without rice: dal and roti don't go together at lunch
   | { code: 'cook_time_exceeded'; minutes: number }
   | { code: 'dish_repeated_in_day'; dish_id: string; slots: MealSlot[] }   // only a carried-forward sabzi may repeat
   | { code: 'vegetable_repeated_in_day'; family: string; dish_ids: string[] }; // patta gobhi at lunch, gobhi paratha at dinner
@@ -65,11 +66,25 @@ export function consumesRice(meal: Meal, catalogue: Catalogue): boolean {
   return baseId !== undefined && catalogue.bases.get(baseId)?.kind === 'rice';
 }
 
-/** Dinner is the lunch thali's sabzi, carried forward with a fresh base: no second batch is cooked. */
+/**
+ * Dinner is the lunch sabzi carried forward with a fresh base: no second batch is cooked. The lunch is a
+ * thali (its sabzi) or a sabzi on roti (a roti lunch has no dal). validateDay allows only a sabzi to carry.
+ */
 export function isCarriedForward(day: Day, slot: MealSlot): boolean {
   const lunch = day.meals.lunch;
   const m = day.meals[slot];
-  return slot === 'dinner' && m?.shape === 'plate' && lunch?.shape === 'thali' && lunch.sabzi_id === m.dish_id;
+  if (slot !== 'dinner' || m?.shape !== 'plate') return false;
+  return (lunch?.shape === 'thali' && lunch.sabzi_id === m.dish_id) || (lunch?.shape === 'plate' && lunch.dish_id === m.dish_id);
+}
+
+/**
+ * Lunch was the day's main cooking session: a thali, or a sabzi on roti (a lunch without rice carries no
+ * dal). Dinner after it is the sabzi carried forward, one quick dish that is not a second vegetable
+ * sabzi, or leftovers. After a sabzi-on-roti lunch that quick dish may be a dal with roti.
+ */
+export function lunchIsMainSession(day: Day, catalogue: Catalogue): boolean {
+  const lunch = day.meals.lunch;
+  return lunch?.shape === 'thali' || (lunch?.shape === 'plate' && catalogue.dishes.get(lunch.dish_id)?.course === 'sabzi');
 }
 
 /**
@@ -124,14 +139,15 @@ function validateMeal(slot: MealSlot, meal: Meal, date: string, household: House
     return out;
   }
 
-  // Thali: one dal + one sabzi on one roti or rice base. The dal decides the base; a dry sabzi goes with
-  // either, a gravy sabzi must itself suit the base (no macher jhol with roti).
+  // Thali: one wet pulse dish (a dal or a legume curry) + one sabzi on one roti or rice base. The pulse
+  // dish decides the base; a dry sabzi goes with either, a gravy sabzi must itself suit the base (no
+  // macher jhol with roti).
   const dal = catalogue.dishes.get(meal.dal_id)!;
   const sabzi = catalogue.dishes.get(meal.sabzi_id)!;
   if (base.kind !== 'roti' && base.kind !== 'rice') out.push({ code: 'base_kind_mismatch', slot, base_id: base.id });
-  if (dal.course !== 'dal') out.push({ code: 'course_mismatch', slot, dish_id: dal.id });
+  if (!isPulseCourse(dal.course)) out.push({ code: 'course_mismatch', slot, dish_id: dal.id });
   if (sabzi.course !== 'sabzi') out.push({ code: 'course_mismatch', slot, dish_id: sabzi.id });
-  if (dal.course === 'dal' && !dal.bases.includes(base.kind)) out.push({ code: 'base_not_allowed_for_dish', slot, dish_id: dal.id });
+  if (isPulseCourse(dal.course) && !dal.bases.includes(base.kind)) out.push({ code: 'base_not_allowed_for_dish', slot, dish_id: dal.id });
   if (sabzi.texture === 'gravy' && !sabzi.bases.includes(base.kind)) out.push({ code: 'base_not_allowed_for_dish', slot, dish_id: sabzi.id });
   return out;
 }
@@ -144,10 +160,12 @@ function validateMeal(slot: MealSlot, meal: Meal, date: string, household: House
  *  - rice cap by cereal regime: unlimited when rice-led; otherwise at most one rice meal (a thali or
  *    plate on rice, or biryani/pulao/khichdi/curd rice). Pav bhaji after a rice lunch is fine.
  *  - on the household's veg days, egg and nonveg households get veg dishes only (no meat, no egg)
- *  - one main cooking session a day: at most one thali and one dal. A thali lunch is followed by its
- *    sabzi carried forward, or by one fresh quick dish (≤ QUICK_DINNER_MINS) that is not a second
- *    vegetable sabzi (khichdi, bhurji, dosa, curd rice), or by leftovers. Never dal, two sabzis and a
- *    separate dinner dish.
+ *  - one main cooking session a day: at most one thali and one wet pulse dish (dal or legume curry).
+ *    A thali or sabzi-on-roti lunch is followed by its sabzi carried forward, or by one fresh quick dish
+ *    (≤ QUICK_DINNER_MINS) that is not a second vegetable sabzi (khichdi, bhurji, dosa, curd rice; dal
+ *    with roti after a roti lunch), or by leftovers. Never dal, two sabzis and a separate dinner dish.
+ *  - no dal at a lunch without rice (founder rule): a roti lunch is sabzi + phulka. Legume curries
+ *    (rajma, chole) are not dals, so chole-puri is fine. Dal with roti at dinner is allowed.
  *  - lunch + dinner cooking fits COOK_MINS_CAP
  *  - no dish twice in a day, except the thali sabzi carried forward to dinner
  *  - no vegetable family leading two dishes in a day (patta gobhi, then gobhi paratha). Snacks aside.
@@ -177,8 +195,11 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
   if (thaliSlots.length > 1) out.push({ code: 'multiple_thalis', slots: thaliSlots });
 
   const slotsByDish = new Map<string, MealSlot[]>();
+  // Only a sabzi carries forward, never a dal or a legume curry: those count as cooked twice.
+  const carried = (slot: MealSlot) => isCarriedForward(day, slot) &&
+    catalogue.dishes.get((day.meals[slot] as { dish_id: string }).dish_id)!.course === 'sabzi';
   for (const slot of present) {
-    if (isCarriedForward(day, slot)) continue;
+    if (carried(slot)) continue;
     for (const id of mealDishIds(day.meals[slot]!)) slotsByDish.set(id, [...(slotsByDish.get(id) ?? []), slot]);
   }
   for (const [dish_id, slots] of slotsByDish) if (slots.length > 1) out.push({ code: 'dish_repeated_in_day', dish_id, slots });
@@ -191,11 +212,11 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
   }
   for (const [family, dish_ids] of byFamily) if (dish_ids.length > 1) out.push({ code: 'vegetable_repeated_in_day', family, dish_ids });
 
-  const dals = [...slotsByDish.keys()].filter((id) => catalogue.dishes.get(id)!.course === 'dal');
+  const dals = [...slotsByDish.keys()].filter((id) => isPulseCourse(catalogue.dishes.get(id)!.course));
   if (dals.length > 1) out.push({ code: 'multiple_dals', dish_ids: dals });
 
   const dinner = day.meals.dinner;
-  if (day.meals.lunch?.shape === 'thali' && dinner && dinner.shape !== 'leftovers' && !isCarriedForward(day, 'dinner')) {
+  if (lunchIsMainSession(day, catalogue) && dinner && dinner.shape !== 'leftovers' && !carried('dinner')) {
     for (const id of mealDishIds(dinner)) {
       const d = catalogue.dishes.get(id)!;
       if (d.prep_mins > QUICK_DINNER_MINS) out.push({ code: 'dinner_not_quick', dish_id: id, prep_mins: d.prep_mins });
@@ -204,6 +225,10 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
   }
 
   const lunch = day.meals.lunch;
+  if (lunch && lunch.shape !== 'leftovers' && !consumesRice(lunch, catalogue))
+    for (const id of mealDishIds(lunch))
+      if (catalogue.dishes.get(id)!.course === 'dal') out.push({ code: 'dal_at_roti_lunch', dish_id: id });
+
   if (lunch?.shape === 'thali' && dinner && dinner.shape !== 'leftovers' && cerealRegime(household) !== 'rice_led' &&
     catalogue.bases.get(lunch.base_id)?.kind === 'rice' && catalogue.dishes.get(lunch.sabzi_id)!.texture === 'dry' &&
     !isCarriedForward(day, 'dinner')) out.push({ code: 'dry_sabzi_not_carried', dish_id: lunch.sabzi_id });

@@ -97,8 +97,8 @@ describe('bases and accompaniments', () => {
 });
 
 describe('dishes', () => {
-  it('have exactly 90 dishes and ids unique across dishes and bases', () => {
-    expect(dishes.length).toBe(90);
+  it('have exactly 95 dishes and ids unique across dishes and bases', () => {
+    expect(dishes.length).toBe(95);
     const ids = recipes.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(ID);
@@ -108,9 +108,9 @@ describe('dishes', () => {
     const count = (f: (d: Dish) => string) =>
       dishes.reduce<Record<string, number>>((acc, d) => ((acc[f(d)] = (acc[f(d)] ?? 0) + 1), acc), {});
     // By region of origin (regions[0]).
-    expect(count((d) => d.regions[0]!)).toEqual({ north: 30, south: 19, west: 14, east: 10, northeast: 2, pan_indian: 15 });
-    expect(count((d) => d.type)).toEqual({ veg: 76, egg: 5, nonveg: 9 });
-    expect(count((d) => d.course)).toEqual({ dal: 15, sabzi: 35, standalone: 40 });
+    expect(count((d) => d.regions[0]!)).toEqual({ north: 35, south: 19, west: 14, east: 10, northeast: 2, pan_indian: 15 });
+    expect(count((d) => d.type)).toEqual({ veg: 81, egg: 5, nonveg: 9 });
+    expect(count((d) => d.course)).toEqual({ dal: 13, legume: 2, sabzi: 40, standalone: 40 });
   });
 
   it('list each region once, never pan_indian alongside another', () => {
@@ -148,10 +148,11 @@ describe('dishes', () => {
     }
   });
 
-  it('mark course consistently: dals are pulse gravies, standalones are exactly the standalone texture', () => {
+  it('mark course consistently: dals and legume curries are pulse gravies, standalones are exactly the standalone texture', () => {
+    expect(dishes.filter((d) => d.course === 'legume').map((d) => d.id).sort()).toEqual(['chole', 'rajma']);
     for (const d of dishes) {
       expect(d.course === 'standalone', d.id).toBe(d.texture === 'standalone');
-      if (d.course === 'dal') {
+      if (d.course === 'dal' || d.course === 'legume') {
         expect(d.texture, d.id).toBe('gravy');
         expect(d.ingredients.some((x) => idx.get(x.ingredient_id)!.food_group === 'pulse'), d.id).toBe(true);
       }

@@ -89,7 +89,7 @@ export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 /**
  * Meal shapes live in core (thali, plate, standalone, leftovers). The dataset fixes, per dish:
  *  - texture: dry / gravy / standalone (standalones are the whole meal, no base)
- *  - course: at a thali the plate holds one 'dal' and one 'sabzi'
+ *  - course: at a thali the plate holds one wet pulse dish ('dal' or 'legume') and one 'sabzi'
  * Rice and roti never appear in the same meal.
  */
 export type Texture = 'dry' | 'gravy' | 'standalone';
@@ -102,11 +102,17 @@ export type BaseKind = 'rice' | 'roti' | 'puri' | 'makki';
 
 /**
  * What a dish is at the plate.
- *  dal        — the wet pulse dish of a thali: dal tadka, rajma, chole, kadhi, sambar, rasam. Decides the base.
+ *  dal        — a dal: dal tadka, moong, masoor, kadhi, sambar, rasam. The wet pulse dish of a thali;
+ *               decides the base. Never at a lunch without rice (founder rule, Dec 2026).
+ *  legume     — a whole-legume curry: rajma, chole. Takes the dal's place at a thali and decides the base
+ *               the same way, but is not a dal: the no-dal-at-a-roti-lunch rule does not apply to it.
  *  sabzi      — the second dish of a thali: vegetables, paneer, soya, egg, meat or fish.
  *  standalone — the whole meal (poha, khichdi, biryani), or a snack.
  */
-export type Course = 'dal' | 'sabzi' | 'standalone';
+export type Course = 'dal' | 'legume' | 'sabzi' | 'standalone';
+
+/** The wet pulse dish of a thali: a dal or a legume curry. At most one a day. */
+export const isPulseCourse = (c: Course): boolean => c === 'dal' || c === 'legume';
 
 /** Light vs rich, for spreading rich dishes through the week (heavy: rajma, chole, paneer gravies, biryani). */
 export type Weight = 'light' | 'medium' | 'heavy';

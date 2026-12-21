@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { accompaniments, bases, dishes, ingredients, priceSeeds } from '@mealapp/data';
+import { accompaniments, bases, dishes, ingredients, isPulseCourse, priceSeeds } from '@mealapp/data';
 import { DEFAULT_THEMES, SLOT_ORDER, buildCatalogue, effectiveDiet, mealDishIds, weekdayOf, type Day, type Household, type Meal } from './types';
 import {
-  BATCH_FLOOR, PORTION, accompanimentsFor, batchFor, cookingFor, eaterUnits, groceryList, perUnitRecipe, rebaseFactor, scaleFor,
+  BATCH_FLOOR, PORTION, PULSE_MEASURED_G_PER_DAY, accompanimentsFor, batchFor, cookingFor, eaterUnits, groceryList, perUnitRecipe, rebaseFactor, scaleFor,
   standalonePortionChecks,
 } from './quantities';
-import { RICE_MEALS_PER_WEEK, cerealRegime, defaultDietFor, foodRegionFor, nonvegSittingsPerWeek } from './household';
+import { RICE_MEALS_PER_WEEK, cerealRegime, defaultDietFor, foodRegionFor, foodRegionForState, nonvegSittingsPerWeek } from './household';
 import {
   DAL_GAP_DAYS, EFFORTFUL_BREAKFAST_MINS, EVERYDAY_DAL, HEAVY_DISHES_PER_WEEK, PANEER_SITTINGS_PER_WEEK, SABZI_GAP_DAYS, SNACK_DAYS_PER_WEEK, SNACK_FORM_DAYS_PER_WEEK,
   VARIETY_SITTINGS_PER_WEEK, dishPool, planWeek, varietiesOf,
@@ -24,6 +24,8 @@ const northVeg: Household = {
   id: 'h', wa_number: '+91', members: ['large', 'medium', 'small'], budget_per_person_weekly_paise: 1800_00,
   diet: 'veg', cuisines: ['north'], slots: ['breakfast', 'lunch', 'dinner'],
 };
+/** Punjab is wheat-only (HCES: 0.70 kg rice vs 6.78 kg wheat a month); a North cuisine alone reads as mixed. */
+const punjabVeg: Household = { ...northVeg, home_state: 'punjab' };
 const WEEK = '2026-12-28'; // a winter week
 
 describe('portion model', () => {
@@ -195,10 +197,17 @@ describe('non-veg frequency by state', () => {
 });
 
 describe('food region', () => {
-  it('derives the cereal regime from cuisines, overridable', () => {
+  it('derives the cereal regime from home state, else cuisines, overridable', () => {
     expect(foodRegionFor(['south'])).toBe('rice_led');
     expect(foodRegionFor(['east', 'south'])).toBe('rice_led');
-    expect(foodRegionFor(['north'])).toBe('wheat_led');
+    // North covers UP, Delhi, Bihar and MP, which are mixed; only Punjab, Haryana and Rajasthan are wheat-only.
+    expect(foodRegionFor(['north'])).toBe('mixed');
+    for (const s of ['punjab', 'haryana', 'rajasthan'] as const) expect(foodRegionForState(s), s).toBe('wheat_led');
+    for (const s of ['uttar-pradesh', 'delhi', 'bihar', 'madhya-pradesh'] as const) expect(foodRegionForState(s), s).toBe('mixed');
+    for (const s of ['tamil-nadu', 'west-bengal', 'odisha', 'assam'] as const) expect(foodRegionForState(s), s).toBe('rice_led');
+    expect(cerealRegime({ cuisines: ['north'], home_state: 'punjab' })).toBe('wheat_led');
+    expect(cerealRegime({ cuisines: ['north'], home_state: 'uttar-pradesh' })).toBe('mixed');
+    expect(cerealRegime({ cuisines: ['north'], home_state: 'punjab', food_region: 'mixed' })).toBe('mixed');
     expect(foodRegionFor(['north', 'south'])).toBe('mixed');
     expect(foodRegionFor(['west'])).toBe('mixed');
     expect(foodRegionFor([])).toBe('mixed');
@@ -285,7 +294,8 @@ describe('planWeek', () => {
 
   it('wheat-led households still eat rice 2–3 times a week, including dal-chawal', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      const r = planWeek(northVeg, cat, { week_of: WEEK, seed });
+      const r = planWeek(punjabVeg, cat, { week_of: WEEK, seed });
+      expect(r.region).toBe('wheat_led');
       const rice = r.week.days.flatMap(mealsOf).filter((m) => consumesRice(m, cat)).length;
       expect(rice, `seed ${seed}`).toBeGreaterThanOrEqual(RICE_MEALS_PER_WEEK.wheat_led.min);
       expect(rice, `seed ${seed}`).toBeLessThanOrEqual(RICE_MEALS_PER_WEEK.wheat_led.max);
@@ -295,6 +305,23 @@ describe('planWeek', () => {
       });
       expect(dalChawal, `seed ${seed}`).toBe(true);
     }
+  });
+
+  it('wheat-led households never put rice on two days running', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const riceDays = planWeek(punjabVeg, cat, { week_of: WEEK, seed }).week.days.map((d) => mealsOf(d).some((m) => consumesRice(m, cat)));
+      for (let i = 1; i < 7; i++) expect(riceDays[i] && riceDays[i - 1], `seed ${seed} day ${i}`).toBe(false);
+    }
+  });
+
+  it('keeps pulses within measured intake: grams per adult per day is the primary measure', () => {
+    // Households that plan lunch and dinner: measured intake is a whole day's eating.
+    for (const h of [northVeg, punjabVeg, ...households.map(([, x]) => x)].filter((x) => x.slots.includes('lunch') && x.slots.includes('dinner')))
+      for (const seed of [1, 2, 3]) {
+        const r = planWeek(h, cat, { week_of: WEEK, seed });
+        expect(r.intake.pulse_g_per_adult_day, `${h.cuisines.join('+')} ${h.home_state ?? ''} seed ${seed}`).toBeGreaterThanOrEqual(PULSE_MEASURED_G_PER_DAY.hces);
+        expect(r.warnings.map((w) => w.code)).not.toContain('pulse_below_measured');
+      }
   });
 
   it('follows the default themed week, each theme in its slot', () => {
@@ -435,10 +462,28 @@ describe('planWeek', () => {
       for (const { seed, r } of weeks) expect(r.week.days.flatMap(mealsOf).filter(isPaneerMeal).length, `seed ${seed}`).toBe(1);
     });
 
-    it('spreads rice through the week: never on two days running', () => {
+    it('reads as mixed (UP, Delhi): rice most days, within the weekly target', () => {
       for (const { seed, r } of weeks) {
-        const riceDays = r.week.days.map((d) => mealsOf(d).some((m) => consumesRice(m, cat)));
-        for (let i = 1; i < 7; i++) expect(riceDays[i] && riceDays[i - 1], `seed ${seed} day ${i}`).toBe(false);
+        expect(r.region).toBe('mixed');
+        const rice = r.week.days.flatMap(mealsOf).filter((m) => consumesRice(m, cat)).length;
+        expect(rice, `seed ${seed}`).toBeGreaterThanOrEqual(RICE_MEALS_PER_WEEK.mixed.min);
+        expect(rice, `seed ${seed}`).toBeLessThanOrEqual(RICE_MEALS_PER_WEEK.mixed.max);
+      }
+    });
+
+    it('serves dal at lunch only with rice, and a roti lunch as sabzi + phulka', () => {
+      for (const { seed, r } of weeks)
+        for (const d of r.week.days) {
+          const l = d.meals.lunch!;
+          if (consumesRice(l, cat) || l.shape === 'leftovers') continue;
+          expect(mealDishIds(l).some((id) => dish(id).course === 'dal'), `seed ${seed} ${d.date}`).toBe(false);
+        }
+    });
+
+    it('keeps the dal near-daily through rice lunches: a dal or legume curry at four lunches or more', () => {
+      for (const { seed, r } of weeks) {
+        const pulseLunches = r.week.days.filter((d) => mealDishIds(d.meals.lunch!).some((id) => isPulseCourse(dish(id).course))).length;
+        expect(pulseLunches, `seed ${seed}`).toBeGreaterThanOrEqual(4);
       }
     });
 

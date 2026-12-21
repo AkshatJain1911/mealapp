@@ -1,5 +1,5 @@
 import type { Accompaniment, Base, Dish, DishIngredient, FoodGroup, Ingredient, ScalingClass, VegDensity } from '@mealapp/data';
-import type { Catalogue, Day, Household, Meal, MealSlot, PortionSize } from './types';
+import type { Catalogue, Day, Household, Meal, MealSlot, PortionSize, Week } from './types';
 import { SLOT_ORDER, mealBaseId, mealDishIds } from './types';
 import { cookMinutes } from './validate';
 
@@ -17,6 +17,12 @@ export const PORTION = {
   fish_g: 100,
   veg_g: { leafy: 150, gourd: 200, root: 100, regular: 115 } satisfies Record<VegDensity, number>,
 } as const;
+
+/**
+ * Measured pulse intake per adult per day, all forms (dal, besan, chana, sprouts): HCES 2023-24 25 g,
+ * NNMB 45 g. This is the quantity the research measured; "dal sittings a week" is only a proxy for it.
+ */
+export const PULSE_MEASURED_G_PER_DAY = { hces: 25, nnmb: 45 } as const;
 
 /** Hard minimum batch, whatever the household size. Dry dal; as-bought primary vegetable. */
 export const BATCH_FLOOR = { pulse_g: 90, vegetable_g: 250 } as const;
@@ -309,4 +315,26 @@ export function standalonePortionChecks(dish: Dish, cat: Catalogue): PortionChec
     out.push({ group: group as PortionCheck['group'], edible_per_person: g.edible, table, multiple: g.edible / table, limit: STANDALONE_MAX_MULTIPLE.protein_or_veg });
   }
   return out;
+}
+
+// ─── Intake: the week checked against measured consumption ─────────────────────────────────────
+
+/**
+ * Pulses a large adult eats per day across the week, from re-based portions as eaten: every dish at
+ * every sitting (a carried-forward sabzi too) plus accompaniments (sambar with idli, papad). Batch-floor
+ * surplus and the leftovers night are not counted. The planner's primary pulse metric, compared with
+ * PULSE_MEASURED_G_PER_DAY.
+ */
+export function pulseGramsPerAdultDay(week: Week, cat: Catalogue): number {
+  const isPulse = (id: string) => cat.ingredients.get(id)?.food_group === 'pulse';
+  let g = 0;
+  for (const day of week.days)
+    for (const meal of Object.values(day.meals)) {
+      if (meal.shape === 'leftovers') continue;
+      for (const id of mealDishIds(meal))
+        for (const x of perUnitRecipe(cat.dishes.get(id)!, cat)) if (isPulse(x.ingredient_id)) g += x.qty_per_serving;
+      for (const a of accompanimentsFor(meal, cat))
+        for (const x of cat.accompaniments.get(a)?.ingredients ?? []) if (isPulse(x.ingredient_id)) g += x.qty_per_serving;
+    }
+  return week.days.length ? g / week.days.length : 0;
 }

@@ -12,8 +12,8 @@ type DishInput = Omit<Dish, 'ingredients' | 'image_ref' | Defaulted> & {
   /** Only gravies may override; dry and standalone bases are fixed by texture. */
   bases?: BaseKind[];
   counts_as_rice_meal?: boolean;
-  /** Non-standalones default to 'sabzi'; mark the pulse dishes that are a thali's dal. */
-  course?: 'dal' | 'sabzi';
+  /** Non-standalones default to 'sabzi'; mark a thali's dal, or a whole-legume curry (rajma, chole). */
+  course?: 'dal' | 'legume' | 'sabzi';
   tags?: DishTag[];
   kitchen?: Kitchen;
   occasion?: boolean;
@@ -78,12 +78,12 @@ export const dishes: Dish[] = [
     prep_mins: 35, difficulty: 1, texture: 'gravy', no_onion_garlic: false,
     ingredients: [['toor-dal', 40], ['onion', 25], ['tomato', 30], ['ginger', 2], ['garlic', 3], ['green-chilli', 2],
       ['ghee', 5], ['cumin-seeds', 1], ['hing', 0.05], ['turmeric', 0.5], ['red-chilli-powder', 0.7], ['salt', 2], ['coriander-leaves', 2]] }),
-  dish({ id: 'rajma', course: 'dal', weight: 'heavy', bases: ['rice'], kitchen: 'punjabi', tags: ['special', 'signature'], name: 'Rajma', name_hi: 'राजमा', type: 'veg', regions: ['north'], meal_slots: LD,
+  dish({ id: 'rajma', course: 'legume', weight: 'heavy', bases: ['rice'], kitchen: 'punjabi', tags: ['special', 'signature'], name: 'Rajma', name_hi: 'राजमा', type: 'veg', regions: ['north'], meal_slots: LD,
     prep_mins: 60, difficulty: 2, soak_overnight: true, texture: 'gravy', no_onion_garlic: false,
     ingredients: [['rajma', 50], ['onion', 40], ['tomato', 50], ['ginger', 3], ['garlic', 3], ['green-chilli', 2], ['oil', 10],
       ['cumin-seeds', 1], ['turmeric', 0.5], ['red-chilli-powder', 1], ['coriander-powder', 1.5], ['garam-masala', 0.5],
       ['salt', 2], ['coriander-leaves', 3]] }),
-  dish({ id: 'chole', course: 'dal', weight: 'heavy', bases: ['rice', 'puri'], kitchen: 'punjabi', tags: ['special'], weekly_cap: 1, name: 'Chole', name_hi: 'छोले', type: 'veg', regions: ['north'], meal_slots: LD,
+  dish({ id: 'chole', course: 'legume', weight: 'heavy', bases: ['rice', 'puri'], kitchen: 'punjabi', tags: ['special'], weekly_cap: 1, name: 'Chole', name_hi: 'छोले', type: 'veg', regions: ['north'], meal_slots: LD,
     prep_mins: 60, difficulty: 2, soak_overnight: true, texture: 'gravy', no_onion_garlic: false,
     ingredients: [['kabuli-chana', 50], ['onion', 40], ['tomato', 50], ['ginger', 3], ['garlic', 3], ['green-chilli', 2], ['oil', 10],
       ['chole-masala', 2], ['turmeric', 0.5], ['red-chilli-powder', 1], ['salt', 2], ['coriander-leaves', 3]] }),
@@ -303,18 +303,48 @@ export const dishes: Dish[] = [
   dish({ id: 'sarson-ka-saag', weight: 'medium', kitchen: 'punjabi', tags: ['special'], name: 'Sarson ka Saag', name_hi: 'सरसों का साग', type: 'veg',
     regions: ['north'], meal_slots: LD, prep_mins: 50, difficulty: 2, texture: 'gravy', bases: ['makki'], no_onion_garlic: false,
     ingredients: [['mustard-greens', 150], ['spinach', 50], ['onion', 20], ['ginger', 4], ['garlic', 4], ['green-chilli', 2], ['ghee', 8], ['salt', 2]] }),
+  // UP-style: loose, with tomato, eaten with rice or roti. The summer's rice-lunch sabzi.
   dish({ id: 'lauki-sabzi', weight: 'light', kitchen: 'up', name: 'Lauki ki Sabzi', name_hi: 'लौकी की सब्ज़ी', type: 'veg', regions: ['north'], meal_slots: LD,
-    prep_mins: 25, difficulty: 1, texture: 'dry', no_onion_garlic: true,
-    ingredients: [['lauki', 180], ['tomato', 30], ['ginger', 2], ['green-chilli', 2], ['oil', 6], ['cumin-seeds', 1], ['turmeric', 0.3],
+    prep_mins: 25, difficulty: 1, texture: 'gravy', no_onion_garlic: true,
+    ingredients: [['lauki', 180], ['tomato', 50], ['ginger', 2], ['green-chilli', 2], ['oil', 6], ['cumin-seeds', 1], ['turmeric', 0.3],
       ['coriander-powder', 1], ['salt', 1.5], ['coriander-leaves', 2]] }),
   dish({ id: 'patta-gobhi', weight: 'light', name: 'Patta Gobhi Matar', name_hi: 'पत्ता गोभी मटर', type: 'veg', regions: ['north', 'west'], meal_slots: LD,
     prep_mins: 20, difficulty: 1, texture: 'dry', no_onion_garlic: true,
     ingredients: [['cabbage', 150], ['green-peas', 25], ['green-chilli', 2], ['ginger', 2], ['oil', 8], ['cumin-seeds', 1], ['turmeric', 0.3], ['salt', 1.5]] }),
   // Also the puri-aloo breakfast: the weekend's effortful breakfast in UP and Punjab households.
   dish({ id: 'aloo-tamatar', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'up', name: 'Aloo Tamatar', name_hi: 'आलू टमाटर', type: 'veg', regions: ['north'], meal_slots: ['breakfast', 'lunch', 'dinner'],
-    prep_mins: 25, difficulty: 1, texture: 'gravy', bases: ['roti', 'puri'], no_onion_garlic: true,
+    prep_mins: 25, difficulty: 1, texture: 'gravy', bases: ['rice', 'roti', 'puri'], no_onion_garlic: true,
     ingredients: [['potato', 120], ['tomato', 60], ['ginger', 2], ['green-chilli', 2], ['oil', 8], ['cumin-seeds', 1], ['hing', 0.05],
       ['turmeric', 0.4], ['red-chilli-powder', 0.6], ['coriander-powder', 1], ['salt', 2], ['coriander-leaves', 2]] }),
+  // Rasedaar (gravy) sabzis that go on rice as well as roti: what a rice lunch can carry without the
+  // sabzi having to move to dinner (a dry sabzi at a rice lunch must). Quantities are estimates,
+  // re-based to the portion table like every sabzi.
+  dish({ id: 'aloo-matar', weight: 'light', kitchen: 'up', name: 'Aloo Matar (rasedaar)', name_hi: 'आलू मटर', type: 'veg', regions: ['north'], meal_slots: LD,
+    prep_mins: 30, difficulty: 1, texture: 'gravy', no_onion_garlic: false,
+    ingredients: [['potato', 90], ['green-peas', 50], ['onion', 30], ['tomato', 50], ['ginger', 2], ['garlic', 2], ['green-chilli', 2],
+      ['oil', 8], ['cumin-seeds', 1], ['turmeric', 0.4], ['red-chilli-powder', 0.6], ['coriander-powder', 1.2], ['garam-masala', 0.3],
+      ['salt', 2], ['coriander-leaves', 2]] }),
+  dish({ id: 'aloo-baingan', weight: 'light', kitchen: 'up', name: 'Aloo Baingan (rasedaar)', name_hi: 'आलू बैंगन', type: 'veg', regions: ['north'], meal_slots: LD,
+    prep_mins: 30, difficulty: 1, texture: 'gravy', no_onion_garlic: false,
+    ingredients: [['brinjal', 100], ['potato', 60], ['onion', 25], ['tomato', 50], ['ginger', 2], ['garlic', 2], ['green-chilli', 2],
+      ['mustard-oil', 8], ['cumin-seeds', 1], ['turmeric', 0.4], ['red-chilli-powder', 0.6], ['coriander-powder', 1.2], ['salt', 2],
+      ['coriander-leaves', 2]] }),
+  dish({ id: 'dum-aloo', weight: 'medium', kitchen: 'punjabi', name: 'Dum Aloo', name_hi: 'दम आलू', type: 'veg', regions: ['north'], meal_slots: LD,
+    prep_mins: 45, difficulty: 2, texture: 'gravy', no_onion_garlic: false,
+    ingredients: [['potato', 120], ['curd', 40], ['onion', 30], ['tomato', 40], ['ginger', 3], ['garlic', 3], ['oil', 12], ['cumin-seeds', 1],
+      ['turmeric', 0.4], ['red-chilli-powder', 1], ['coriander-powder', 1.5], ['garam-masala', 0.5], ['kasuri-methi', 0.3], ['salt', 2],
+      ['coriander-leaves', 2]] }),
+  // No single vegetable leads (all under 40 g), so it never blocks another sabzi's family on the day.
+  dish({ id: 'mixed-veg-curry', weight: 'medium', kitchen: 'punjabi', name: 'Mixed Veg Curry', name_hi: 'मिक्स वेज करी', type: 'veg', regions: ['north'], meal_slots: LD,
+    prep_mins: 35, difficulty: 1, texture: 'gravy', no_onion_garlic: false,
+    ingredients: [['potato', 35], ['cauliflower', 35], ['carrot', 35], ['french-beans', 30], ['green-peas', 30], ['onion', 30], ['tomato', 50],
+      ['ginger', 2], ['garlic', 2], ['oil', 10], ['cumin-seeds', 1], ['turmeric', 0.4], ['red-chilli-powder', 0.7], ['coriander-powder', 1.5],
+      ['garam-masala', 0.5], ['salt', 2], ['coriander-leaves', 2]] }),
+  // Summer gourd, cooked loose with tomato in UP homes: goes with rice as well as roti.
+  dish({ id: 'turai-sabzi', weight: 'light', kitchen: 'up', name: 'Turai ki Sabzi', name_hi: 'तुरई की सब्ज़ी', type: 'veg', regions: ['north'], meal_slots: LD,
+    prep_mins: 25, difficulty: 1, texture: 'gravy', no_onion_garlic: false,
+    ingredients: [['turai', 200], ['onion', 25], ['tomato', 50], ['ginger', 2], ['green-chilli', 2], ['oil', 6], ['cumin-seeds', 1],
+      ['turmeric', 0.3], ['red-chilli-powder', 0.4], ['coriander-powder', 1], ['salt', 1.5], ['coriander-leaves', 2]] }),
   dish({ id: 'tinda-masala', weight: 'light', kitchen: 'punjabi', name: 'Tinda Masala', name_hi: 'टिंडा मसाला', type: 'veg', regions: ['north'], meal_slots: LD,
     prep_mins: 25, difficulty: 1, texture: 'dry', no_onion_garlic: false,
     ingredients: [['tinda', 180], ['onion', 30], ['tomato', 30], ['green-chilli', 2], ['oil', 8], ['turmeric', 0.3], ['red-chilli-powder', 0.5],

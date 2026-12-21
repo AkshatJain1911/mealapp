@@ -88,6 +88,7 @@ const packPricePaise: Record<string, number> = {
   'carrot': 3000,           // 500 g
   'french-beans': 3000,     // 250 g
   'lauki': 3500,            // ~800 g piece
+  'turai': 4000,            // 500 g
   'mustard-greens': 3000,   // 250 g bunch
   'tinda': 3000,            // 250 g
   'cucumber': 3000,         // 500 g

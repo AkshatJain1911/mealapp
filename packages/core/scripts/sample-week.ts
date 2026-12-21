@@ -2,7 +2,7 @@
 // Dev output only: real user-facing copy goes through i18n. Phrasing here mirrors what the app should say.
 import { accompaniments, bases, dishes, ingredients, priceSeeds } from '@mealapp/data';
 import {
-  buildCatalogue, eaterUnits, isCarriedForward, planWeek, seasonOf, ASSUMPTIONS, type Household, type Meal, type MealSlot, type Theme,
+  buildCatalogue, eaterUnits, isCarriedForward, planWeek, seasonOf, ASSUMPTIONS, PULSE_MEASURED_G_PER_DAY, type Household, type Meal, type MealSlot, type Theme,
 } from '../src/index';
 
 const cat = buildCatalogue(dishes, bases, ingredients, priceSeeds, accompaniments);
@@ -62,6 +62,8 @@ r.week.days.forEach((d, i) => {
     console.log(`   Tonight   soak for tomorrow's ${SLOT[p.slot].toLowerCase()} (${nameOf(p.dish_id)})`);
   console.log('');
 });
+
+console.log(`Pulses ${r.intake.pulse_g_per_adult_day} g per adult per day (measured intake: HCES ${PULSE_MEASURED_G_PER_DAY.hces} g, NNMB ${PULSE_MEASURED_G_PER_DAY.nnmb} g)\n`);
 
 const b = r.budget;
 console.log(`Week total ${rs(b.total_paise)} (ESTIMATE) against a ceiling of ${rs(b.ceiling_paise)}`);

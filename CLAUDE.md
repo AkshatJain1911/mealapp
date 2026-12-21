@@ -179,7 +179,7 @@ Ingredient    id, name, name_hi, category (staple|perishable|spice|dairy),
 PriceSeed     ingredient_id, provider_id ('estimate'), pack_size, pack_price_paise, as_of, source
 Base          id, name, name_hi, kind (rice|roti|puri|makki), prep_mins, ingredients[]
 Dish          id, name, name_hi, type (veg|egg|nonveg), regions[] (origin first), texture (dry|gravy|standalone),
-              course (dal|sabzi|standalone), weight (light|medium|heavy), tags[] (one_pot|stuffed_paratha|fun|special|signature),
+              course (dal|legume|sabzi|standalone), weight (light|medium|heavy), tags[] (one_pot|stuffed_paratha|fun|special|signature),
               kitchen (punjabi|up|tamil|bengali|… or null), occasion, weekly_cap?, with_papad,
               snack_form? (chaat|drink|roasted|fruit|steamed|namkeen|tempered; snacks only),
               breakfast? { is_sweet, standalone } (breakfast dishes only), pairs_with? (sambar|coconut-chutney|green-chutney)[],
@@ -195,9 +195,11 @@ Accompaniment   id (dahi|salad|papad|sambar|coconut-chutney|green-chutney), name
 - Dish protein and allergens are **derived** from ingredients, never typed in.
 - `regions[]` lets one dish serve several cuisine choices without duplicating it (poha is West and
   North; upma South and North). `pan_indian` stands alone and is in every pool.
-- `course` is what a dish is at the thali: `dal` (dal tadka, rajma, chole, kadhi, sambar, rasam: the wet
-  pulse dish, which decides the base) or `sabzi` (vegetables, paneer, soya, egg, meat, fish). Every
-  cuisine has at least three dals, four veg sabzis and two veg specials, enforced by test.
+- `course` is what a dish is at the thali: `dal` (dal tadka, moong, masoor, kadhi, sambar, rasam: the
+  wet pulse dish, which decides the base), `legume` (rajma, chole: whole-legume curries that take the
+  dal's place and decide the base the same way, but are not dals, so the no-dal-at-a-roti-lunch rule
+  does not touch chole-puri), or `sabzi` (vegetables, paneer, soya, egg, meat, fish). Every cuisine has
+  at least three dals, four veg sabzis and two veg specials, enforced by test.
 - `kitchen` is the regional kitchen within a cuisine (Punjabi vs UP within North), for day-by-day rotation.
 - `occasion` dishes (dal makhani) appear only on a weekend-special day. `weekly_cap` limits aspirational
   dishes (chole, both biryanis, dal makhani, pav bhaji, misal pav) to once a week.
@@ -208,32 +210,37 @@ Accompaniment   id (dahi|salad|papad|sambar|coconut-chutney|green-chutney), name
 Lunch is the full plate; dinner is light. Every meal serves every person in the household:
 
 ```
-Meal      { shape: 'thali',      slot: lunch|dinner, base_id, dal_id, sabzi_id }   the main meal: dal + sabzi on ONE base
-          { shape: 'plate',      slot, base_id, dish_id }    one dish on one base: sabzi carried forward, bhurji + roti, chole-puri
+Meal      { shape: 'thali',      slot: lunch|dinner, base_id, dal_id, sabzi_id }   dal (or legume curry) + sabzi on ONE base
+          { shape: 'plate',      slot, base_id, dish_id }    one dish on one base: sabzi + phulka lunch, sabzi carried forward, bhurji + roti, chole-puri
           { shape: 'standalone', slot, dish_id }             poha, khichdi, dosa, biryani, pav bhaji; every snack
           { shape: 'leftovers',  slot: lunch|dinner }        the weekly no-plan sitting: nothing cooked or ordered
 Day       date (IST YYYY-MM-DD), meals: { breakfast?, lunch?, snack?, dinner? }, theme?
 Week      week_of (Monday, IST), days: Day[7]
 ```
 
-- **The main meal is a thali**: one `dal`-course dish + one `sabzi`-course dish on one base, roti or
-  rice. The main meal is lunch, or dinner for a household that does not plan lunch. Dal is not a
-  sabzi, so this keeps one sabzi per sitting. Only a theme that replaces the thali (the weekend
-  special) puts a plate or standalone in its place.
+- **The main meal is a thali or a sabzi with roti**: a thali is one wet pulse dish (`dal` or `legume`)
+  + one `sabzi`-course dish on one base. **Dal at lunch only with rice** (founder rule, Dec 2026: dal
+  and roti don't go together at lunch), so a lunch thali is on rice and a roti lunch is sabzi + phulka.
+  The rule is lunch only: dal with roti at dinner is fine, and a dinner-main household still has roti
+  thalis. The main meal is lunch, or dinner for a household that does not plan lunch. Only a theme
+  that replaces the thali (the weekend special) puts another plate or a standalone in its place.
 - **Rice and roti never share a meal**, at the thali too. (The review that introduced the thali asked
   for both; the product decision is one base.)
-- **Bases**: the dal decides the thali base. Canonical pairings are hard rules in the dataset: rajma,
+- **Bases**: the dal or legume curry decides the thali base. Canonical pairings are hard rules in the dataset: rajma,
   kadhi, sambar, rasam, macher jhol → rice; chole → rice or puri; sarson ka saag → makki di roti only
   (saag with a wheat phulka is wrong). Rajma with phulka is invalid. A dry sabzi goes with either base
   at a thali. As a plate, texture decides: dry → roti only; gravy → its bases; standalone → none. Puri
   and makki roti are for plates only, never a thali.
-- **Dinner** after a thali lunch is one of: the lunch sabzi **carried forward** with a fresh base (one
-  batch, two sittings; what real households do), **one fresh quick dish** (≤ 40 min, not a dal, not a
-  second vegetable sabzi: khichdi, bhurji, dosa, curd rice), or the leftovers night.
+- **Dinner** after a thali or sabzi-and-roti lunch is one of: the lunch sabzi **carried forward** with a
+  fresh base (one batch, two sittings; what real households do), **one fresh quick dish** (≤ 40 min, not
+  a second vegetable sabzi: khichdi, bhurji, dosa, curd rice; not a dal after a thali, but dal with roti
+  is fine after a roti lunch), or the leftovers night. Only a sabzi carries forward, never a dal or a
+  legume curry.
 - **Day rules**, enforced by `validateDay()`: no rice at breakfast, ever. Rice cap by regime:
   unlimited when rice-led, otherwise one rice-consuming meal a day (a thali or plate on rice, or a
   standalone with `counts_as_rice_meal`: biryani, pulao, khichdi, curd rice, lemon rice; not idli/dosa,
-  pav bhaji, thukpa). At most one thali and one dal a day. Never dal, two sabzis and a separate dinner
+  pav bhaji, thukpa). At most one thali and one wet pulse dish (dal or legume curry) a day. No dal at a
+  lunch without rice. Never dal, two sabzis and a separate dinner
   dish. Lunch + dinner cooking within 120 minutes. No dish twice in a day, except the thali sabzi
   carried forward to dinner. No vegetable family leading two dishes in a day (patta gobhi at lunch,
   gobhi paratha at dinner): the lead vegetable is the largest one ≥ 40 g, grouped by `family`.
@@ -262,9 +269,12 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
 - `cuisines`: empty = no preference = all. Pan-India dishes are always in the pool. East covers
   Bengal, Odisha, Bihar and the North-East.
 - `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding. It is derived from
-  cuisines (South or East only → rice_led, North only → wheat_led, else mixed) unless overridden.
+  `home_state` when known (see Cereal regime), else from cuisines (South or East only → rice_led,
+  anything else, North included → mixed), unless overridden. Only `home_state` can make a household
+  wheat-led: North covers UP, Delhi, Bihar and MP, which are mixed.
 - `home_state` (optional, not yet asked at onboarding): the state the household's food comes from,
-  not the city it lives in. Sets the non-veg frequency and the Punjab/Rajasthan/Haryana veg default.
+  not the city it lives in. Sets the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana
+  veg default.
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.
   **egg** = veg + egg. **nonveg** = everything.
@@ -361,13 +371,18 @@ fresh rotis, or says nothing.
 |---|---|---|
 | rice-only | Odisha, Chhattisgarh, Telangana, Andhra Pradesh, Tamil Nadu, Kerala, Assam, West Bengal | Normal, no penalty |
 | wheat-only | Rajasthan, Punjab, Haryana | Weighted down heavily |
-| mixed | Bihar, UP, Maharashtra, MP, Gujarat, Jharkhand, Karnataka | Both appear in the same week |
+| mixed | UP, Delhi, Bihar, MP, Maharashtra, Gujarat, Jharkhand, Karnataka, every unlisted state | Rice most days |
 
-The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per person per month.
+The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per person per month. And
+"North" is not wheat-only (HCES 2023-24): Punjab is 0.70 kg rice vs 6.78 kg wheat, but UP is 3.41 vs
+5.61. The North-East is rice-led along with Assam. Implemented in `household.ts`.
 
 ### Rotation rules for the planner
 
-- **Dal** appears at the thali most days. It is a constant: rotate the variety (toor, moong, masoor,
+- **Dal** appears at the thali most days, which now means at a rice lunch (or dal with roti at dinner).
+  Measured by **pulse grams per adult per day** (`PlanResult.intake`), not dal sittings, against the
+  measured 25 g (HCES) to 45 g (NNMB); below 25 warns `pulse_below_measured` when lunch and dinner are
+  both planned. Wheat-only weeks, with 2–3 rice lunches, steer toward pulses while behind 25 g a day. It is a constant: rotate the variety (toor, moong, masoor,
   chana with lauki, sambar, kootu, Gujarati dal, amti), not its presence. A dish is cooked on at most
   2 days a week, and the same dal never within two days of itself (dal tadka Monday, Thursday at the
   earliest); both relax together only when nothing else fits. Dal makhani is an occasion dish, outside the rotation (special days only).
@@ -382,10 +397,13 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   sambar and rasam are eaten most days in the South, and capping them left four dal-less days a week.
   Relaxed only when nothing else fits, with a `variety_cap_relaxed` warning.
 - **Sabzi**: never repeat a vegetable sabzi within 3 days; a 4-day cycle is the professional norm.
-- **Rice** is a weighting, never an exclusion. Even wheat-led households eat rice 2–3 times a week
-  (rajma-chawal, dal-chawal, a pulao); mixed 3–5; rice-led has no target and weights roti down instead.
-  Dal-chawal, the single most common Indian lunch, is guaranteed by the dal theme (below). Rice meals
-  are spread: rice the day after a rice day is weighted down, and once a wheat-led week reaches its
+- **Rice** is a weighting, never an exclusion. Wheat-only households eat rice 2–3 times a week
+  (rajma-chawal, dal-chawal, a pulao); mixed 5–6, because rice lunches carry the dal (six rice meals at
+  80 g is ~2.1 kg a month, under UP's measured 3.41 kg); rice-led has no target and weights roti down
+  instead. In mixed households rice at dinner is weighted down (unless it carries the theme) and a dal
+  or legume at lunch up, so the day's one rice meal goes where the dal needs it.
+  Dal-chawal, the single most common Indian lunch, is guaranteed by the dal theme (below). In wheat-led
+  weeks rice meals are spread: rice the day after a rice day is weighted down, and once a wheat-led week reaches its
   minimum, further rice that isn't the day's theme is weighted down too, which keeps the last rice
   meal for rajma-chawal at the weekend. Reasoned from real household plans, not measured.
 - **Heavy and light**: every dish has a `weight`. Heavy (rajma, chole, paneer gravies, soya, dal
@@ -505,12 +523,13 @@ poha's chai-time form. Quantities are estimates.
 
 Added: North Indian veg breakfasts; dal varieties (moong, masoor, lauki chana, kootu, Gujarati dal,
 amti); light everyday sabzis (jeera aloo, aloo methi, gajar matar, lauki, patta gobhi, aloo tamatar,
-tinda, mixed veg); winter dishes (sarson ka saag, gajar matar, methi aloo); baingan bharta; paneer
+tinda, mixed veg); gravy sabzis that go on rice, for rice lunches whose dinner is themed (aloo matar,
+aloo baingan, dum aloo, mixed veg curry, turai; lauki ki sabzi made loose; aloo tamatar on rice); winter dishes (sarson ka saag, gajar matar, methi aloo); baingan bharta; paneer
 bhurji; regional sabzis so every cuisine fills a thali (beans poriyal, cabbage thoran, avial, urulai
 roast, begun bhaja, labra, sev tameta, batata bhaji); one-pots (moong dal khichdi, veg pulao, bisi
 bele bath, tehri); specials (veg biryani, misal pav, alur dom; rajma is also a special); plain dosa;
 eleven snacks; puri and makki di roti as bases.
-Not yet added: aloo shimla mirch, aloo beans, turai, urad dal, bhatura.
+Not yet added: aloo shimla mirch, aloo beans, urad dal, bhatura, kaddu, lauki kofta (with a dal it breaks the 120-minute cap).
 
 ### Weekly essentials (counts against the budget) — partly built
 
@@ -546,10 +565,15 @@ Settled:
   leftovers. This replaced "never two dishes in a sitting". Rice and roti still never share a meal.
   It also settles the old thali-portion conflict: the 22 g dal figure was measured at thali sittings,
   and lunch is now a thali.
+- **Founder rules (Dec 2026)**: dal at lunch only with rice (a roti lunch is sabzi + phulka); a dry
+  sabzi at a rice lunch carries forward to the dinner rotis. Rajma and chole became `legume`, not `dal`,
+  so the weekend specials needed no exemption. Mixed households moved to 5–6 rice meals to keep dal
+  near-daily; wheat-only stayed at 2–3.
 - **Budget** is a ceiling; the spend band is removed.
 - **Rice cap** is regional: unlimited when rice-led, one a day otherwise.
 - **Household composition** uses large/medium/small portions per member.
-- **Region** comes from the cuisine choice at onboarding, overridable via `food_region`. Not asked separately.
+- **Region** comes from `home_state` when known, else the cuisine choice at onboarding, overridable via
+  `food_region`. Not asked separately.
 
 Open:
 1. **The 90 g dal floor** binds for any household under ~4 eater units, so a family of three is
@@ -561,7 +585,12 @@ Open:
 4. **Essentials quantities.** Only milk is measured. Curd, fruit, eggs, bread and tea/coffee need
    figures, and eggs can't go to veg households.
 5. **`home_state` is not collected at onboarding**, so Kerala and Goa households get the 1×/week
-   non-veg default unless it is set some other way.
+   non-veg default, and Punjab, Haryana and Rajasthan households are read as mixed (5–6 rice meals a
+   week instead of 2–3) unless it is set some other way. Asking it is now worth an onboarding question.
+9. **Dal in wheat-only households.** With dal only at rice lunches, a Punjab week has dal (or rajma) at
+   about two lunches. Pulse grams stay at 28–44 g, inside the measured range, through chilla, chana and
+   khichdi, but Punjabi home food is dal with roti (maa ki dal). The founder rule may be a UP/Delhi
+   norm rather than a national one; check before launch in wheat-only states.
 6. **Theme weekdays, the 2–3 rice meals target, the heavy cap of 3 and the leftovers night** come
    from published home meal plans, not surveys. Treat them as defaults to test with users.
 7. **Cook time counts passive minutes.** `prep_mins` includes pressure-cooking and simmering, so the
