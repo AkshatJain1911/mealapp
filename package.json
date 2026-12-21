@@ -1,0 +1,20 @@
+{
+  "name": "mealapp",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @mealapp/web",
+    "dev:bot": "npm run dev -w @mealapp/bot",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "tsx": "^4",
+    "vitest": "^3",
+    "@types/node": "^20"
+  }
+}
