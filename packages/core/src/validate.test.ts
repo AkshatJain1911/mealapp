@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { bases, dishes } from '@mealapp/data';
 import { buildCatalogue, effectiveDiet, weekdayOf, type Day, type Household, type Meal, type Week } from './types';
 import { householdBudgetWeeklyPaise, validateHousehold } from './household';
-import { validateDay, validateWeek, type DayViolation } from './validate';
+import { cookMinutes, isCarriedForward, validateDay, validateWeek, type DayViolation } from './validate';
 
 const cat = buildCatalogue(dishes, bases);
 
@@ -13,115 +13,156 @@ const common = {
 };
 const household: Household = { ...common, diet: 'nonveg' };
 
-const roti = (dish_id: string, slot: Meal['slot'] = 'dinner'): Meal => ({ shape: 'roti', slot, base_id: 'phulka', dish_id });
-const rice = (dish_id: string, slot: 'lunch' | 'dinner' = 'lunch'): Meal => ({ shape: 'rice', slot, base_id: 'plain-rice', dish_id });
+const plate = (dish_id: string, slot: Meal['slot'] = 'dinner', base_id = 'phulka'): Meal => ({ shape: 'plate', slot, base_id, dish_id });
+const onRice = (dish_id: string, slot: Meal['slot'] = 'lunch'): Meal => plate(dish_id, slot, 'plain-rice');
+const thali = (dal_id: string, sabzi_id: string, base_id = 'phulka', slot: 'lunch' | 'dinner' = 'lunch'): Meal =>
+  ({ shape: 'thali', slot, base_id, dal_id, sabzi_id });
 const solo = (dish_id: string, slot: Meal['slot']): Meal => ({ shape: 'standalone', slot, dish_id });
+const leftovers: Meal = { shape: 'leftovers', slot: 'dinner' };
 
 const day = (b?: Meal, l?: Meal, d?: Meal, date = '2026-12-28'): Day => ({
   date, meals: { ...(b && { breakfast: b }), ...(l && { lunch: l }), ...(d && { dinner: d }) },
 });
 const codes = (v: DayViolation[]) => v.map((x) => x.code);
+const LD = { ...household, slots: ['lunch', 'dinner'] as Household['slots'] };
 
 describe('validateDay: valid days', () => {
-  it('poha, rajma-chawal, aloo gobi + roti', () => {
-    expect(validateDay(day(solo('kanda-poha', 'breakfast'), rice('rajma'), roti('aloo-gobi')), household, cat)).toEqual([]);
+  it('poha; rajma + jeera aloo on rice; jeera aloo carried forward to dinner with fresh rotis', () => {
+    const d = day(solo('kanda-poha', 'breakfast'), thali('rajma', 'jeera-aloo', 'plain-rice'), plate('jeera-aloo'));
+    expect(validateDay(d, household, cat)).toEqual([]);
+    expect(isCarriedForward(d, 'dinner')).toBe(true);
+    expect(cookMinutes(d, cat)).toBe(60 + 20 + 20 + 20); // the sabzi is not cooked twice
   });
 
-  it('idli at breakfast does not use the rice slot (C1)', () => {
-    expect(validateDay(day(solo('idli-sambar', 'breakfast'), rice('sambar'), roti('bhindi-masala')), household, cat)).toEqual([]);
+  it('a thali lunch then one quick dish: egg bhurji with roti', () => {
+    expect(validateDay(day(solo('upma', 'breakfast'), thali('dal-tadka', 'aloo-gobi'), plate('egg-bhurji')), household, cat)).toEqual([]);
   });
 
-  it('rice at dinner is valid when lunch was roti (only weighted down by the planner)', () => {
-    expect(validateDay(day(solo('upma', 'breakfast'), roti('chole', 'lunch'), rice('dal-tadka', 'dinner')), household, cat)).toEqual([]);
+  it('idli at breakfast does not use the rice slot; sambar thali on rice; omelette dinner', () => {
+    expect(validateDay(day(solo('idli-sambar', 'breakfast'), thali('sambar', 'beans-poriyal', 'plain-rice'), solo('masala-omelette', 'dinner')), household, cat)).toEqual([]);
   });
 
-  it('a non-rice standalone after a rice lunch is valid (C2: pav bhaji does not consume rice)', () => {
-    expect(validateDay(day(solo('kanda-poha', 'breakfast'), rice('dal-tadka'), solo('pav-bhaji', 'dinner')), household, cat)).toEqual([]);
+  it('a gravy sabzi may sit on the thali base when it suits it; a dry sabzi goes with either', () => {
+    expect(validateDay(day(undefined, thali('dal-tadka', 'chicken-curry', 'plain-rice'), leftovers), LD, cat)).toEqual([]);
+    expect(validateDay(day(undefined, thali('dal-tadka', 'bhindi-masala', 'plain-rice'), leftovers), LD, cat)).toEqual([]);
   });
 
-  it('gravy works on roti too, and a roti meal at breakfast is fine', () => {
-    expect(validateDay(day(roti('egg-bhurji', 'breakfast'), roti('dal-tadka', 'lunch'), roti('butter-chicken')), household, cat)).toEqual([]);
+  it('a weekend special replaces the thali: chole-puri, then khichdi', () => {
+    expect(validateDay(day(undefined, plate('chole', 'lunch', 'puri'), solo('moong-dal-khichdi', 'dinner')), LD, cat)).toEqual([]);
   });
 
-  it('a household planning only dinner needs only dinner', () => {
+  it('a household planning only dinner has its thali at dinner', () => {
     const h = { ...household, slots: ['dinner' as const] };
-    expect(validateDay(day(undefined, undefined, rice('rajma', 'dinner')), h, cat)).toEqual([]);
+    expect(validateDay(day(undefined, undefined, thali('rajma', 'jeera-aloo', 'plain-rice', 'dinner')), h, cat)).toEqual([]);
+  });
+
+  it('the evening snack is a standalone from the snack list', () => {
+    const h = { ...household, slots: ['snack' as const] };
+    expect(validateDay({ date: '2026-12-28', meals: { snack: solo('masala-chaas', 'snack') } }, h, cat)).toEqual([]);
+    expect(codes(validateDay({ date: '2026-12-28', meals: { snack: solo('kanda-poha', 'snack') } }, h, cat))).toEqual(['dish_not_for_slot']);
   });
 });
 
 describe('validateDay: meal-shape rules', () => {
-  it('rejects a dry sabzi with rice', () => {
-    expect(codes(validateDay(day(undefined, rice('aloo-gobi'), undefined), { ...household, slots: ['lunch'] }, cat)))
-      .toEqual(['texture_shape_mismatch']);
+  const lunchOnly = { ...household, slots: ['lunch' as const] };
+  const dinnerOnly = { ...household, slots: ['dinner' as const] };
+
+  it('rejects rajma with phulka: the dal decides the thali base', () => {
+    expect(validateDay(day(undefined, thali('rajma', 'jeera-aloo'), undefined), lunchOnly, cat))
+      .toEqual([{ code: 'base_not_allowed_for_dish', slot: 'lunch', dish_id: 'rajma' }]);
   });
 
-  it('rejects a rice-only gravy on roti (sambar + roti)', () => {
-    expect(codes(validateDay(day(undefined, undefined, roti('sambar')), { ...household, slots: ['dinner'] }, cat)))
-      .toEqual(['base_not_allowed_for_dish']);
+  it('rejects a gravy sabzi on a base it does not suit (macher jhol with roti)', () => {
+    expect(validateDay(day(undefined, thali('dal-tadka', 'macher-jhol'), undefined), lunchOnly, cat))
+      .toEqual([{ code: 'base_not_allowed_for_dish', slot: 'lunch', dish_id: 'macher-jhol' }]);
+  });
+
+  it('rejects two sabzis, or two dals, at a thali', () => {
+    expect(codes(validateDay(day(undefined, thali('aloo-gobi', 'jeera-aloo'), undefined), lunchOnly, cat))).toEqual(['course_mismatch']);
+    expect(codes(validateDay(day(undefined, thali('dal-tadka', 'moong-dal'), undefined), lunchOnly, cat))).toEqual(['course_mismatch', 'multiple_dals']);
+  });
+
+  it('rejects a thali on puri: puri is for special plates only', () => {
+    expect(codes(validateDay(day(undefined, thali('chole', 'jeera-aloo', 'puri'), undefined), lunchOnly, cat))).toEqual(['base_kind_mismatch']);
+  });
+
+  it('rejects a dry sabzi on rice and a rice-only gravy on roti', () => {
+    expect(codes(validateDay(day(undefined, onRice('aloo-gobi'), undefined), lunchOnly, cat))).toEqual(['texture_shape_mismatch']);
+    expect(codes(validateDay(day(undefined, undefined, plate('sambar')), dinnerOnly, cat))).toEqual(['base_not_allowed_for_dish']);
   });
 
   it('rejects a standalone served on a base, and a gravy served standalone', () => {
-    const h = { ...household, slots: ['lunch' as const, 'dinner' as const] };
-    expect(codes(validateDay(day(undefined, rice('hyderabadi-chicken-biryani'), solo('rajma', 'dinner')), h, cat)))
+    expect(codes(validateDay(day(undefined, onRice('curd-rice'), solo('rajma', 'dinner')), LD, cat)))
       .toEqual(['texture_shape_mismatch', 'texture_shape_mismatch']);
   });
 
-  it('rejects a rice base in a roti meal', () => {
-    const m: Meal = { shape: 'roti', slot: 'dinner', base_id: 'plain-rice', dish_id: 'aloo-gobi' };
-    expect(codes(validateDay(day(undefined, undefined, m), { ...household, slots: ['dinner'] }, cat))).toEqual(['base_kind_mismatch']);
-  });
-
-  it('rejects rice at breakfast, whether a rice meal or a rice standalone', () => {
+  it('rejects rice at breakfast, whether a rice plate or a rice standalone', () => {
     const h = { ...household, slots: ['breakfast' as const] };
-    const riceMeal = { shape: 'rice', slot: 'breakfast', base_id: 'plain-rice', dish_id: 'dal-tadka' } as unknown as Meal;
-    expect(codes(validateDay(day(riceMeal), h, cat))).toContain('rice_at_breakfast');
+    expect(codes(validateDay(day(onRice('dal-tadka', 'breakfast')), h, cat))).toContain('rice_at_breakfast');
     expect(codes(validateDay(day(solo('lemon-rice', 'breakfast')), h, cat))).toContain('rice_at_breakfast');
   });
 
   it('rejects dishes outside their meal slots and outside the diet', () => {
     const h: Household = { ...household, diet: 'egg', slots: ['dinner'] };
     expect(codes(validateDay(day(undefined, undefined, solo('kanda-poha', 'dinner')), h, cat))).toEqual(['dish_not_for_slot']);
-    expect(codes(validateDay(day(undefined, undefined, rice('chicken-curry', 'dinner')), h, cat))).toEqual(['diet_violation']);
-    expect(validateDay(day(undefined, undefined, rice('goan-egg-curry', 'dinner')), h, cat)).toEqual([]);
+    expect(codes(validateDay(day(undefined, undefined, onRice('chicken-curry', 'dinner')), h, cat))).toEqual(['diet_violation']);
+    expect(validateDay(day(undefined, undefined, onRice('goan-egg-curry', 'dinner')), h, cat)).toEqual([]);
   });
 
   it('rejects unknown ids', () => {
-    const m: Meal = { shape: 'roti', slot: 'dinner', base_id: 'naan', dish_id: 'aloo-gobi' };
-    expect(codes(validateDay(day(undefined, undefined, m), { ...household, slots: ['dinner'] }, cat))).toEqual(['unknown_base']);
-    expect(codes(validateDay(day(undefined, undefined, roti('pizza')), { ...household, slots: ['dinner'] }, cat))).toEqual(['unknown_dish']);
+    expect(codes(validateDay(day(undefined, undefined, plate('aloo-gobi', 'dinner', 'naan')), dinnerOnly, cat))).toEqual(['unknown_base']);
+    expect(codes(validateDay(day(undefined, undefined, plate('pizza')), dinnerOnly, cat))).toEqual(['unknown_dish']);
   });
 });
 
-describe('validateDay: day-level rules', () => {
-  it('rejects two rice meals in a day', () => {
-    const v = validateDay(day(solo('upma', 'breakfast'), rice('rajma'), rice('sambar', 'dinner')), household, cat);
+describe('validateDay: one main session a day', () => {
+  it('rejects two rice meals in a day for a wheat-led or mixed household', () => {
+    const v = validateDay(day(undefined, solo('curd-rice', 'lunch'), onRice('dal-tadka', 'dinner')), LD, cat);
     expect(v).toEqual([{ code: 'multiple_rice_meals', slots: ['lunch', 'dinner'] }]);
   });
 
   it('lifts the rice cap for rice-led households (South / East cuisine, or overridden)', () => {
-    const south: Household = { ...household, cuisines: ['south'] };
-    expect(validateDay(day(solo('upma', 'breakfast'), rice('rasam'), rice('sambar', 'dinner')), south, cat)).toEqual([]);
-    const overridden: Household = { ...household, cuisines: ['north'], food_region: 'rice_led' };
-    expect(validateDay(day(solo('upma', 'breakfast'), rice('rajma'), rice('dal-tadka', 'dinner')), overridden, cat)).toEqual([]);
+    const d = day(undefined, thali('sambar', 'beans-poriyal', 'plain-rice'), solo('curd-rice', 'dinner'));
+    expect(validateDay(d, { ...LD, cuisines: ['south'] }, cat)).toEqual([]);
+    expect(validateDay(d, { ...LD, cuisines: ['north'], food_region: 'rice_led' }, cat)).toEqual([]);
+    expect(codes(validateDay(d, LD, cat))).toEqual(['multiple_rice_meals']);
   });
 
-  it('counts rice-based standalones against the rice slot (C2)', () => {
-    const v = validateDay(day(solo('upma', 'breakfast'), rice('rajma'), solo('hyderabadi-chicken-biryani', 'dinner')), household, cat);
-    expect(codes(v)).toEqual(['multiple_rice_meals']);
-    const v2 = validateDay(day(solo('upma', 'breakfast'), solo('curd-rice', 'lunch'), rice('dal-tadka', 'dinner')), household, cat);
-    expect(codes(v2)).toEqual(['multiple_rice_meals']);
+  it('rejects dal, two sabzis and a dinner dish: a fresh dinner after a thali is not a second sabzi', () => {
+    const v = validateDay(day(undefined, thali('moong-dal', 'jeera-aloo'), plate('patta-gobhi')), LD, cat);
+    expect(v).toEqual([{ code: 'second_sabzi', dish_id: 'patta-gobhi' }]);
   });
 
-  it('rejects the same dish twice in a day (cook once means one session, not one dish eaten twice)', () => {
-    const v = validateDay(day(solo('upma', 'breakfast'), rice('dal-tadka'), roti('dal-tadka', 'dinner')), household, cat);
-    expect(v).toEqual([{ code: 'dish_repeated_in_day', dish_id: 'dal-tadka', slots: ['lunch', 'dinner'] }]);
+  it('rejects a slow dinner after a thali (pav bhaji is not a quick cook)', () => {
+    expect(codes(validateDay(day(undefined, thali('moong-dal', 'jeera-aloo'), solo('pav-bhaji', 'dinner')), LD, cat))).toEqual(['dinner_not_quick']);
+  });
+
+  it('rejects a second dal in the day', () => {
+    expect(validateDay(day(undefined, thali('moong-dal', 'jeera-aloo'), plate('dal-tadka')), LD, cat))
+      .toEqual([{ code: 'multiple_dals', dish_ids: ['moong-dal', 'dal-tadka'] }]);
+  });
+
+  it('caps lunch + dinner cooking at 120 minutes', () => {
+    // rajma 60 + aloo gobi 30 + rice 20 + rotis again at dinner 20 = 130
+    expect(validateDay(day(undefined, thali('rajma', 'aloo-gobi', 'plain-rice'), plate('aloo-gobi')), LD, cat))
+      .toEqual([{ code: 'cook_time_exceeded', minutes: 130 }]);
+  });
+
+  it('only the thali sabzi may be carried forward: never the dal', () => {
+    expect(validateDay(day(undefined, thali('dal-tadka', 'aloo-gobi', 'plain-rice'), plate('dal-tadka')), LD, cat))
+      .toEqual([{ code: 'dish_repeated_in_day', dish_id: 'dal-tadka', slots: ['lunch', 'dinner'] }]);
+  });
+
+  it('allows one thali a day', () => {
+    expect(codes(validateDay(day(undefined, thali('moong-dal', 'jeera-aloo'), thali('masoor-dal', 'patta-gobhi', 'phulka', 'dinner')), LD, cat)))
+      .toContain('multiple_thalis');
   });
 
   it('requires exactly the household slots, keyed correctly', () => {
-    expect(codes(validateDay(day(undefined, rice('rajma'), roti('aloo-gobi')), household, cat))).toEqual(['slot_missing']);
-    const h = { ...household, slots: ['lunch' as const] };
-    expect(codes(validateDay(day(undefined, rice('rajma'), roti('aloo-gobi')), h, cat))).toEqual(['slot_not_planned']);
-    expect(codes(validateDay({ date: '2026-12-28', meals: { lunch: roti('aloo-gobi', 'dinner') } }, h, cat))).toEqual(['slot_mismatch']);
+    const d = day(undefined, thali('rajma', 'jeera-aloo', 'plain-rice'), plate('jeera-aloo'));
+    expect(codes(validateDay(d, household, cat))).toEqual(['slot_missing']);
+    expect(codes(validateDay(d, { ...household, slots: ['lunch'] }, cat))).toEqual(['slot_not_planned']);
+    expect(codes(validateDay({ date: '2026-12-28', meals: { lunch: plate('aloo-gobi', 'dinner') } }, { ...household, slots: ['lunch'] }, cat))).toEqual(['slot_mismatch']);
   });
 });
 
@@ -139,21 +180,21 @@ describe('diet and veg days', () => {
   });
 
   it('veg households get no egg, ever', () => {
-    expect(codes(validateDay(on('2026-12-28', rice('goan-egg-curry', 'dinner')), pureVeg, cat))).toEqual(['diet_violation']);
-    expect(validateDay(on('2026-12-28', rice('rajma', 'dinner')), pureVeg, cat)).toEqual([]);
+    expect(codes(validateDay(on('2026-12-28', onRice('goan-egg-curry', 'dinner')), pureVeg, cat))).toEqual(['diet_violation']);
+    expect(validateDay(on('2026-12-28', onRice('rajma', 'dinner')), pureVeg, cat)).toEqual([]);
   });
 
   it('a veg day excludes both meat and egg, and only on that weekday', () => {
-    expect(codes(validateDay(on('2026-12-29', rice('chicken-curry', 'dinner')), nonvegTue, cat))).toEqual(['veg_day_violation']);
-    expect(codes(validateDay(on('2026-12-29', rice('goan-egg-curry', 'dinner')), nonvegTue, cat))).toEqual(['veg_day_violation']);
-    expect(validateDay(on('2026-12-29', rice('rajma', 'dinner')), nonvegTue, cat)).toEqual([]);
-    expect(validateDay(on('2026-12-28', rice('chicken-curry', 'dinner')), nonvegTue, cat)).toEqual([]);
+    expect(codes(validateDay(on('2026-12-29', onRice('chicken-curry', 'dinner')), nonvegTue, cat))).toEqual(['veg_day_violation']);
+    expect(codes(validateDay(on('2026-12-29', onRice('goan-egg-curry', 'dinner')), nonvegTue, cat))).toEqual(['veg_day_violation']);
+    expect(validateDay(on('2026-12-29', onRice('rajma', 'dinner')), nonvegTue, cat)).toEqual([]);
+    expect(validateDay(on('2026-12-28', onRice('chicken-curry', 'dinner')), nonvegTue, cat)).toEqual([]);
   });
 
   it('egg households lose egg on their veg day; meat stays a diet violation, not a veg-day one', () => {
-    expect(codes(validateDay(on('2027-01-02', rice('goan-egg-curry', 'dinner')), eggSat, cat))).toEqual(['veg_day_violation']);
-    expect(codes(validateDay(on('2027-01-02', rice('chicken-curry', 'dinner')), eggSat, cat))).toEqual(['diet_violation']);
-    expect(validateDay(on('2027-01-01', rice('goan-egg-curry', 'dinner')), eggSat, cat)).toEqual([]);
+    expect(codes(validateDay(on('2027-01-02', onRice('goan-egg-curry', 'dinner')), eggSat, cat))).toEqual(['veg_day_violation']);
+    expect(codes(validateDay(on('2027-01-02', onRice('chicken-curry', 'dinner')), eggSat, cat))).toEqual(['diet_violation']);
+    expect(validateDay(on('2027-01-01', onRice('goan-egg-curry', 'dinner')), eggSat, cat)).toEqual([]);
   });
 
   it('an empty veg_days list changes nothing', () => {
@@ -173,7 +214,7 @@ describe('diet and veg days', () => {
 });
 
 describe('validateWeek', () => {
-  const good = (date: string) => day(solo('kanda-poha', 'breakfast'), rice('rajma'), roti('aloo-gobi'), date);
+  const good = (date: string) => day(solo('kanda-poha', 'breakfast'), thali('rajma', 'jeera-aloo', 'plain-rice'), plate('jeera-aloo'), date);
   const dates = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
 
   it('accepts seven consecutive valid days starting Monday, across a year boundary', () => {
@@ -188,7 +229,7 @@ describe('validateWeek', () => {
     expect(validateWeek({ week_of: '2026-12-28', days: swapped.map(good) }, household, cat).map((v) => v.code))
       .toEqual(['date_out_of_sequence', 'date_out_of_sequence']);
     const days = dates.map(good);
-    days[3] = day(solo('kanda-poha', 'breakfast'), rice('rajma'), rice('sambar', 'dinner'), dates[3]);
+    days[3] = day(solo('kanda-poha', 'breakfast'), thali('dal-tadka', 'jeera-aloo', 'plain-rice'), solo('egg-fried-rice', 'dinner'), dates[3]);
     expect(validateWeek({ week_of: '2026-12-28', days }, household, cat))
       .toEqual([{ code: 'day', date: '2026-12-31', violations: [{ code: 'multiple_rice_meals', slots: ['lunch', 'dinner'] }] }]);
   });
@@ -204,5 +245,12 @@ describe('household', () => {
     const bad: Household = { ...household, members: [], budget_per_person_weekly_paise: 1500.5, slots: ['lunch', 'lunch'] };
     expect(validateHousehold(bad).map((v) => v.code)).toEqual(['no_members', 'budget_invalid', 'slot_invalid_or_repeated']);
     expect(validateHousehold({ ...household, slots: [] }).map((v) => v.code)).toEqual(['no_slots']);
+    expect(validateHousehold({ ...household, slots: ['lunch', 'snack'] })).toEqual([]);
+  });
+
+  it('rejects unknown themes and leftovers days; null switches a theme off', () => {
+    expect(validateHousehold({ ...household, themes: { mon: null, fri: 'fun' }, leftovers_day: null })).toEqual([]);
+    const bad = { ...household, themes: { mon: 'pizza', funday: 'fun' }, leftovers_day: 'someday' } as unknown as Household;
+    expect(validateHousehold(bad).map((v) => v.code)).toEqual(['theme_invalid', 'theme_invalid', 'leftovers_day_invalid']);
   });
 });

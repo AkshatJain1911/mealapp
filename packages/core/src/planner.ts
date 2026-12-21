@@ -1,20 +1,33 @@
-import type { Dish } from '@mealapp/data';
-import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Week } from './types';
-import { CUISINE_REGIONS, dietAllows, effectiveDiet } from './types';
-import { cerealRegime, householdBudgetWeeklyPaise, nonvegSittingsPerWeek, riceCapPerDay } from './household';
-import { consumesRice, validateWeek } from './validate';
+import type { Dish, Kitchen } from '@mealapp/data';
+import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Theme, Week, Weekday } from './types';
+import { CUISINE_REGIONS, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
+import {
+  RICE_MEALS_PER_WEEK, cerealRegime, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek,
+} from './household';
+import { QUICK_DINNER_MINS, addDays, consumesRice, isCarriedForward, validateDay, validateWeek } from './validate';
 import { cookingFor, groceryList, perUnitCostPaise, perUnitRecipe, primaryGroup, type DayCooking, type GroceryList } from './quantities';
+import { leftoversDayFor, themeFor, themeMatches, themeServable, themeSlots } from './themes';
+import { seasonFit, seasonOf } from './season';
 
 // ─── Rules and tunables (reasoned, not measured: see ASSUMPTIONS) ─────────────────────────────
 
 /** A sabzi may not recur within this many days after it was served (4-day cycle). */
 export const SABZI_GAP_DAYS = 3;
-/** Variety: a dish is cooked on at most this many days a week, relaxed only in a slot with nothing left. */
+/** Variety: a dish is cooked on at most this many days a week, relaxed only when nothing else fits. */
 export const MAX_DAYS_PER_DISH = 2;
 /** Paneer is a treat: at most this many sittings a week, across all paneer dishes. */
 export const PANEER_SITTINGS_PER_WEEK = 1;
-/** Options per slot carried into the lunch × dinner pairing. */
-const TOP_K = 30;
+/**
+ * Rich dishes (rajma, chole, paneer gravies, soya, biryani, pav bhaji) at lunch and dinner: at most this
+ * many a week, at most one a day, steered away from consecutive days, and with one kept in reserve
+ * for each weekend-special day still to come.
+ */
+export const HEAVY_DISHES_PER_WEEK = 3;
+/** Each snack at most this many days a week, and never two days running. */
+export const SNACK_DAYS_PER_WEEK = 2;
+
+const TOP_K_MAIN = 40;
+const TOP_K_LIGHT = 30;
 /**
  * The budget is a CEILING, never a target. The planner never picks dishes to use budget up. Only if
  * the natural week costs more than the ceiling does it lean cheaper, through these tilts, in order.
@@ -23,14 +36,22 @@ const CHEAPER_TILTS = [-0.5, -1, -1.5];
 const COST_TERM_CLAMP = 1;
 
 const W = {
-  noise: 1.0,          // random preference per dish, for variety between seeds
-  shapeNoise: 0.5,     // random preference per meal shape, so rice and roti meals share a mixed week
-  repeat: 0.8,         // per earlier day this dish was cooked this week
-  nonvegUrgency: 2.0,  // pulls non-veg in while the household is below its weekly minimum
+  noise: 1.0,            // random preference per dish, for variety between seeds
+  repeat: 0.8,           // per earlier day this dish was cooked this week
+  nonvegUrgency: 2.0,    // pulls non-veg in while the household is below its weekly minimum
+  riceUrgency: 2.0,      // pulls rice in while below the region's weekly rice target
+  theme: 3.0,            // a meal carrying the day's theme, in the theme's slot
+  notThali: -2.5,        // a main meal that is not a thali, unless the theme asks for it
+  carryForward: 0.4,     // dinner from the lunch sabzi: what real households do
+  lightDinner: 0.6,      // a fresh dinner that is light (and the opposite for heavy)
+  heavyAfterHeavy: -2.0, // rich dish the day after a rich dish
+  season: 0.8,           // × seasonFit: up in season, down out of it, never excluded
+  kitchenFeatured: 0.5,  // the regional kitchen this day rotates to
+  kitchenRepeat: -0.5,   // a kitchen served yesterday
   region: {
-    wheat_led: { rice: -2.0, riceDinner: -1.0, riceStandalone: -1.0, roti: 0 },
-    mixed: { rice: 0, riceDinner: -0.5, riceStandalone: 0, roti: 0 },
-    rice_led: { rice: 0, riceDinner: 0, riceStandalone: 0, roti: -1.0 },
+    wheat_led: { riceDinner: -0.5, roti: 0 },
+    mixed: { riceDinner: -0.3, roti: 0 },
+    rice_led: { riceDinner: 0, roti: -1.5 },
   } satisfies Record<FoodRegion, Record<string, number>>,
 };
 
@@ -49,7 +70,25 @@ export interface BudgetOutcome {
 export type PlanWarning =
   | { code: 'thin_pool'; slot: MealSlot; dishes: number }                    // fewer than 3 dishes fit this slot
   | { code: 'repeat_cap_relaxed'; date: string; dish_ids: string[] }         // pool too thin for the variety cap
-  | { code: 'nonveg_below_default'; planned: number; default_min: number };  // not enough non-veg days or options
+  | { code: 'nonveg_below_default'; planned: number; default_min: number }   // not enough non-veg days or options
+  | { code: 'rice_below_target'; planned: number; target_min: number }
+  | { code: 'theme_unmet'; date: string; theme: Theme };                      // no valid meal carried the theme
+
+/** Day-before prep: shown on the evening before, which is how a cook is actually instructed. */
+export interface PrepNote {
+  evening_of: string;         // the date the prep happens (the day before; Monday's falls on the Sunday before the week)
+  for_date: string;
+  slot: MealSlot;
+  dish_id: string;
+  action: 'soak';
+}
+
+/** The weekly no-plan sitting: nothing ordered. Suggestions use only what the week already buys. */
+export interface LeftoversNote {
+  date: string;
+  slot: MealSlot;
+  suggestion_ids: string[];
+}
 
 export interface PlanResult {
   week: Week;
@@ -57,12 +96,16 @@ export interface PlanResult {
   grocery: GroceryList;
   budget: BudgetOutcome;
   region: FoodRegion;
+  prep: PrepNote[];
+  leftovers: LeftoversNote[];
   warnings: PlanWarning[];
 }
 
 export interface PlanOptions {
   week_of: string;            // Monday, IST
   seed?: number;
+  /** One-off theme changes for this week, on top of the household's own. */
+  themes?: Partial<Record<Weekday, Theme | null>>;
 }
 
 // ─── Pool and options ─────────────────────────────────────────────────────────────────────────
@@ -78,43 +121,17 @@ export function dishPool(h: Household, cat: Catalogue): Dish[] {
 
 interface Option {
   meal: Meal;
-  dish: Dish;
+  dishes: Dish[];             // dal first for a thali
   cost: number;               // per large adult, paise (float; scoring only)
-  sabzi: boolean;
-  nonveg: boolean;
-  paneer: boolean;
+  score: number;
+  rice: boolean;
+  carried: boolean;           // dinner from the lunch sabzi
 }
 
-function optionsFor(slot: MealSlot, pool: readonly Dish[], diet: Diet, cat: Catalogue): Option[] {
-  const out: Option[] = [];
-  const rotiBases = [...cat.bases.values()].filter((b) => b.kind === 'roti');
-  const riceBases = [...cat.bases.values()].filter((b) => b.kind === 'rice');
-  for (const dish of pool) {
-    if (!dish.meal_slots.includes(slot) || !dietAllows(diet, dish.type)) continue;
-    const dishCost = perUnitCostPaise(perUnitRecipe(dish, cat), cat);
-    const group = primaryGroup(dish, cat);
-    const tags = {
-      dish,
-      sabzi: dish.texture !== 'standalone' && group === 'vegetable',
-      nonveg: dish.type === 'nonveg',
-      paneer: dish.ingredients.some((x) => x.ingredient_id === 'paneer'),
-    };
-    if (dish.texture === 'standalone') {
-      out.push({ ...tags, meal: { shape: 'standalone', slot, dish_id: dish.id }, cost: dishCost });
-      continue;
-    }
-    if (dish.bases.includes('roti'))
-      for (const b of rotiBases)
-        out.push({ ...tags, meal: { shape: 'roti', slot, base_id: b.id, dish_id: dish.id }, cost: dishCost + perUnitCostPaise(b.ingredients, cat) });
-    if (dish.bases.includes('rice') && dish.texture === 'gravy' && slot !== 'breakfast')
-      for (const b of riceBases)
-        out.push({ ...tags, meal: { shape: 'rice', slot, base_id: b.id, dish_id: dish.id }, cost: dishCost + perUnitCostPaise(b.ingredients, cat) });
-  }
-  return out;
-}
+const isVegSabzi = (d: Dish, cat: Catalogue) => d.course === 'sabzi' && primaryGroup(d, cat) === 'vegetable';
+const isPaneer = (d: Dish) => d.ingredients.some((x) => x.ingredient_id === 'paneer');
 
-// ─── Deterministic randomness ─────────────────────────────────────────────────────────────────
-
+/** Deterministic randomness. */
 function hash(seed: number, ...parts: (string | number)[]): number {
   let h = 2166136261 ^ seed;
   for (const ch of parts.join('|')) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
@@ -122,112 +139,272 @@ function hash(seed: number, ...parts: (string | number)[]): number {
   return (h >>> 0) / 4294967296;
 }
 
-function addDays(iso: string, n: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 // ─── Building a week ──────────────────────────────────────────────────────────────────────────
 
-function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], weekOf: string, seed: number, tilt: number) {
+/** Weekly running state: the caps and rotations that span days. */
+class WeekState {
+  daysCooked = new Map<string, number>();
+  sabziLastDay = new Map<string, number>();
+  snackDays = new Map<string, number>();
+  lastSnack: string | null = null;
+  nonvegSittings = 0;
+  paneerSittings = 0;
+  heavyDishes = 0;
+  lastHeavyDay = -99;
+  riceMeals = 0;
+  yesterdayKitchens = new Set<Kitchen>();
+}
+
+function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: PlanOptions, seed: number, tilt: number) {
   const region = cerealRegime(h);
-  const riceCap = riceCapPerDay(region);
   const rw = W.region[region];
+  const riceTarget = RICE_MEALS_PER_WEEK[region];
   const nonvegTarget = nonvegSittingsPerWeek(h);
-  const slots = (['breakfast', 'lunch', 'dinner'] as const).filter((s) => h.slots.includes(s));
-  const daysCooked = new Map<string, number>();
-  const sabziLastDay = new Map<string, number>();
-  let nonvegSittings = 0;
-  let paneerSittings = 0;
+  const main = mainSlot(h);
+  const light = lightSlot(h);
+  const leftoversDay = leftoversDayFor(h);
+  const baseList = [...cat.bases.values()];
+  const st = new WeekState();
   const days: Day[] = [];
   const warnings: PlanWarning[] = [];
 
-  for (let di = 0; di < 7; di++) {
-    const date = addDays(weekOf, di);
-    const diet = effectiveDiet(h, date);
-    const opts = new Map(slots.map((s) => [s, optionsFor(s, pool, diet, cat)] as const));
-    const all = [...opts.values()].flat();
-    const median = all.map((o) => o.cost).sort((a, b) => a - b)[Math.floor(all.length / 2)] || 1;
-    const nonvegShort = Math.max(0, nonvegTarget.min - nonvegSittings);
+  // Kitchen rotation: each day features a different regional kitchen from those the pool offers.
+  const kitchenCounts = new Map<Kitchen, number>();
+  for (const d of pool) if (d.kitchen && d.meal_slots.some((s) => s === 'lunch' || s === 'dinner')) kitchenCounts.set(d.kitchen, (kitchenCounts.get(d.kitchen) ?? 0) + 1);
+  const kitchens = [...kitchenCounts].filter(([, n]) => n >= 2).map(([k]) => k).sort();
+  const kOffset = Math.floor(hash(seed, 'kitchen') * Math.max(1, kitchens.length));
 
-    const mealScore = (o: Option): number => {
-      const costTerm = Math.max(-COST_TERM_CLAMP, Math.min(COST_TERM_CLAMP, o.cost / median - 1));
-      let s = W.noise * hash(seed, di, o.dish.id) + W.shapeNoise * hash(seed, di, o.meal.slot, o.meal.shape)
-        + tilt * costTerm - W.repeat * (daysCooked.get(o.dish.id) ?? 0);
-      if (o.meal.shape === 'rice') s += rw.rice + (o.meal.slot === 'dinner' ? rw.riceDinner : 0);
-      if (o.meal.shape === 'roti' && o.meal.slot !== 'breakfast') s += rw.roti;
-      if (o.meal.shape === 'standalone' && o.dish.counts_as_rice_meal) s += rw.riceStandalone;
-      if (o.nonveg && nonvegShort > 0) s += (W.nonvegUrgency * nonvegShort) / (7 - di);
+  for (let di = 0; di < 7; di++) {
+    const date = addDays(opts.week_of, di);
+    const weekday = weekdayOf(date);
+    const diet: Diet = effectiveDiet(h, date);
+    const wanted = themeFor(weekday, h, opts.themes);
+    // A theme the household's pool cannot serve (stuffed paratha for a South Indian kitchen) drops out.
+    const theme = wanted && themeServable(wanted, pool, cat) ? wanted : null;
+    const tSlots = theme ? themeSlots(theme, h) : [];
+    const season = seasonOf(date);
+    const featured = kitchens.length ? kitchens[(kOffset + di) % kitchens.length] : undefined;
+    const isLeftoversDay = leftoversDay === weekday && light !== undefined;
+    const specialsAhead = Array.from({ length: 6 - di }, (_, k) => themeFor(weekdayOf(addDays(opts.week_of, di + 1 + k)), h, opts.themes))
+      .filter((t) => t === 'special' && themeServable(t, pool, cat)).length;
+    const heavyCap = HEAVY_DISHES_PER_WEEK - specialsAhead;
+    const isHeavy = (d: Dish, slot: MealSlot) => d.weight === 'heavy' && (slot === 'lunch' || slot === 'dinner');
+
+    const dishOk = (d: Dish, slot: MealSlot) =>
+      d.meal_slots.includes(slot) && dietAllows(diet, d.type) && (!d.occasion || theme === 'special');
+
+    const dishScore = (d: Dish): number => {
+      let s = W.noise * hash(seed, di, d.id) - W.repeat * (st.daysCooked.get(d.id) ?? 0) + W.season * seasonFit(d, season, cat);
+      if (d.kitchen && d.kitchen === featured) s += W.kitchenFeatured;
+      if (d.kitchen && st.yesterdayKitchens.has(d.kitchen)) s += W.kitchenRepeat;
       return s;
     };
-
-    const blocked = (o: Option) =>
-      (o.sabzi && di - (sabziLastDay.get(o.dish.id) ?? -99) <= SABZI_GAP_DAYS) ||
-      (o.nonveg && nonvegSittings >= nonvegTarget.max) ||
-      (o.paneer && paneerSittings >= PANEER_SITTINGS_PER_WEEK);
-
-    /** Variety cap applies per slot; it is relaxed only in a slot that has nothing else left. */
-    const relaxedSlots: MealSlot[] = [];
-    const eligible = (s: MealSlot) => {
-      const pick = (relax: boolean) =>
-        (opts.get(s) ?? []).filter((o) => !blocked(o) && (relax || (daysCooked.get(o.dish.id) ?? 0) < MAX_DAYS_PER_DISH))
-          .map((o) => ({ o, score: mealScore(o) })).sort((a, b) => b.score - a.score).slice(0, TOP_K);
-      const strict = pick(false);
-      if (strict.length > 0) return strict;
-      relaxedSlots.push(s);
-      return pick(true);
+    const dishCost = new Map<string, number>();
+    const costOf = (d: Dish) => {
+      let c = dishCost.get(d.id);
+      if (c === undefined) dishCost.set(d.id, (c = perUnitCostPaise(perUnitRecipe(d, cat), cat)));
+      return c;
     };
 
-    /** One cooking session: every dish in the day is different; weekly caps hold across the day. */
-    const dayOk = (chosen: Option[]): boolean => {
-      if (new Set(chosen.map((o) => o.dish.id)).size !== chosen.length) return false;
-      if (chosen.filter((o) => consumesRice(o.meal, cat)).length > riceCap) return false;
-      if (nonvegSittings + chosen.filter((o) => o.nonveg).length > nonvegTarget.max) return false;
-      if (paneerSittings + chosen.filter((o) => o.paneer).length > PANEER_SITTINGS_PER_WEEK) return false;
-      return true;
+    const poolCosts = pool.filter((d) => d.course !== 'standalone').map(costOf).sort((a, b) => a - b);
+    const medianDish = poolCosts[Math.floor(poolCosts.length / 2)] || 1;
+    const nonvegShort = Math.max(0, nonvegTarget.min - st.nonvegSittings);
+    const riceShort = Math.max(0, riceTarget.min - st.riceMeals);
+
+    const make = (meal: Meal, ds: Dish[], carried = false): Option => {
+      const baseId = mealBaseId(meal);
+      const base = baseId ? cat.bases.get(baseId)! : undefined;
+      const cost = (carried ? 0 : ds.reduce((s, d) => s + costOf(d), 0)) + (base ? perUnitCostPaise(base.ingredients, cat) : 0);
+      const rice = consumesRice(meal, cat);
+      const baseCost = base ? perUnitCostPaise(base.ingredients, cat) : 0;
+      const reference = medianDish * (carried ? 0 : Math.max(1, ds.length)) + baseCost || 1;
+      const costTerm = Math.max(-COST_TERM_CLAMP, Math.min(COST_TERM_CLAMP, cost / reference - 1));
+      let score = (ds.length ? ds.reduce((s, d) => s + dishScore(d), 0) / ds.length : 0) + tilt * costTerm;
+      if (rice) score += (W.riceUrgency * riceShort) / (7 - di) + (meal.slot === 'dinner' ? rw.riceDinner : 0);
+      if (base?.kind === 'roti' && meal.slot !== 'breakfast') score += rw.roti;
+      if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / (7 - di);
+      if (theme && tSlots.includes(meal.slot) && ds.length && themeMatches(theme, meal, ds, cat)) score += W.theme;
+      // Only a theme that replaces the thali (special; one-pot/paratha/fun for one-main-meal households)
+      // excuses a main meal that isn't one. Dal day and protein day work inside the thali.
+      const replacesThali = theme !== null && theme !== 'dal' && theme !== 'protein' && tSlots.includes(main!);
+      if (meal.slot === main && meal.shape !== 'thali' && !(replacesThali && themeMatches(theme!, meal, ds, cat))) score += W.notThali;
+      if (!carried && ds.some((d) => isHeavy(d, meal.slot)) && st.lastHeavyDay === di - 1) score += W.heavyAfterHeavy;
+      if (carried) score += W.carryForward;
+      else if (meal.slot === light && ds.length) score += ds[0]!.weight === 'light' ? W.lightDinner : ds[0]!.weight === 'heavy' ? -W.lightDinner : 0;
+      return { meal, dishes: ds, cost, score, rice, carried };
     };
 
-    // Breakfast is chosen first (it never takes rice); lunch × dinner are chosen together.
-    let base: Option[] = [];
-    let baseScore = 0;
-    if (slots.includes('breakfast')) {
-      const b = eligible('breakfast')[0];
-      if (!b) throw new Error(`No breakfast fits ${date}: the dish pool is too small for these rules`);
-      base = [b.o];
-      baseScore = b.score;
+    /** Single-dish meals for a slot: standalones and one-dish plates on each allowed base. */
+    const singles = (slot: MealSlot, maxPrep = Infinity): Option[] => {
+      const out: Option[] = [];
+      for (const d of pool) {
+        if (!dishOk(d, slot) || d.prep_mins > maxPrep) continue;
+        if (d.texture === 'standalone') { out.push(make({ shape: 'standalone', slot, dish_id: d.id }, [d])); continue; }
+        if (slot === 'snack') continue;
+        for (const b of baseList) {
+          if (!d.bases.includes(b.kind) || (b.kind === 'rice' && (d.texture !== 'gravy' || slot === 'breakfast'))) continue;
+          out.push(make({ shape: 'plate', slot, base_id: b.id, dish_id: d.id }, [d]));
+        }
+      }
+      return out;
+    };
+
+    const thalis = (slot: 'lunch' | 'dinner'): Option[] => {
+      const dals = pool.filter((d) => d.course === 'dal' && dishOk(d, slot));
+      const sabzis = pool.filter((d) => d.course === 'sabzi' && dishOk(d, slot));
+      const out: Option[] = [];
+      for (const dal of dals) for (const sabzi of sabzis) for (const b of baseList) {
+        if (b.kind === 'puri' || !dal.bases.includes(b.kind)) continue;
+        if (sabzi.texture === 'gravy' && !sabzi.bases.includes(b.kind)) continue;
+        out.push(make({ shape: 'thali', slot, base_id: b.id, dal_id: dal.id, sabzi_id: sabzi.id }, [dal, sabzi]));
+      }
+      return out;
+    };
+
+    /** Weekly caps on a single option, before the day is assembled. */
+    const optionBlocked = (o: Option, relax: boolean) => o.dishes.some((d) =>
+      (!o.carried && !relax && (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH) ||
+      (!o.carried && isVegSabzi(d, cat) && di - (st.sabziLastDay.get(d.id) ?? -99) <= SABZI_GAP_DAYS) ||
+      (d.weekly_cap !== undefined && (st.daysCooked.get(d.id) ?? 0) >= d.weekly_cap) ||
+      (d.type === 'nonveg' && st.nonvegSittings >= nonvegTarget.max) ||
+      (isPaneer(d) && st.paneerSittings >= PANEER_SITTINGS_PER_WEEK) ||
+      (isHeavy(d, o.meal.slot) && st.heavyDishes >= heavyCap)) ||
+      (o.rice && st.riceMeals >= riceTarget.max);
+
+    const top = (xs: Option[], k: number, relax: boolean) =>
+      xs.filter((o) => !optionBlocked(o, relax)).sort((a, b) => b.score - a.score).slice(0, k);
+
+    /** Weekly caps across the whole day (two sittings of non-veg, paneer, rice, heavy). */
+    const dayCapsOk = (chosen: Option[]): boolean => {
+      const sittings = (f: (d: Dish) => boolean) => chosen.filter((o) => o.dishes.some(f)).length;
+      const heavy = new Set(chosen.flatMap((o) => o.dishes.filter((d) => isHeavy(d, o.meal.slot)).map((d) => d.id))).size;
+      return st.nonvegSittings + sittings((d) => d.type === 'nonveg') <= nonvegTarget.max &&
+        st.paneerSittings + sittings(isPaneer) <= PANEER_SITTINGS_PER_WEEK &&
+        st.riceMeals + chosen.filter((o) => o.rice).length <= riceTarget.max &&
+        heavy <= 1 && st.heavyDishes + heavy <= heavyCap;
+    };
+
+    // Snack: independent of the cooking session; rotated, never two days running.
+    let snack: Option | undefined;
+    if (h.slots.includes('snack')) {
+      snack = singles('snack')
+        .filter((o) => o.dishes[0]!.id !== st.lastSnack && (st.snackDays.get(o.dishes[0]!.id) ?? 0) < SNACK_DAYS_PER_WEEK)
+        .sort((a, b) => b.score - a.score)[0];
+      if (!snack) throw new Error(`No snack fits ${date}: the snack pool is too small`);
     }
-    const L = slots.includes('lunch') ? eligible('lunch') : [null];
-    const D = slots.includes('dinner') ? eligible('dinner') : [null];
-    let best: { set: Option[]; score: number } | null = null;
-    for (const l of L) for (const d of D) {
-      const set = [...base, ...(l ? [l.o] : []), ...(d ? [d.o] : [])];
-      if (set.length !== slots.length || !dayOk(set)) continue;
-      const sc = baseScore + (l?.score ?? 0) + (d?.score ?? 0);
-      if (!best || sc > best.score) best = { set, score: sc };
+
+    const assemble = (relax: boolean): { chosen: Option[]; score: number } | null => {
+      const B = h.slots.includes('breakfast') ? top(singles('breakfast'), 6, relax) : [null];
+      const M = main ? top([...thalis(main), ...singles(main)], TOP_K_MAIN, relax) : [null];
+      let best: { chosen: Option[]; score: number } | null = null;
+      for (const b of B) for (const m of M) {
+        const lightOpts: (Option | null)[] = [];
+        if (!light) lightOpts.push(null);
+        else if (isLeftoversDay) lightOpts.push(make({ shape: 'leftovers', slot: light }, []));
+        else {
+          if (m?.meal.shape === 'thali') {
+            const sabzi = cat.dishes.get(m.meal.sabzi_id)!;
+            for (const base of baseList) {
+              if (!sabzi.bases.includes(base.kind) || (base.kind === 'rice' && sabzi.texture !== 'gravy')) continue;
+              lightOpts.push(make({ shape: 'plate', slot: light, base_id: base.id, dish_id: sabzi.id }, [sabzi], true));
+            }
+          }
+          const quick = m?.meal.shape === 'thali' ? QUICK_DINNER_MINS : Infinity;
+          lightOpts.push(...top(singles(light, quick).filter((o) => o.dishes.every((d) => d.course !== 'dal' || m?.meal.shape !== 'thali')), TOP_K_LIGHT, relax));
+        }
+        for (const l of lightOpts) {
+          const chosen = [b, m, l, snack ?? null].filter((o): o is Option => o !== null);
+          const score = chosen.reduce((s, o) => s + o.score, 0);
+          if (best && score <= best.score) continue;
+          if (!dayCapsOk(chosen)) continue;
+          const day: Day = { date, meals: Object.fromEntries(chosen.map((o) => [o.meal.slot, o.meal])) };
+          if (validateDay(day, h, cat).length) continue;
+          best = { chosen, score };
+        }
+      }
+      return best;
+    };
+
+    let best = assemble(false);
+    if (!best) {
+      best = assemble(true);
+      if (best) {
+        const over = best.chosen.filter((o) => !o.carried).flatMap((o) => o.dishes)
+          .filter((d) => (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH).map((d) => d.id);
+        if (over.length) warnings.push({ code: 'repeat_cap_relaxed', date, dish_ids: over });
+      }
     }
     if (!best) throw new Error(`No valid day could be built for ${date}: the dish pool is too small for these rules`);
-    const chosen = best.set;
 
-    if (relaxedSlots.length) {
-      const over = chosen.map((o) => o.dish.id).filter((id) => (daysCooked.get(id) ?? 0) >= MAX_DAYS_PER_DISH);
-      if (over.length) warnings.push({ code: 'repeat_cap_relaxed', date, dish_ids: over });
+    const day: Day = { date, meals: Object.fromEntries(best.chosen.map((o) => [o.meal.slot, o.meal])) };
+    if (theme) {
+      day.theme = theme;
+      const met = best.chosen.some((o) => tSlots.includes(o.meal.slot) && o.dishes.length && themeMatches(theme, o.meal, o.dishes, cat));
+      if (!met) warnings.push({ code: 'theme_unmet', date, theme });
     }
-    for (const o of chosen) {
-      daysCooked.set(o.dish.id, (daysCooked.get(o.dish.id) ?? 0) + 1);
-      if (o.sabzi) sabziLastDay.set(o.dish.id, di);
-      if (o.nonveg) nonvegSittings++;
-      if (o.paneer) paneerSittings++;
+
+    // Commit the day to the weekly state.
+    const distinct = new Map(best.chosen.flatMap((o) => o.dishes).map((d) => [d.id, d]));
+    st.yesterdayKitchens = new Set();
+    const heavyToday = new Set(best.chosen.flatMap((o) => o.dishes.filter((d) => isHeavy(d, o.meal.slot)).map((d) => d.id))).size;
+    for (const d of distinct.values()) {
+      if (d.meal_slots.includes('snack')) {
+        st.snackDays.set(d.id, (st.snackDays.get(d.id) ?? 0) + 1);
+        st.lastSnack = d.id;
+        continue;
+      }
+      st.daysCooked.set(d.id, (st.daysCooked.get(d.id) ?? 0) + 1);
+      if (isVegSabzi(d, cat)) st.sabziLastDay.set(d.id, di);
+      if (d.kitchen) st.yesterdayKitchens.add(d.kitchen);
     }
-    days.push({ date, meals: Object.fromEntries(chosen.map((o) => [o.meal.slot, o.meal])) });
+    st.heavyDishes += heavyToday;
+    if (heavyToday) st.lastHeavyDay = di;
+    for (const o of best.chosen) {
+      if (o.dishes.some((d) => d.type === 'nonveg')) st.nonvegSittings++;
+      if (o.dishes.some(isPaneer)) st.paneerSittings++;
+      if (o.rice) st.riceMeals++;
+    }
+    days.push(day);
   }
-  if (nonvegSittings < nonvegTarget.min) warnings.push({ code: 'nonveg_below_default', planned: nonvegSittings, default_min: nonvegTarget.min });
-  return { week: { week_of: weekOf, days } satisfies Week, warnings };
+  if (st.nonvegSittings < nonvegTarget.min) warnings.push({ code: 'nonveg_below_default', planned: st.nonvegSittings, default_min: nonvegTarget.min });
+  if (st.riceMeals < riceTarget.min) warnings.push({ code: 'rice_below_target', planned: st.riceMeals, target_min: riceTarget.min });
+  return { week: { week_of: opts.week_of, days } satisfies Week, warnings };
+}
+
+// ─── Notes derived from a finished week ───────────────────────────────────────────────────────
+
+/** Soak the night before: Monday's rajma shows up on Sunday evening. */
+export function prepNotes(week: Week, cat: Catalogue): PrepNote[] {
+  const out: PrepNote[] = [];
+  for (const day of week.days)
+    for (const [slot, meal] of Object.entries(day.meals) as [MealSlot, Meal][]) {
+      if (isCarriedForward(day, slot)) continue;
+      for (const id of mealDishIds(meal))
+        if (cat.dishes.get(id)?.soak_overnight) out.push({ evening_of: addDays(day.date, -1), for_date: day.date, slot, dish_id: id, action: 'soak' });
+    }
+  return out;
+}
+
+/** Light standalones the week's shopping already covers (staples plus perishables already on the list). */
+function leftoversNotes(week: Week, grocery: GroceryList, pool: readonly Dish[], h: Household, cat: Catalogue): LeftoversNote[] {
+  const bought = new Set(grocery.lines.map((l) => l.ingredient_id));
+  const out: LeftoversNote[] = [];
+  for (const day of week.days)
+    for (const [slot, meal] of Object.entries(day.meals) as [MealSlot, Meal][]) {
+      if (meal.shape !== 'leftovers') continue;
+      const diet = effectiveDiet(h, day.date);
+      const suggestion_ids = pool
+        .filter((d) => d.texture === 'standalone' && d.weight === 'light' && d.meal_slots.includes(slot) && dietAllows(diet, d.type))
+        .filter((d) => d.ingredients.every((x) => cat.ingredients.get(x.ingredient_id)!.cadence === 'monthly' || bought.has(x.ingredient_id)))
+        .map((d) => d.id).sort();
+      out.push({ date: day.date, slot, suggestion_ids });
+    }
+  return out;
 }
 
 /**
- * Plans a week: filters the pool, builds each day as one cooking session (a different dish at each
- * sitting), computes batch quantities and the grocery list, and reports cost against the budget.
+ * Plans a week: themed days, a dal + sabzi thali as the main meal, a light dinner (the lunch sabzi
+ * carried forward, or one quick dish), batch quantities, the grocery list, and cost against the budget.
  *
  * The budget is a ceiling, not a target. The natural week is returned as is, and money left over is
  * reported as savings. Only if that week exceeds the ceiling does the planner lean cheaper. If no
@@ -235,8 +412,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], weekOf: 
  * never inflates portions or picks dishes to use budget up.
  *
  * TODO(prices): seed prices are unverified estimates; check against real Instamart prices first.
- * TODO(essentials): milk, curd and fruit are real weekly spend and are not in the plan yet.
- * These two are the likely reasons a week comes in far under budget, in that order.
+ * TODO(essentials): milk, fruit and eggs are real weekly spend and are not in the plan yet.
  */
 export function planWeek(h: Household, cat: Catalogue, opts: PlanOptions): PlanResult {
   const seed = opts.seed ?? 1;
@@ -244,7 +420,7 @@ export function planWeek(h: Household, cat: Catalogue, opts: PlanOptions): PlanR
   const pool = dishPool(h, cat);
 
   const build = (tilt: number) => {
-    const { week, warnings } = buildWeek(h, cat, pool, opts.week_of, seed, tilt);
+    const { week, warnings } = buildWeek(h, cat, pool, opts, seed, tilt);
     const cooking = week.days.map((d) => cookingFor(d, h, cat));
     const grocery = groceryList(cooking, cat);
     return { week, warnings, cooking, grocery, total: grocery.total_paise };
@@ -264,7 +440,7 @@ export function planWeek(h: Household, cat: Catalogue, opts: PlanOptions): PlanR
 
   const warnings: PlanWarning[] = [...chosen.warnings];
   for (const slot of h.slots) {
-    const n = new Set(optionsFor(slot, pool, h.diet, cat).map((o) => o.dish.id)).size;
+    const n = pool.filter((d) => d.meal_slots.includes(slot)).length;
     if (n < 3) warnings.unshift({ code: 'thin_pool', slot, dishes: n });
   }
 
@@ -274,6 +450,8 @@ export function planWeek(h: Household, cat: Catalogue, opts: PlanOptions): PlanR
     cooking: chosen.cooking,
     grocery: chosen.grocery,
     region: cerealRegime(h),
+    prep: prepNotes(chosen.week, cat),
+    leftovers: leftoversNotes(chosen.week, chosen.grocery, pool, h, cat),
     warnings,
     budget: {
       ceiling_paise: ceiling,

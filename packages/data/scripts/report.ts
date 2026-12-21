@@ -5,7 +5,7 @@ import { marginalServingPaise } from '../src/derive';
 
 const idx = indexIngredients(ingredients);
 const prices = new Map(priceSeeds.map((p) => [p.ingredient_id, p]));
-const defaultBase = { roti: bases.find((b) => b.id === 'phulka')!, rice: bases.find((b) => b.id === 'plain-rice')! };
+const defaultBase = { roti: bases.find((b) => b.id === 'phulka')!, rice: bases.find((b) => b.id === 'plain-rice')!, puri: bases.find((b) => b.id === 'puri')! };
 const rs = (paise: number) => `₹${(paise / 100).toFixed(0)}`;
 
 const rows = dishes.map((d) => {

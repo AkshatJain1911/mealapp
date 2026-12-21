@@ -21,6 +21,10 @@ const packPricePaise: Record<string, number> = {
   'dalia': 4500,            // 500 g
   'vermicelli': 5000,       // 400 g roasted
   'urad-whole': 8500,       // 500 g
+  'masoor-dal': 6500,       // 500 g
+  'moong-whole': 7500,      // 500 g
+  'kala-chana': 5500,       // 500 g
+  'roasted-chana': 8000,    // 500 g
   'rajma': 9900,            // 500 g
   'kabuli-chana': 8500,     // 500 g
   'poha': 4500,             // 500 g
@@ -32,6 +36,11 @@ const packPricePaise: Record<string, number> = {
   'soya-chunks': 5000,      // 200 g
   'hakka-noodles': 4000,    // 150 g
   'peanuts': 9000,          // 500 g
+  'makhana': 12000,         // 100 g
+  'murmura': 3000,          // 200 g
+  'sev': 5000,              // 200 g
+  'papad': 7000,            // 200 g, ~16 papads
+  'tea': 14000,             // 250 g CTC
   'sugar': 5000,            // 1 kg
   'salt': 2800,             // 1 kg
   'tamarind': 5000,         // 200 g
@@ -79,6 +88,11 @@ const packPricePaise: Record<string, number> = {
   'carrot': 3000,           // 500 g
   'french-beans': 3000,     // 250 g
   'lauki': 3500,            // ~800 g piece
+  'mustard-greens': 3000,   // 250 g bunch
+  'tinda': 3000,            // 250 g
+  'cucumber': 3000,         // 500 g
+  'banana': 5000,           // 6 pcs
+  'apple': 16000,           // 4 pcs
   'green-peas': 8000,       // 500 g frozen
   'coconut': 4500,          // 1 whole
   // batter, bread, eggs, meat, fish

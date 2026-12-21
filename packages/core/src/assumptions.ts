@@ -22,16 +22,24 @@ export const ASSUMPTIONS: readonly Assumption[] = [
     text: 'As-bought quantities use estimated edible yields (e.g. cauliflower 65%, chicken curry cut 75%).' },
   { id: 'standalones-recipe-based', basis: 'estimate',
     text: 'Standalone dishes (poha, dosa, biryani, paratha) use recipe quantities, checked against the measured portion table: none exceeds 2.5× the table figure for its main ingredient, or 1.25× for rice and atta.' },
-  { id: 'thali-portions', basis: 'reasoned',
-    text: 'Measured portions come from thali-style sittings (dal and sabzi together). A one-dish sitting may feel lighter than the plate they describe.' },
+  { id: 'thali-portions', basis: 'measured',
+    text: 'Lunch is a thali (dal + sabzi on roti or rice), which is how the measured portions were recorded. Dinner is lighter: the lunch sabzi carried forward, or one quick dish.' },
+  { id: 'meal-structure-reasoned', basis: 'reasoned',
+    text: 'Themed days, 2–3 rice meals a week for wheat-led homes, a cap of 3 rich dishes a week, and the weekend special and leftovers night come from real home meal plans, not survey data.' },
+  { id: 'cook-time', basis: 'estimate',
+    text: 'Daily cooking time adds up each dish\'s total time, including pressure-cooker and simmering time, so it overstates hands-on time. Lunch and dinner are capped at 120 minutes.' },
+  { id: 'sides-and-snacks', basis: 'estimate',
+    text: 'Lunch sides (50 g dahi and a kachumber salad per person), papad and evening snack quantities are estimates: Indian surveys do not measure them.' },
+  { id: 'seasons', basis: 'reasoned',
+    text: 'Seasonal vegetables follow a North Indian calendar (winter Nov–Feb, summer Mar–Jun, monsoon Jul–Oct). Out-of-season dishes are less likely, never excluded.' },
   { id: 'prices-estimated', basis: 'estimate',
     text: 'Prices are estimates until a live store quote returns. Onion, tomato and greens swing seasonally.' },
   // TODO(prices): seed prices have not been checked against real Instamart prices. First suspect if
   // weekly totals look low.
   { id: 'prices-unverified', basis: 'estimate',
     text: 'Seed prices have not yet been checked against real store prices.' },
-  // TODO(essentials): milk (200 ml/person/day), curd and fruit are real weekly spend and are not in
-  // the plan yet. Second suspect if weekly totals look low.
+  // TODO(essentials): daily milk (200 ml/person/day), fruit, eggs, bread and tea for the morning are
+  // real weekly spend and are not in the plan yet. Second suspect if weekly totals look low.
   { id: 'essentials-missing', basis: 'reasoned',
-    text: 'Milk, curd and fruit are not yet in the weekly plan, so the total covers meals only.' },
+    text: 'Daily milk, fruit, eggs and morning tea are not yet in the weekly plan. The total covers meals, lunch sides and the evening snack.' },
 ];

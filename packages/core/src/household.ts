@@ -1,7 +1,16 @@
-import type { Cuisine, Diet, FoodRegion, Household, IndianState, MealSlot } from './types';
+import type { Cuisine, Diet, FoodRegion, Household, IndianState, MealSlot, Theme } from './types';
 import { ALL_WEEKDAYS } from './types';
 
-const SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner'];
+const SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+const THEMES: readonly Theme[] = ['dal', 'one_pot', 'protein', 'stuffed_paratha', 'fun', 'special'];
+
+/** The day's main meal (the thali): lunch when planned, else dinner. */
+export const mainSlot = (h: Pick<Household, 'slots'>): 'lunch' | 'dinner' | undefined =>
+  h.slots.includes('lunch') ? 'lunch' : h.slots.includes('dinner') ? 'dinner' : undefined;
+
+/** The light meal after the main one: dinner, when lunch is the main meal. */
+export const lightSlot = (h: Pick<Household, 'slots'>): 'dinner' | undefined =>
+  h.slots.includes('lunch') && h.slots.includes('dinner') ? 'dinner' : undefined;
 const CUISINES: readonly Cuisine[] = ['north', 'south', 'east', 'west'];
 
 /** Decision 6: input is per person, every calculation runs on the household total. Integer paise. */
@@ -23,6 +32,17 @@ export const cerealRegime = (h: Pick<Household, 'cuisines' | 'food_region'>): Fo
 
 /** Rice-consuming meals allowed per day: unlimited when rice-led, one otherwise. */
 export const riceCapPerDay = (region: FoodRegion): number => (region === 'rice_led' ? Infinity : 1);
+
+/**
+ * Rice meals a week, a weighting target rather than an exclusion: even wheat-led households eat rice
+ * two or three times a week (rajma-chawal, dal-chawal, a pulao). Reasoned from real household plans,
+ * not measured. Rice-led households have no target; roti is weighted down there instead.
+ */
+export const RICE_MEALS_PER_WEEK: Readonly<Record<FoodRegion, { min: number; max: number }>> = {
+  wheat_led: { min: 2, max: 3 },
+  mixed: { min: 3, max: 5 },
+  rice_led: { min: 0, max: Infinity },
+};
 
 // ─── Non-veg frequency by state (research: Pew, NFHS) ─────────────────────────────────────────
 
@@ -59,7 +79,9 @@ export type HouseholdViolation =
   | { code: 'slot_invalid_or_repeated'; slot: string }
   | { code: 'cuisine_invalid_or_repeated'; cuisine: string }
   | { code: 'veg_days_on_veg_household' }
-  | { code: 'veg_day_invalid_or_repeated'; day: string };
+  | { code: 'veg_day_invalid_or_repeated'; day: string }
+  | { code: 'theme_invalid'; day: string }
+  | { code: 'leftovers_day_invalid'; day: string };
 
 export function validateHousehold(h: Household): HouseholdViolation[] {
   const out: HouseholdViolation[] = [];
@@ -79,5 +101,8 @@ export function validateHousehold(h: Household): HouseholdViolation[] {
   const vegDays: readonly string[] = (h as { veg_days?: readonly string[] }).veg_days ?? [];
   if (h.diet === 'veg' && vegDays.length > 0) out.push({ code: 'veg_days_on_veg_household' });
   unique(vegDays, ALL_WEEKDAYS, (day) => ({ code: 'veg_day_invalid_or_repeated', day }));
+  for (const [day, theme] of Object.entries(h.themes ?? {}))
+    if (!ALL_WEEKDAYS.includes(day as never) || (theme !== null && !THEMES.includes(theme as Theme))) out.push({ code: 'theme_invalid', day });
+  if (h.leftovers_day != null && !ALL_WEEKDAYS.includes(h.leftovers_day)) out.push({ code: 'leftovers_day_invalid', day: h.leftovers_day });
   return out;
 }

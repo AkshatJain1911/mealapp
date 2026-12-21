@@ -1,23 +1,58 @@
-import type { Base, Dish, DishType, Ingredient, MealSlot, PriceSeed, Region } from '@mealapp/data';
+import type { Accompaniment, Base, Dish, DishType, Ingredient, MealSlot, PriceSeed, Region } from '@mealapp/data';
 
 export type { MealSlot };
 
+/** The meals of a day in eating order. */
+export const SLOT_ORDER: readonly MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+
 /**
- * One dish plus at most one base, for every person in the household.
- * The union rules out rice at breakfast and a base on a standalone at compile time; validateDay()
- * re-checks at runtime and adds what types can't see (texture, allowed bases, day-level rice rules).
+ * What one sitting is, for every person in the household. Rice and roti never share a meal.
+ *
+ *  thali      — the day's main meal: one dal + one sabzi on ONE base (roti or rice). The dal decides the
+ *               base (rajma, kadhi, sambar → rice); a dry sabzi goes with either.
+ *  plate      — one dish on one base: the lunch sabzi carried forward to dinner with fresh rotis, a quick
+ *               egg bhurji with roti, or a special chole-puri.
+ *  standalone — the whole meal with no base: poha, khichdi, dosa, biryani; every snack.
+ *  leftovers  — the weekly no-plan sitting. Nothing is cooked or ordered for it.
+ *
+ * validateDay() checks what types can't see: courses, textures, bases, the rice cap and the
+ * one-main-session rule.
  */
 export type Meal =
-  | { shape: 'roti'; slot: MealSlot; base_id: string; dish_id: string }              // dish: dry or gravy
-  | { shape: 'rice'; slot: 'lunch' | 'dinner'; base_id: string; dish_id: string }    // dish: gravy only
-  | { shape: 'standalone'; slot: MealSlot; dish_id: string };
+  | { shape: 'thali'; slot: 'lunch' | 'dinner'; base_id: string; dal_id: string; sabzi_id: string }
+  | { shape: 'plate'; slot: MealSlot; base_id: string; dish_id: string }
+  | { shape: 'standalone'; slot: MealSlot; dish_id: string }
+  | { shape: 'leftovers'; slot: 'lunch' | 'dinner' };
 
 export type MealShape = Meal['shape'];
 
-/** Lunch and dinner are linked (rice cap, one batch per dish per day), so a Day is planned as a unit. */
+/** The dishes a meal serves, in plate order (dal first). Leftovers serve none. */
+export function mealDishIds(m: Meal): string[] {
+  switch (m.shape) {
+    case 'thali': return [m.dal_id, m.sabzi_id];
+    case 'plate': case 'standalone': return [m.dish_id];
+    case 'leftovers': return [];
+  }
+}
+
+export const mealBaseId = (m: Meal): string | undefined => (m.shape === 'thali' || m.shape === 'plate' ? m.base_id : undefined);
+
+/**
+ * Themed days narrow each day's choice, the way Indian home planners do.
+ *  dal             — dal-chawal day: the thali goes on rice with an everyday dal
+ *  one_pot         — khichdi, pulao, dalia, curd rice for the light meal
+ *  protein         — paneer, egg, soya, chicken or fish somewhere in the day (diet permitting)
+ *  stuffed_paratha — aloo, gobhi or sattu paratha for the light meal (breakfast if no dinner)
+ *  fun             — noodles, dosa, pav bhaji, fried rice for the light meal
+ *  special         — the weekend's big meal in place of the thali: chole-puri, biryani, pav bhaji
+ */
+export type Theme = 'dal' | 'one_pot' | 'protein' | 'stuffed_paratha' | 'fun' | 'special';
+
+/** Lunch and dinner are linked (rice cap, one main cooking session), so a Day is planned as a unit. */
 export interface Day {
   date: string;                                  // IST calendar date, YYYY-MM-DD
   meals: Partial<Record<MealSlot, Meal>>;        // exactly the household's planned slots
+  theme?: Theme;                                 // the theme this day was planned under, if any
 }
 
 export interface Week {
@@ -76,7 +111,17 @@ export type Household = HouseholdDiet & {
   food_region?: FoodRegion;
   /** Home state (where the household's food comes from, not the city they live in). Optional; sets non-veg defaults. */
   home_state?: IndianState;
+  /** Overrides DEFAULT_THEMES per weekday; null switches a day's theme off. */
+  themes?: Partial<Record<Weekday, Theme | null>>;
+  /** The weekly no-plan sitting (the light meal of this day). Default 'sun'; null for none. */
+  leftovers_day?: Weekday | null;
 };
+
+/** Default themed week. Configurable per household and overridable per plan. */
+export const DEFAULT_THEMES: Readonly<Record<Weekday, Theme | null>> = {
+  mon: 'dal', tue: 'one_pot', wed: 'protein', thu: 'stuffed_paratha', fri: 'fun', sat: 'special', sun: 'special',
+};
+export const DEFAULT_LEFTOVERS_DAY: Weekday = 'sun';
 
 /** The dataset as core needs it. Pass the seed data or a test fixture; core never imports seed data. */
 export interface Catalogue {
@@ -84,6 +129,7 @@ export interface Catalogue {
   bases: ReadonlyMap<string, Base>;
   ingredients: ReadonlyMap<string, Ingredient>;
   prices: ReadonlyMap<string, PriceSeed>;
+  accompaniments: ReadonlyMap<string, Accompaniment>;
 }
 
 export function buildCatalogue(
@@ -91,8 +137,10 @@ export function buildCatalogue(
   bases: readonly Base[],
   ingredients: readonly Ingredient[] = [],
   prices: readonly PriceSeed[] = [],
+  accompaniments: readonly Accompaniment[] = [],
 ): Catalogue {
   return {
+    accompaniments: new Map(accompaniments.map((a) => [a.id, a])),
     dishes: new Map(dishes.map((d) => [d.id, d])),
     bases: new Map(bases.map((b) => [b.id, b])),
     ingredients: new Map(ingredients.map((i) => [i.id, i])),

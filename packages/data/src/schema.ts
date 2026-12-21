@@ -26,6 +26,9 @@ export type VegDensity = 'leafy' | 'gourd' | 'root' | 'regular';
  */
 export type ScalingClass = 'linear' | 'oil' | 'whole_spice' | 'ground_spice';
 
+/** Planner seasons: winter Nov–Feb, summer Mar–Jun, monsoon Jul–Oct. */
+export type Season = 'winter' | 'summer' | 'monsoon';
+
 export type Allergen = 'dairy' | 'gluten' | 'peanut' | 'tree_nut' | 'egg' | 'soy' | 'sesame' | 'mustard';
 
 export interface Ingredient {
@@ -47,6 +50,12 @@ export interface Ingredient {
   /** Edible fraction of the as-bought weight (peel, stems, bone). 1 for dry goods. Estimates. */
   yield_factor: number;
   /**
+   * Produce with a clear North Indian season: methi, palak, sarson, gajar, gobhi in winter; tinda, lauki,
+   * bhindi in summer and the monsoon. Absent = available and eaten all year (or frozen). The planner
+   * weights dishes up in season and down out of it; it never excludes them.
+   */
+  seasons?: Season[];
+  /**
    * Protein per 100 g / 100 ml, or per ONE piece when base_unit is 'piece'.
    * Planning input only, not nutrition tracking. Dish protein is derived from this, never typed in.
    */
@@ -56,17 +65,37 @@ export interface Ingredient {
 export type DishType = 'veg' | 'egg' | 'nonveg';
 export type Region = 'north' | 'south' | 'east' | 'west' | 'northeast' | 'pan_indian';
 export type Difficulty = 1 | 2 | 3;   // 1 = any bai/flatmate can make it, 3 = needs skill or time
-export type MealSlot = 'breakfast' | 'lunch' | 'dinner';
+/** 'snack' is the optional evening occasion (chai time): chaas, roasted chana, sundal, dhokla. */
+export type MealSlot = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 /**
- * A meal is exactly one dish plus at most one base. Three shapes:
- *  - roti meal:  3 rotis per person + one dry OR gravy dish
- *  - rice meal:  rice per person + one gravy dish (never dry; never at breakfast)
- *  - standalone: biryani, poha, dosa, pav bhaji… no base, nothing alongside
+ * Meal shapes live in core (thali, plate, standalone, leftovers). The dataset fixes, per dish:
+ *  - texture: dry / gravy / standalone (standalones are the whole meal, no base)
+ *  - course: at a thali the plate holds one 'dal' and one 'sabzi'
  * Rice and roti never appear in the same meal.
  */
 export type Texture = 'dry' | 'gravy' | 'standalone';
-export type BaseKind = 'rice' | 'roti';
+/** puri is its own kind: fried, festive, and only right with a few dishes (chole, aloo tamatar). */
+export type BaseKind = 'rice' | 'roti' | 'puri';
+
+/**
+ * What a dish is at the plate.
+ *  dal        — the wet pulse dish of a thali: dal tadka, rajma, chole, kadhi, sambar, rasam. Decides the base.
+ *  sabzi      — the second dish of a thali: vegetables, paneer, soya, egg, meat or fish.
+ *  standalone — the whole meal (poha, khichdi, biryani), or a snack.
+ */
+export type Course = 'dal' | 'sabzi' | 'standalone';
+
+/** Light vs rich, for spreading rich dishes through the week (heavy: rajma, chole, paneer gravies, biryani). */
+export type Weight = 'light' | 'medium' | 'heavy';
+
+/** Themed-day membership. 'protein' is derived from ingredients, never tagged. */
+export type DishTag = 'one_pot' | 'stuffed_paratha' | 'fun' | 'special';
+
+/** The regional kitchen a dish comes from, for rotating kitchens across the week. null = everyday home food. */
+export type Kitchen =
+  | 'punjabi' | 'up' | 'bihari' | 'bengali' | 'odia' | 'assamese' | 'northeast'
+  | 'gujarati' | 'maharashtrian' | 'goan' | 'tamil' | 'kerala' | 'udupi' | 'hyderabadi' | 'indo_chinese';
 
 /** What a dish is eaten with. One per person per meal; quantities are for one person. */
 export interface Base {
@@ -94,10 +123,22 @@ export interface Dish {
   /**
    * Which bases this dish may be served on.
    *  dry        → exactly ['roti']
-   *  gravy      → defaults to ['rice', 'roti']; narrowed where a pairing looks wrong (sambar is rice-only)
+   *  gravy      → defaults to ['rice', 'roti']; narrowed where a dish has a canonical base: rajma, kadhi,
+   *                sambar, rasam, macher jhol → rice; chole → rice or puri; sarson ka saag → roti
    *  standalone → []
+   * At a thali the dal's bases decide the base; a dry sabzi goes with either.
    */
   bases: BaseKind[];
+  course: Course;
+  weight: Weight;
+  tags: DishTag[];
+  kitchen: Kitchen | null;
+  /** An occasion dish (dal makhani): only on a 'special' themed day, never in the everyday rotation. */
+  occasion: boolean;
+  /** Aspirational dishes (chole, biryani, dal makhani) are capped at this many days a week. */
+  weekly_cap?: number;
+  /** Served with roasted papad (khichdi, pulao). */
+  with_papad: boolean;
   /**
    * Consumes the day's single rice slot. True for rice-based standalones (biryani, pulao, khichdi,
    * curd rice, lemon rice). False for idli/dosa, pav bhaji, thukpa. Always false for dry/gravy:
@@ -112,6 +153,17 @@ export interface Dish {
   no_onion_garlic: boolean;
   image_ref: string | null;
   ingredients: DishIngredient[];
+}
+
+/**
+ * Something served alongside a meal and bought for it: dahi or raita and a kachumber salad with lunch,
+ * papad with khichdi and pulao. Which meals get which is a core rule; the recipe lives here.
+ */
+export interface Accompaniment {
+  id: 'dahi' | 'salad' | 'papad';
+  name: string;
+  name_hi: string;
+  ingredients: DishIngredient[];   // per person per sitting, ESTIMATES (curd intake is unmeasured)
 }
 
 export interface DishIngredient {

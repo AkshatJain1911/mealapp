@@ -1,5 +1,7 @@
-import type { Base, Dish, DishIngredient, FoodGroup, Ingredient, ScalingClass, VegDensity } from '@mealapp/data';
-import type { Catalogue, Day, Household, MealSlot, PortionSize } from './types';
+import type { Accompaniment, Base, Dish, DishIngredient, FoodGroup, Ingredient, ScalingClass, VegDensity } from '@mealapp/data';
+import type { Catalogue, Day, Household, Meal, MealSlot, PortionSize } from './types';
+import { SLOT_ORDER, mealBaseId, mealDishIds } from './types';
+import { cookMinutes } from './validate';
 
 // ─── Portion model (research: ICMR-NIN / NNMB / HCES; measured intake, never guidelines) ─────────
 
@@ -101,7 +103,7 @@ function scaleRecipe(recipe: readonly DishIngredient[], units: number, cat: Cata
 
 export interface Batch {
   dish_id: string;
-  slots: MealSlot[];          // sittings this one batch serves (cook once, eat twice)
+  slots: MealSlot[];          // sittings this one batch serves: a thali sabzi carried forward serves two
   portions: number;           // eater units × sittings
   cooked_for: number;         // portions after the batch floor (≥ portions)
   floor_applied: boolean;
@@ -131,25 +133,62 @@ export function batchFor(dish: Dish, slots: MealSlot[], units: number, cat: Cata
 /** Rotis and rice are made fresh at every sitting: one base batch per sitting, never shared. */
 export const baseFor = (base: Base, units: number, cat: Catalogue): Quantities => scaleRecipe(base.ingredients, units, cat);
 
+export type AccompanimentId = Accompaniment['id'];
+
+/**
+ * What goes alongside a meal and is bought for it:
+ *  - lunch (any cooked meal): dahi or raita, unless a dish already carries curd (kadhi, curd rice,
+ *    paratha with dahi), and a kachumber salad
+ *  - papad with khichdi and pulao, at any sitting
+ * Snacks and leftovers get nothing.
+ */
+export function accompanimentsFor(meal: Meal, cat: Catalogue): AccompanimentId[] {
+  if (meal.shape === 'leftovers' || meal.slot === 'snack') return [];
+  const ds = mealDishIds(meal).map((id) => {
+    const d = cat.dishes.get(id);
+    if (!d) throw new Error(`Unknown dish '${id}'`);
+    return d;
+  });
+  const out: AccompanimentId[] = [];
+  if (meal.slot === 'lunch') {
+    if (!ds.some((d) => d.ingredients.some((x) => x.ingredient_id === 'curd'))) out.push('dahi');
+    out.push('salad');
+  }
+  if (ds.some((d) => d.with_papad)) out.push('papad');
+  return out;
+}
+
 export interface DayCooking {
   date: string;
   batches: Batch[];
   bases: { slot: MealSlot; base_id: string; quantities: Quantities }[];
+  accompaniments: { slot: MealSlot; id: AccompanimentId; quantities: Quantities }[];
+  /** Lunch + dinner cooking time (breakfast and snack are separate short jobs). */
+  cook_mins: number;
 }
 
-/** Groups a day's meals into cooking: each dish cooked once for all its sittings, bases per sitting. */
+/**
+ * Groups a day's meals into cooking: each dish cooked once for every sitting it serves (a thali sabzi
+ * carried forward to dinner is one batch for two sittings), bases and accompaniments per sitting.
+ */
 export function cookingFor(day: Day, household: Household, cat: Catalogue): DayCooking {
   const units = eaterUnits(household.members);
   const bySlot = new Map<string, MealSlot[]>();
-  const out: DayCooking = { date: day.date, batches: [], bases: [] };
-  for (const slot of ['breakfast', 'lunch', 'dinner'] as const) {
+  const out: DayCooking = { date: day.date, batches: [], bases: [], accompaniments: [], cook_mins: cookMinutes(day, cat) };
+  for (const slot of SLOT_ORDER) {
     const meal = day.meals[slot];
     if (!meal) continue;
-    bySlot.set(meal.dish_id, [...(bySlot.get(meal.dish_id) ?? []), slot]);
-    if (meal.shape !== 'standalone') {
-      const base = cat.bases.get(meal.base_id);
-      if (!base) throw new Error(`Unknown base '${meal.base_id}'`);
+    for (const id of mealDishIds(meal)) bySlot.set(id, [...(bySlot.get(id) ?? []), slot]);
+    const baseId = mealBaseId(meal);
+    if (baseId) {
+      const base = cat.bases.get(baseId);
+      if (!base) throw new Error(`Unknown base '${baseId}'`);
       out.bases.push({ slot, base_id: base.id, quantities: baseFor(base, units, cat) });
+    }
+    for (const id of accompanimentsFor(meal, cat)) {
+      const a = cat.accompaniments.get(id);
+      if (!a) throw new Error(`Unknown accompaniment '${id}'`);
+      out.accompaniments.push({ slot, id, quantities: scaleRecipe(a.ingredients, units, cat) });
     }
   }
   for (const [dishId, slots] of bySlot) {
@@ -186,6 +225,7 @@ export function groceryList(cooking: readonly DayCooking[], cat: Catalogue): Gro
   for (const d of cooking) {
     for (const b of d.batches) addInto(totals, b.quantities);
     for (const b of d.bases) addInto(totals, b.quantities);
+    for (const a of d.accompaniments) addInto(totals, a.quantities);
   }
   const lines: GroceryLine[] = [];
   for (const [id, qty] of totals) {

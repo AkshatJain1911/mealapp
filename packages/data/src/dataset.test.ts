@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { bases, dishes, ingredients, priceSeeds, indexIngredients, dishProteinPerServing, type Dish, type MealSlot } from './index';
+import { accompaniments, bases, dishes, ingredients, priceSeeds, indexIngredients, dishProteinPerServing, type Dish, type MealSlot } from './index';
 import { marginalServingPaise } from './derive';
 import { pricedIngredientIds } from './prices';
 
 const idx = indexIngredients(ingredients);
 const prices = new Map(priceSeeds.map((p) => [p.ingredient_id, p]));
 const recipes = [...dishes, ...bases];
+const allRecipes = [...recipes, ...accompaniments];
+const isSnack = (d: Dish) => d.meal_slots.includes('snack');
 const MEAT = new Set(['chicken', 'fish']);
 const ALLIUM = new Set(['onion', 'garlic']);
 const RICE_INGREDIENTS = new Set(['rice', 'basmati-rice']);
@@ -25,8 +27,8 @@ describe('ingredients', () => {
     }
   });
 
-  it('are all used by at least one dish or base', () => {
-    const used = new Set(recipes.flatMap((d) => d.ingredients.map((x) => x.ingredient_id)));
+  it('are all used by at least one dish, base or accompaniment', () => {
+    const used = new Set(allRecipes.flatMap((d) => d.ingredients.map((x) => x.ingredient_id)));
     expect(ingredients.filter((i) => !used.has(i.id)).map((i) => i.id)).toEqual([]);
   });
 
@@ -38,6 +40,12 @@ describe('ingredients', () => {
       expect(i.scaling === 'oil', `${i.id} oil scaling iff fat`).toBe(i.food_group === 'fat');
       if (i.scaling === 'whole_spice' || i.scaling === 'ground_spice') expect(['spice', 'aromatic']).toContain(i.food_group);
     }
+  });
+
+  it('tag seasons only on vegetables, with the winter greens and summer gourds where expected', () => {
+    for (const i of ingredients) if (i.seasons) expect(i.food_group, i.id).toBe('vegetable');
+    for (const id of ['methi-leaves', 'spinach', 'mustard-greens', 'carrot', 'cauliflower']) expect(idx.get(id)?.seasons, id).toEqual(['winter']);
+    for (const id of ['tinda', 'lauki', 'okra']) expect(idx.get(id)?.seasons, id).toEqual(['summer', 'monsoon']);
   });
 
   it('flag the seasonally volatile produce and never staples', () => {
@@ -61,16 +69,21 @@ describe('prices', () => {
   });
 });
 
-describe('bases', () => {
-  it('cover both kinds with unique ids', () => {
-    expect(new Set(bases.map((b) => b.kind))).toEqual(new Set(['rice', 'roti']));
+describe('bases and accompaniments', () => {
+  it('accompaniments are dahi, salad and papad, from known ingredients', () => {
+    expect(accompaniments.map((a) => a.id).sort()).toEqual(['dahi', 'papad', 'salad']);
+    for (const a of accompaniments) for (const x of a.ingredients) expect(idx.has(x.ingredient_id), `${a.id} → ${x.ingredient_id}`).toBe(true);
+  });
+
+  it('cover every kind with unique ids', () => {
+    expect(new Set(bases.map((b) => b.kind))).toEqual(new Set(['rice', 'roti', 'puri']));
     expect(new Set(bases.map((b) => b.id)).size).toBe(bases.length);
   });
 });
 
 describe('dishes', () => {
-  it('have exactly 47 dishes and ids unique across dishes and bases', () => {
-    expect(dishes.length).toBe(47);
+  it('have exactly 89 dishes and ids unique across dishes and bases', () => {
+    expect(dishes.length).toBe(89);
     const ids = recipes.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(ID);
@@ -80,8 +93,9 @@ describe('dishes', () => {
     const count = (f: (d: Dish) => string) =>
       dishes.reduce<Record<string, number>>((acc, d) => ((acc[f(d)] = (acc[f(d)] ?? 0) + 1), acc), {});
     // By region of origin (regions[0]).
-    expect(count((d) => d.regions[0]!)).toEqual({ north: 17, south: 11, west: 6, east: 6, northeast: 2, pan_indian: 5 });
-    expect(count((d) => d.type)).toEqual({ veg: 33, egg: 5, nonveg: 9 });
+    expect(count((d) => d.regions[0]!)).toEqual({ north: 30, south: 19, west: 13, east: 10, northeast: 2, pan_indian: 15 });
+    expect(count((d) => d.type)).toEqual({ veg: 75, egg: 5, nonveg: 9 });
+    expect(count((d) => d.course)).toEqual({ dal: 15, sabzi: 35, standalone: 39 });
   });
 
   it('list each region once, never pan_indian alongside another', () => {
@@ -110,6 +124,50 @@ describe('dishes', () => {
     }
   });
 
+  it('give every cuisine a dal and at least four veg sabzis for the thali', () => {
+    for (const region of ['north', 'south', 'east', 'west'] as const) {
+      const inPool = dishes.filter((d) => d.regions.includes(region) || d.regions.includes('pan_indian'));
+      expect(inPool.filter((d) => d.course === 'dal').length, region).toBeGreaterThanOrEqual(3);
+      expect(inPool.filter((d) => d.course === 'sabzi' && d.type === 'veg').length, region).toBeGreaterThanOrEqual(4);
+      expect(inPool.filter((d) => d.tags.includes('special') && d.type === 'veg').length, `${region} specials`).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it('mark course consistently: dals are pulse gravies, standalones are exactly the standalone texture', () => {
+    for (const d of dishes) {
+      expect(d.course === 'standalone', d.id).toBe(d.texture === 'standalone');
+      if (d.course === 'dal') {
+        expect(d.texture, d.id).toBe('gravy');
+        expect(d.ingredients.some((x) => idx.get(x.ingredient_id)!.food_group === 'pulse'), d.id).toBe(true);
+      }
+    }
+  });
+
+  it('keep snacks as light standalones in the snack slot only, at least ten of them', () => {
+    const snacks = dishes.filter(isSnack);
+    expect(snacks.length).toBeGreaterThanOrEqual(10);
+    for (const d of snacks) {
+      expect(d.meal_slots, d.id).toEqual(['snack']);
+      expect(d.texture, d.id).toBe('standalone');
+      expect(d.weight, d.id).toBe('light');
+      expect(d.counts_as_rice_meal, d.id).toBe(false);
+    }
+  });
+
+  it('keep dal makhani out of the everyday rotation and cap aspirational dishes at once a week', () => {
+    const byId = new Map(dishes.map((d) => [d.id, d]));
+    expect(dishes.filter((d) => d.occasion).map((d) => d.id)).toEqual(['dal-makhani']);
+    for (const id of ['dal-makhani', 'chole', 'hyderabadi-chicken-biryani', 'veg-biryani', 'pav-bhaji', 'misal-pav']) expect(byId.get(id)?.weekly_cap, id).toBe(1);
+    for (const id of ['rajma', 'chole', 'dal-makhani', 'matar-paneer', 'soya-chunks-curry']) expect(byId.get(id)?.weight, id).toBe('heavy');
+    for (const id of ['moong-dal-khichdi', 'veg-pulao']) expect(byId.get(id)?.with_papad, id).toBe(true);
+  });
+
+  it('give each tag enough dishes to fill its themed day', () => {
+    for (const tag of ['one_pot', 'stuffed_paratha', 'fun', 'special'] as const)
+      expect(dishes.filter((d) => d.tags.includes(tag)).length, tag).toBeGreaterThanOrEqual(3);
+    for (const d of dishes) if (d.tags.includes('one_pot') || d.tags.includes('stuffed_paratha')) expect(d.texture, d.id).toBe('standalone');
+  });
+
   it('take bases consistent with their texture', () => {
     for (const d of dishes) {
       if (d.texture === 'dry') expect(d.bases, d.id).toEqual(['roti']);
@@ -121,10 +179,12 @@ describe('dishes', () => {
     }
   });
 
-  it('keep the confirmed rice-only and both-base pairings', () => {
+  it('keep the canonical pairings: rajma, kadhi, sambar, rasam → rice; chole → rice or puri', () => {
     const byId = new Map(dishes.map((d) => [d.id, d]));
-    for (const id of ['sambar', 'rasam', 'macher-jhol', 'masor-tenga']) expect(byId.get(id)?.bases, id).toEqual(['rice']);
-    for (const id of ['dal-tadka', 'rajma', 'chole']) expect(byId.get(id)?.bases, id).toEqual(['rice', 'roti']);
+    for (const id of ['rajma', 'kadhi-pakora', 'sambar', 'rasam', 'macher-jhol', 'masor-tenga']) expect(byId.get(id)?.bases, id).toEqual(['rice']);
+    expect(byId.get('chole')?.bases).toEqual(['rice', 'puri']);
+    expect(byId.get('dal-tadka')?.bases).toEqual(['rice', 'roti']);
+    expect(byId.get('sarson-ka-saag')?.bases).toEqual(['roti']);
   });
 
   it('consume the rice slot exactly when a standalone is built on rice', () => {
@@ -140,9 +200,10 @@ describe('dishes', () => {
   it('can each be placed in at least one of their meal slots', () => {
     // Rice never at breakfast, so a rice-only gravy must offer lunch or dinner.
     const placeable = (d: Dish, slot: MealSlot) =>
-      d.texture === 'standalone'
-        ? !(slot === 'breakfast' && d.counts_as_rice_meal)
-        : d.bases.includes('roti') || slot !== 'breakfast';
+      slot === 'snack' ? d.texture === 'standalone'
+        : d.texture === 'standalone'
+          ? !(slot === 'breakfast' && d.counts_as_rice_meal)
+          : d.bases.includes('roti') || slot !== 'breakfast';
     for (const d of dishes) {
       expect(d.meal_slots.length, d.id).toBeGreaterThan(0);
       expect(d.meal_slots.some((s) => placeable(d, s)), d.id).toBe(true);
@@ -176,7 +237,7 @@ describe('dishes', () => {
 // Sanity bands on every valid plate (dish × each allowed base kind). Wide on purpose: these catch
 // unit slips (500 instead of 50, kg instead of g), not taste disagreements.
 describe('per-serving plausibility', () => {
-  const plates = dishes.flatMap((d) =>
+  const plates = dishes.filter((d) => !isSnack(d)).flatMap((d) =>
     d.texture === 'standalone'
       ? [{ label: d.id, recipes: [d] }]
       : d.bases.flatMap((k) => bases.filter((b) => b.kind === k).map((b) => ({ label: `${d.id} + ${b.id}`, recipes: [d, b] }))),
@@ -189,5 +250,12 @@ describe('per-serving plausibility', () => {
     expect(paise).toBeLessThanOrEqual(15000);
     expect(protein).toBeGreaterThanOrEqual(5);
     expect(protein).toBeLessThanOrEqual(60);
+  });
+
+  it.each(dishes.filter(isSnack).map((d) => [d.id, d] as const))('snack %s costs ₹3–₹60 and has at most 25 g protein', (_, d) => {
+    const paise = marginalServingPaise(d, prices);
+    expect(paise).toBeGreaterThanOrEqual(300);
+    expect(paise).toBeLessThanOrEqual(6000);
+    expect(dishProteinPerServing(d, idx)).toBeLessThanOrEqual(25);
   });
 });
