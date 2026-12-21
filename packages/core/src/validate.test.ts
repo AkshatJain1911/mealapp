@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bases, dishes } from '@mealapp/data';
+import { bases, dishes, ingredients } from '@mealapp/data';
 import { buildCatalogue, effectiveDiet, weekdayOf, type Day, type Household, type Meal, type Week } from './types';
 import { householdBudgetWeeklyPaise, validateHousehold } from './household';
 import { cookMinutes, isCarriedForward, validateDay, validateWeek, type DayViolation } from './validate';
@@ -39,7 +39,7 @@ describe('validateDay: valid days', () => {
   });
 
   it('idli at breakfast does not use the rice slot; sambar thali on rice; omelette dinner', () => {
-    expect(validateDay(day(solo('idli-sambar', 'breakfast'), thali('sambar', 'beans-poriyal', 'plain-rice'), solo('masala-omelette', 'dinner')), household, cat)).toEqual([]);
+    expect(validateDay(day(solo('idli', 'breakfast'), thali('sambar', 'beans-poriyal', 'plain-rice'), solo('masala-omelette', 'dinner')), household, cat)).toEqual([]);
   });
 
   it('a gravy sabzi may sit on the thali base when it suits it; a dry sabzi goes with either', () => {
@@ -80,6 +80,22 @@ describe('validateDay: meal-shape rules', () => {
   it('rejects two sabzis, or two dals, at a thali', () => {
     expect(codes(validateDay(day(undefined, thali('aloo-gobi', 'jeera-aloo'), undefined), lunchOnly, cat))).toEqual(['course_mismatch']);
     expect(codes(validateDay(day(undefined, thali('dal-tadka', 'moong-dal'), undefined), lunchOnly, cat))).toEqual(['course_mismatch', 'multiple_dals']);
+  });
+
+  it('serves sarson ka saag only with makki di roti, never phulka; makki carries no thali', () => {
+    expect(validateDay(day(undefined, plate('sarson-ka-saag', 'lunch', 'makki-roti'), undefined), lunchOnly, cat)).toEqual([]);
+    expect(validateDay(day(undefined, plate('sarson-ka-saag', 'lunch', 'phulka'), undefined), lunchOnly, cat))
+      .toEqual([{ code: 'base_not_allowed_for_dish', slot: 'lunch', dish_id: 'sarson-ka-saag' }]);
+    expect(codes(validateDay(day(undefined, thali('dal-tadka', 'jeera-aloo', 'makki-roti'), undefined), lunchOnly, cat))).toContain('base_kind_mismatch');
+  });
+
+  it('rejects the same vegetable family leading two dishes in a day: patta gobhi, then gobhi paratha', () => {
+    const withIngredients = buildCatalogue(dishes, bases, ingredients);
+    const gobhiTwice = day(undefined, thali('dal-tadka', 'patta-gobhi'), solo('gobhi-paratha', 'dinner'));
+    expect(validateDay(gobhiTwice, LD, withIngredients))
+      .toEqual([{ code: 'vegetable_repeated_in_day', family: 'gobhi', dish_ids: ['patta-gobhi', 'gobhi-paratha'] }]);
+    // Aloo gobi is led by gobhi, jeera aloo by aloo: no clash. A carried-forward sabzi is not a repeat.
+    expect(validateDay(day(solo('gobhi-paratha', 'breakfast'), thali('dal-tadka', 'jeera-aloo'), plate('jeera-aloo')), household, withIngredients)).toEqual([]);
   });
 
   it('rejects a thali on puri: puri is for special plates only', () => {

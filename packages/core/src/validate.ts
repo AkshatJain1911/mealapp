@@ -32,11 +32,30 @@ export type DayViolation =
   | { code: 'dinner_not_quick'; dish_id: string; prep_mins: number }        // fresh dinner after a thali
   | { code: 'second_sabzi'; dish_id: string }                               // a second vegetable sabzi after a thali
   | { code: 'cook_time_exceeded'; minutes: number }
-  | { code: 'dish_repeated_in_day'; dish_id: string; slots: MealSlot[] };  // only a carried-forward sabzi may repeat
+  | { code: 'dish_repeated_in_day'; dish_id: string; slots: MealSlot[] }   // only a carried-forward sabzi may repeat
+  | { code: 'vegetable_repeated_in_day'; family: string; dish_ids: string[] }; // patta gobhi at lunch, gobhi paratha at dinner
 
 /** A plain vegetable sabzi (not paneer, soya, egg, meat or fish): at most one a day, at the thali. */
 export const isVegetableSabzi = (d: Dish): boolean =>
   d.course === 'sabzi' && d.type === 'veg' && !d.ingredients.some((x) => x.ingredient_id === 'paneer' || x.ingredient_id === 'soya-chunks');
+
+/** A vegetable counts as what leads a dish only when it is a real part of the plate, not a garnish. */
+const LEAD_VEG_MIN_G = 40;
+
+/**
+ * The vegetable family that leads a dish: its largest vegetable by recipe weight, if ≥ LEAD_VEG_MIN_G,
+ * mapped to its family (phool gobhi and patta gobhi are both "gobhi"). Aloo gobi is led by gobhi,
+ * jeera aloo by aloo, palak paneer by saag. Dishes with no substantial vegetable have none.
+ */
+export function leadVegetableFamily(d: Dish, catalogue: Catalogue): string | undefined {
+  let best: { id: string; family: string; qty: number } | undefined;
+  for (const x of d.ingredients) {
+    const i = catalogue.ingredients.get(x.ingredient_id);
+    if (i?.food_group !== 'vegetable' || x.qty_per_serving < LEAD_VEG_MIN_G) continue;
+    if (!best || x.qty_per_serving > best.qty) best = { id: i.id, family: i.family ?? i.id, qty: x.qty_per_serving };
+  }
+  return best?.family;
+}
 
 /** Uses the day's rice: a thali or plate on rice, or a rice-based standalone (biryani, khichdi, curd rice…). */
 export function consumesRice(meal: Meal, catalogue: Catalogue): boolean {
@@ -108,7 +127,7 @@ function validateMeal(slot: MealSlot, meal: Meal, date: string, household: House
   // either, a gravy sabzi must itself suit the base (no macher jhol with roti).
   const dal = catalogue.dishes.get(meal.dal_id)!;
   const sabzi = catalogue.dishes.get(meal.sabzi_id)!;
-  if (base.kind === 'puri') out.push({ code: 'base_kind_mismatch', slot, base_id: base.id });
+  if (base.kind !== 'roti' && base.kind !== 'rice') out.push({ code: 'base_kind_mismatch', slot, base_id: base.id });
   if (dal.course !== 'dal') out.push({ code: 'course_mismatch', slot, dish_id: dal.id });
   if (sabzi.course !== 'sabzi') out.push({ code: 'course_mismatch', slot, dish_id: sabzi.id });
   if (dal.course === 'dal' && !dal.bases.includes(base.kind)) out.push({ code: 'base_not_allowed_for_dish', slot, dish_id: dal.id });
@@ -130,6 +149,7 @@ function validateMeal(slot: MealSlot, meal: Meal, date: string, household: House
  *    separate dinner dish.
  *  - lunch + dinner cooking fits COOK_MINS_CAP
  *  - no dish twice in a day, except the thali sabzi carried forward to dinner
+ *  - no vegetable family leading two dishes in a day (patta gobhi, then gobhi paratha). Snacks aside.
  */
 export function validateDay(day: Day, household: Household, catalogue: Catalogue): DayViolation[] {
   const out: DayViolation[] = [];
@@ -157,6 +177,14 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
     for (const id of mealDishIds(day.meals[slot]!)) slotsByDish.set(id, [...(slotsByDish.get(id) ?? []), slot]);
   }
   for (const [dish_id, slots] of slotsByDish) if (slots.length > 1) out.push({ code: 'dish_repeated_in_day', dish_id, slots });
+
+  const byFamily = new Map<string, string[]>();
+  for (const [id, slots] of slotsByDish) {
+    if (slots.every((s) => s === 'snack')) continue;
+    const fam = leadVegetableFamily(catalogue.dishes.get(id)!, catalogue);
+    if (fam) byFamily.set(fam, [...(byFamily.get(fam) ?? []), id]);
+  }
+  for (const [family, dish_ids] of byFamily) if (dish_ids.length > 1) out.push({ code: 'vegetable_repeated_in_day', family, dish_ids });
 
   const dals = [...slotsByDish.keys()].filter((id) => catalogue.dishes.get(id)!.course === 'dal');
   if (dals.length > 1) out.push({ code: 'multiple_dals', dish_ids: dals });

@@ -135,11 +135,17 @@ export const baseFor = (base: Base, units: number, cat: Catalogue): Quantities =
 
 export type AccompanimentId = Accompaniment['id'];
 
+/** Savoury sides that never go with a sweet dish (pickle would be one too; none is seeded). */
+const SAVOURY_SIDES: ReadonlySet<AccompanimentId> = new Set<AccompanimentId>(['dahi', 'coconut-chutney', 'green-chutney']);
+
 /**
  * What goes alongside a meal and is bought for it:
  *  - lunch (any cooked meal): dahi or raita, unless a dish already carries curd (kadhi, curd rice,
  *    paratha with dahi), and a kachumber salad
  *  - papad with khichdi and pulao, at any sitting
+ *  - each dish's own pairings at any sitting (Dish.pairs_with): idli and dosa with sambar and coconut
+ *    chutney, chilla with green chutney. This is how breakfast gets what lunch already had.
+ *  - never dahi or chutney with a sweet dish
  * Snacks and leftovers get nothing.
  */
 export function accompanimentsFor(meal: Meal, cat: Catalogue): AccompanimentId[] {
@@ -155,7 +161,8 @@ export function accompanimentsFor(meal: Meal, cat: Catalogue): AccompanimentId[]
     out.push('salad');
   }
   if (ds.some((d) => d.with_papad)) out.push('papad');
-  return out;
+  for (const d of ds) for (const p of d.pairs_with ?? []) if (!out.includes(p)) out.push(p);
+  return ds.some((d) => d.breakfast?.is_sweet) ? out.filter((a) => !SAVOURY_SIDES.has(a)) : out;
 }
 
 export interface DayCooking {

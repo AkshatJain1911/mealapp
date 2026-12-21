@@ -7,7 +7,8 @@ import {
 } from './quantities';
 import { RICE_MEALS_PER_WEEK, cerealRegime, defaultDietFor, foodRegionFor, nonvegSittingsPerWeek } from './household';
 import {
-  HEAVY_DISHES_PER_WEEK, PANEER_SITTINGS_PER_WEEK, SABZI_GAP_DAYS, SNACK_DAYS_PER_WEEK, dishPool, planWeek,
+  EVERYDAY_DAL, HEAVY_DISHES_PER_WEEK, PANEER_SITTINGS_PER_WEEK, SABZI_GAP_DAYS, SNACK_DAYS_PER_WEEK, SNACK_FORM_DAYS_PER_WEEK,
+  VARIETY_SITTINGS_PER_WEEK, dishPool, planWeek, varietiesOf,
 } from './planner';
 import { COOK_MINS_CAP, addDays, consumesRice, isCarriedForward, isVegetableSabzi, validateWeek } from './validate';
 import { seasonFit, seasonOf } from './season';
@@ -113,6 +114,21 @@ describe('accompaniments', () => {
     expect(accompanimentsFor({ shape: 'standalone', slot: 'lunch', dish_id: 'veg-pulao' }, cat)).toEqual(['dahi', 'salad', 'papad']);
     expect(accompanimentsFor({ shape: 'standalone', slot: 'snack', dish_id: 'masala-chaas' }, cat)).toEqual([]);
     expect(accompanimentsFor({ shape: 'leftovers', slot: 'dinner' }, cat)).toEqual([]);
+  });
+
+  it('pairs breakfast like lunch: idli and dosa with sambar and chutney, chilla with green chutney, poha alone', () => {
+    const bk = (dish_id: string): Meal => ({ shape: 'standalone', slot: 'breakfast', dish_id });
+    expect(accompanimentsFor(bk('idli'), cat)).toEqual(['sambar', 'coconut-chutney']);
+    expect(accompanimentsFor(bk('besan-chilla'), cat)).toEqual(['green-chutney']);
+    expect(accompanimentsFor(bk('kanda-poha'), cat)).toEqual([]);
+    expect(accompanimentsFor({ shape: 'standalone', slot: 'dinner', dish_id: 'plain-dosa' }, cat)).toEqual(['sambar', 'coconut-chutney']);
+  });
+
+  it('never puts dahi or chutney beside a sweet dish', () => {
+    const sweet = { ...dish('besan-chilla'), id: 'sweet-test', breakfast: { is_sweet: true, standalone: false } };
+    const c = buildCatalogue([...dishes, sweet], bases, ingredients, priceSeeds, accompaniments);
+    expect(accompanimentsFor({ shape: 'standalone', slot: 'breakfast', dish_id: 'sweet-test' }, c)).toEqual([]);
+    expect(accompanimentsFor({ shape: 'standalone', slot: 'lunch', dish_id: 'sweet-test' }, c)).toEqual(['salad']);
   });
 
   it('buys them: dahi and cucumber land in the grocery list, scaled by household', () => {
@@ -408,6 +424,86 @@ describe('planWeek', () => {
   it('rotates North Indian veg breakfasts instead of repeating paratha', () => {
     const breakfasts = planOf('north veg family').week.days.map((d) => (d.meals.breakfast as { dish_id: string }).dish_id);
     expect(new Set(breakfasts).size).toBeGreaterThanOrEqual(5);
+  });
+
+  describe('across seeds, for a North Indian veg family with snacks', () => {
+    const withSnacks: Household = { ...northVeg, slots: ['breakfast', 'lunch', 'snack', 'dinner'] };
+    const weeks = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ seed, r: planWeek(withSnacks, cat, { week_of: WEEK, seed }) }));
+    const isPaneerMeal = (m: Meal) => mealDishIds(m).some((id) => dish(id).ingredients.some((x) => x.ingredient_id === 'paneer'));
+
+    it('serves paneer exactly once a week: the cap is a ceiling, and a veg household also gets the one', () => {
+      for (const { seed, r } of weeks) expect(r.week.days.flatMap(mealsOf).filter(isPaneerMeal).length, `seed ${seed}`).toBe(1);
+    });
+
+    it('spreads rice through the week: never on two days running', () => {
+      for (const { seed, r } of weeks) {
+        const riceDays = r.week.days.map((d) => mealsOf(d).some((m) => consumesRice(m, cat)));
+        for (let i = 1; i < 7; i++) expect(riceDays[i] && riceDays[i - 1], `seed ${seed} day ${i}`).toBe(false);
+      }
+    });
+
+    it('puts rajma or chole on a weekend-special day', () => {
+      for (const { seed, r } of weeks) {
+        const hit = r.week.days.some((d) => d.theme === 'special' && dishIdsOf(d).some((id) => id === 'rajma' || id === 'chole'));
+        expect(hit, `seed ${seed}`).toBe(true);
+      }
+    });
+
+    it('makes one-pot night khichdi, tehri or pulao, never dalia', () => {
+      for (const { seed, r } of weeks)
+        for (const d of r.week.days.filter((x) => x.theme === 'one_pot'))
+          expect(['moong-dal-khichdi', 'veg-tehri', 'veg-pulao'], `seed ${seed}`).toContain((d.meals.dinner as { dish_id: string }).dish_id);
+      expect(weeks.some(({ r }) => r.week.days.some((d) => d.theme === 'one_pot' && dishIdsOf(d).includes('moong-dal-khichdi')))).toBe(true);
+    });
+
+    it('serves sarson ka saag only with makki di roti', () => {
+      for (const { r } of weeks)
+        for (const m of r.week.days.flatMap(mealsOf))
+          if (mealDishIds(m).includes('sarson-ka-saag')) expect((m as { base_id: string }).base_id).toBe('makki-roti');
+    });
+
+    it('rotates snack forms: never the same form two days running, each at most twice a week', () => {
+      for (const { seed, r } of weeks) {
+        const forms = r.week.days.map((d) => dish((d.meals.snack as { dish_id: string }).dish_id).snack_form);
+        for (let i = 1; i < 7; i++) expect(forms[i], `seed ${seed} day ${i}`).not.toBe(forms[i - 1]);
+        for (const f of new Set(forms)) expect(forms.filter((x) => x === f).length, `seed ${seed} ${f}`).toBeLessThanOrEqual(SNACK_FORM_DAYS_PER_WEEK);
+      }
+    });
+
+    it('serves no pulse or grain family in more than two sittings a week, breakfast and snacks included', () => {
+      for (const { seed, r } of weeks) {
+        const counts = new Map<string, number>();
+        for (const d of r.week.days)
+          for (const [slot, m] of Object.entries(d.meals) as [keyof Day['meals'], Meal][]) {
+            if (isCarriedForward(d, slot)) continue;
+            for (const v of new Set(mealDishIds(m).flatMap((id) => varietiesOf(dish(id), cat)))) counts.set(v, (counts.get(v) ?? 0) + 1);
+          }
+        for (const [v, n] of counts) expect(n, `seed ${seed} ${v}`).toBeLessThanOrEqual(VARIETY_SITTINGS_PER_WEEK);
+        // Toor is weighted highest, so it takes its full share.
+        expect(counts.get(EVERYDAY_DAL), `seed ${seed}`).toBe(VARIETY_SITTINGS_PER_WEEK);
+      }
+    });
+
+    it('gives one weekend-special day rajma-chawal', () => {
+      for (const { seed, r } of weeks) {
+        const rajma = r.week.days.filter((d) => d.theme === 'special' && d.meals.lunch && mealDishIds(d.meals.lunch).includes('rajma'));
+        expect(rajma.length, `seed ${seed}`).toBe(1);
+        expect(consumesRice(rajma[0]!.meals.lunch!, cat)).toBe(true);
+      }
+    });
+
+    it('keeps paratha off most breakfasts', () => {
+      for (const { seed, r } of weeks) {
+        const parathas = r.week.days.filter((d) => /paratha|thepla/.test((d.meals.breakfast as { dish_id: string }).dish_id)).length;
+        expect(parathas, `seed ${seed}`).toBeLessThanOrEqual(2);
+      }
+    });
+  });
+
+  it('leaves toor uncapped in a rice-led household: sambar or rasam most days', () => {
+    const south = planOf('south nonveg couple');
+    const toorSittings = south.week.days.flatMap(mealsOf).filter((m) => mealDishIds(m).some((id) => varietiesOf(dish(id), cat).includes(EVERYDAY_DAL))).length;
+    expect(toorSittings).toBeGreaterThan(VARIETY_SITTINGS_PER_WEEK);
   });
 
   it('is deterministic for a seed and varies across seeds', () => {

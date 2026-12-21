@@ -13,12 +13,12 @@ const SOURCE = 'estimate: tier-1 quick-commerce shelf price, mid-range brand, un
 const packPricePaise: Record<string, number> = {
   // staples
   'atta': 29000,            // 5 kg
+  'makki-atta': 8500,       // 1 kg
   'rice': 37500,            // 5 kg sona masoori
   'basmati-rice': 14500,    // 1 kg, everyday (not premium) basmati
   'toor-dal': 17500,        // 1 kg
   'chana-dal': 11000,       // 1 kg
   'moong-dal': 7500,        // 500 g
-  'dalia': 4500,            // 500 g
   'vermicelli': 5000,       // 400 g roasted
   'urad-whole': 8500,       // 500 g
   'masoor-dal': 6500,       // 500 g

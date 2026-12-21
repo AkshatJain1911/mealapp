@@ -40,11 +40,11 @@ export const mealBaseId = (m: Meal): string | undefined => (m.shape === 'thali' 
 /**
  * Themed days narrow each day's choice, the way Indian home planners do.
  *  dal             — dal-chawal day: the thali goes on rice with an everyday dal
- *  one_pot         — khichdi, pulao, dalia, curd rice for the light meal
+ *  one_pot         — khichdi, tehri, pulao, curd rice for the light meal
  *  protein         — paneer, egg, soya, chicken or fish somewhere in the day (diet permitting)
  *  stuffed_paratha — aloo, gobhi or sattu paratha for the light meal (breakfast if no dinner)
  *  fun             — noodles, dosa, pav bhaji, fried rice for the light meal
- *  special         — the weekend's big meal in place of the thali: chole-puri, biryani, pav bhaji
+ *  special         — the weekend's big meal: rajma-chawal, chole-puri, saag with makki roti, biryani
  */
 export type Theme = 'dal' | 'one_pot' | 'protein' | 'stuffed_paratha' | 'fun' | 'special';
 
@@ -117,9 +117,13 @@ export type Household = HouseholdDiet & {
   leftovers_day?: Weekday | null;
 };
 
-/** Default themed week. Configurable per household and overridable per plan. */
+/**
+ * Default themed week. Configurable per household and overridable per plan. One-pot night is
+ * Wednesday, not Tuesday: dal-chawal (Monday) and the one-pots (khichdi, tehri, pulao) are both rice,
+ * and back-to-back rice days followed by five roti days is not how the week should feel.
+ */
 export const DEFAULT_THEMES: Readonly<Record<Weekday, Theme | null>> = {
-  mon: 'dal', tue: 'one_pot', wed: 'protein', thu: 'stuffed_paratha', fri: 'fun', sat: 'special', sun: 'special',
+  mon: 'dal', tue: 'protein', wed: 'one_pot', thu: 'stuffed_paratha', fri: 'fun', sat: 'special', sun: 'special',
 };
 export const DEFAULT_LEFTOVERS_DAY: Weekday = 'sun';
 
