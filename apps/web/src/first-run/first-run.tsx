@@ -1,12 +1,13 @@
 'use client';
 
 import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m, useReducedMotion } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
-import { HomeScreen, LanguageScreen, NameScreen } from './screens';
-import { EMPTY_PROFILE, clearProfile, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
+import { LanguageScreen, NameScreen } from './screens';
+import { EMPTY_PROFILE, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
 import { Thali, type BowlFill } from './thali';
 import { BackButton } from './ui';
 import { useVisualViewportVars } from './use-visual-viewport';
@@ -28,18 +29,20 @@ const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export function FirstRun() {
-  // Remounting on restart replays the splash from scratch rather than animating back into it.
-  const [run, setRun] = useState(0);
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
-        <Flow key={run} onRestart={() => { clearProfile(); setRun((r) => r + 1); }} />
+        <Flow />
       </MotionConfig>
     </LazyMotion>
   );
 }
 
-function Flow({ onRestart }: { onRestart: () => void }) {
+/** Done with first run: the week plan. Restarting onboarding is a dev-only button on /plan. */
+const DONE_ROUTE = '/plan';
+
+function Flow() {
+  const router = useRouter();
   const reduce = useReducedMotion() ?? false;
   const [phase, setPhase] = useState<Phase>('boot');
   const [quick, setQuick] = useState(false);
@@ -67,6 +70,14 @@ function Flow({ onRestart }: { onRestart: () => void }) {
     const id = window.setTimeout(leaveSplash, quick ? SPLASH_QUICK_MS : SPLASH_FULL_MS);
     return () => clearTimeout(id);
   }, [phase, quick, leaveSplash]);
+
+  useEffect(() => {
+    router.prefetch(DONE_ROUTE);
+  }, [router]);
+
+  useEffect(() => {
+    if (phase === 'home') router.replace(DONE_ROUTE);
+  }, [phase, router]);
 
   // Browser chrome follows the screen: mint while the splash is up.
   useEffect(() => {
@@ -143,7 +154,6 @@ function Flow({ onRestart }: { onRestart: () => void }) {
                   onContinue={continueFromName}
                 />
               )}
-              {phase === 'home' && <HomeScreen key="home" lang={lang} name={profile.name} onRestart={onRestart} />}
             </AnimatePresence>
           </main>
 

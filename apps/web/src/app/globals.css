@@ -120,3 +120,52 @@
     transform: translateX(0.75rem);
   }
 }
+
+/* Week plan (design/weekplan-reference.html). Transform and opacity only. */
+@keyframes wp-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Same keyframes under a second name: switching class restarts the animation without a remount. */
+@keyframes wp-in2 {
+  from {
+    transform: translateY(12px);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .wp-a {
+    animation: wp-in 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .wp-b {
+    animation: wp-in2 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .wp-scroll {
+    scrollbar-width: none;
+  }
+
+  .wp-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wp-a,
+    .wp-b {
+      animation: none;
+    }
+  }
+}
