@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ONBOARDING_ORDER, canVisitStep, nextOnboardingStep, stepAfter, stepBefore,
   type OnboardingDraft, type OnboardingStepId,
@@ -32,6 +32,7 @@ export function OnboardingShell({ children }: { children?: React.ReactNode }) {
 
 export function Onboarding() {
   const params = useSearchParams();
+  const router = useRouter();
   const draft = useDraft();
   const screen = draft && screenFor(params.get('step'), draft);
   const main = useRef<HTMLDivElement>(null);
@@ -53,7 +54,7 @@ export function Onboarding() {
       <OnboardingShell>
         <div ref={main}>
           <TopBar total={TOTAL} onBack={() => go('slots', 'replaceState')} />
-          <Summary draft={draft} onEdit={(step) => go(step, 'pushState', true)} />
+          <Summary draft={draft} onEdit={(step) => go(step, 'pushState', true)} onContinue={() => router.push('/?at=home')} />
         </div>
       </OnboardingShell>
     );
@@ -65,6 +66,11 @@ export function Onboarding() {
     go((editing ? null : stepAfter(screen)) ?? 'done');
   };
   const previous = editing ? 'done' : stepBefore(screen);
+  // Only these two have a sensible answer without the user. Goals can also be cleared later.
+  const skipped: OnboardingDraft | undefined =
+    screen === 'goals' ? { ...draft, goals: [] }
+    : screen === 'budget' && !editing ? { ...draft, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE }
+    : undefined;
   const Step = STEPS[screen];
 
   return (
@@ -72,9 +78,9 @@ export function Onboarding() {
       <div ref={main} key={screen} className="flex flex-1 flex-col">
         <TopBar
           step={ONBOARDING_ORDER.indexOf(screen) + 1} total={TOTAL}
-          onBack={previous ? () => go(previous, 'replaceState') : undefined}
-          // Only the budget has a sensible answer without the user.
-          onSkip={screen === 'budget' && !editing ? () => answer({ ...draft, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE }) : undefined}
+          // Before the first question is the intro's name screen.
+          onBack={() => (previous ? go(previous, 'replaceState') : router.replace('/?at=name'))}
+          onSkip={skipped && (() => answer(skipped))}
         />
         <div className="step-in flex flex-1 flex-col">
           <Step draft={draft} onAnswer={answer} submitLabel={t(editing ? 'nav.save' : screen === 'slots' ? 'nav.finish' : 'nav.continue')} />

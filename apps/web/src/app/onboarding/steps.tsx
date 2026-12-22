@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type { Diet, MealSlot, OnboardingDraft, OnboardingStepId, PortionSize } from '@mealapp/core';
+import { GOALS, type Diet, type Goal, type MealSlot, type OnboardingDraft, type OnboardingStepId, type PortionSize } from '@mealapp/core';
 import { formatPaise, people, t } from '@/i18n';
 import { SLOTS } from './draft-store';
 import { Choice, Icon, Label, PrimaryButton } from './ui';
@@ -25,6 +25,25 @@ function StepForm({ title, body, valid = true, submitLabel, onSubmit, children }
         <PrimaryButton disabled={!valid}>{submitLabel}</PrimaryButton>
       </div>
     </form>
+  );
+}
+
+const toggle = <T,>(list: readonly T[], x: T, order: readonly T[]): T[] =>
+  order.filter((o) => (o === x ? !list.includes(o) : list.includes(o)));
+
+// ─── Goals ──────────────────────────────────────────────────────────────────────────────────────
+
+function GoalsStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const [goals, setGoals] = useState<Goal[]>(draft.goals ?? []);
+  return (
+    <StepForm title={t('goals.title')} body={t('goals.body')} valid={goals.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, goals })}>
+      <fieldset className="space-y-2.5">
+        <legend className="sr-only">{t('goals.title')}</legend>
+        {GOALS.map((g) => (
+          <Choice key={g} type="checkbox" name="goals" label={t(`goals.${g}`)} hint={t(`goals.${g}.hint`)} checked={goals.includes(g)} onChange={() => setGoals(toggle(goals, g, GOALS))} />
+        ))}
+      </fieldset>
+    </StepForm>
   );
 }
 
@@ -150,9 +169,6 @@ function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
   );
 }
 
-const toggle = <T,>(list: readonly T[], x: T, order: readonly T[]): T[] =>
-  order.filter((o) => (o === x ? !list.includes(o) : list.includes(o)));
-
 function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
   const [slots, setSlots] = useState<MealSlot[]>(draft.slots ?? ['breakfast', 'lunch', 'dinner']);
   return (
@@ -168,6 +184,7 @@ function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
 }
 
 export const STEPS: Readonly<Record<OnboardingStepId, (p: StepProps) => ReactNode>> = {
+  goals: GoalsStep,
   members: MembersStep,
   budget: BudgetStep,
   diet: DietStep,

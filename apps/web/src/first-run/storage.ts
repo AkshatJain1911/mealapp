@@ -7,7 +7,7 @@ export interface FirstRunProfile {
   language: LanguageCode;
   name: string;
   age?: AgeRange;
-  /** Set when the last onboarding screen is done: returning users skip onboarding. */
+  /** Set when the name screen is done: returning users skip the intro. */
   completed: boolean;
 }
 

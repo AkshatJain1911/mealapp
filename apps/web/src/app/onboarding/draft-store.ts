@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Diet, MealSlot, OnboardingDraft, PortionSize } from '@mealapp/core';
+import { GOALS, nextOnboardingStep, type Diet, type MealSlot, type OnboardingDraft, type PortionSize } from '@mealapp/core';
 
 // Answers live in this browser only until there is a backend, so a reload or a dropped connection
 // loses nothing.
@@ -17,6 +17,7 @@ function sanitise(raw: unknown): OnboardingDraft {
   if (typeof raw !== 'object' || raw === null) return {};
   const r = raw as Record<string, unknown>;
   const d: OnboardingDraft = {};
+  if (listOf(r.goals, GOALS)) d.goals = r.goals;
   if (listOf(r.members, SIZES) && r.members.length > 0) d.members = r.members;
   const budget = r.budget_per_person_weekly_paise;
   if (typeof budget === 'number' && Number.isInteger(budget) && budget > 0) d.budget_per_person_weekly_paise = budget;
@@ -45,6 +46,19 @@ export function saveDraft(d: OnboardingDraft): void {
     localStorage.setItem(KEY, JSON.stringify(d));
   } catch {
     // Private mode or full storage: the answers still last for this visit.
+  }
+  listeners.forEach((l) => l());
+}
+
+/** Whether every household question is answered. Browser only. */
+export const isSetupDone = (): boolean => nextOnboardingStep(read()) === null;
+
+export function clearDraft(): void {
+  current = {};
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    // Storage is off, so nothing was saved.
   }
   listeners.forEach((l) => l());
 }

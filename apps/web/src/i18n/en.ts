@@ -12,6 +12,19 @@ export const en = {
   'nav.save': 'Save',
   'nav.step': 'Step {n} of {total}',
 
+  'goals.title': 'What would you like help with?',
+  'goals.body': 'Pick everything that fits.',
+  'goals.budget': 'Stay within a food budget',
+  'goals.budget.hint': 'Meals planned under a limit you set',
+  'goals.order_less': 'Order in less',
+  'goals.order_less.hint': 'Home cooking costs less than delivery',
+  'goals.decide': 'Know what to cook each day',
+  'goals.decide.hint': 'The whole week decided for you',
+  'goals.cook': 'Make it easier for my cook',
+  'goals.cook.hint': 'A clear plan to share with them',
+  'goals.groceries': 'Simplify grocery shopping',
+  'goals.groceries.hint': 'One list with the right quantities',
+
   'members.title': 'How many people are you cooking for?',
   'members.body': 'Count everyone who eats at home, you included.',
   'members.unit.one': 'person',
@@ -56,10 +69,13 @@ export const en = {
   'done.body': 'This is what we’ll plan around. Tap anything to change it.',
   'done.budget': 'Your weekly budget',
   'done.budget.detail': '{amount} each, for {people}',
+  'done.goals': 'Help with',
+  'done.goals.none': 'Not set',
   'done.members': 'Cooking for',
   'done.per_person': 'Budget per person',
   'done.diet': 'Diet',
   'done.slots': 'Meals',
+  'done.continue': 'Go to home',
   'done.saved': 'Your answers are saved on this phone only.',
 } as const;
 

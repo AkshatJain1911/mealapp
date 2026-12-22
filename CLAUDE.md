@@ -294,7 +294,9 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   onboarding** (founder decision, Dec 2026: the question and its Punjab/Haryana/Rajasthan follow-up were
   removed). The planner still supports it, but every onboarded household uses the fallback, and with no cuisines
   either that is always `mixed`.
-- Onboarding asks four things, in order: members, budget, diet, slots (`core/onboarding.ts`).
+- Onboarding asks five things, in order: goals, members, budget, diet, slots (`core/onboarding.ts`).
+  Goals (`budget`, `order_less`, `decide`, `cook`, `groceries`; pick any, skippable) are stored only: the
+  planner does not read them yet.
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.
   **egg** = veg + egg. **nonveg** = everything.

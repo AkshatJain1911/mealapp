@@ -5,10 +5,19 @@
 // onboarded household has `cuisines: []` (no preference: every region's dishes, a mixed cereal regime).
 import type { Diet, Household, MealSlot, PortionSize } from './types';
 
-export type OnboardingStepId = 'members' | 'budget' | 'diet' | 'slots';
+/**
+ * What the household wants help with; any number of them. Collected so the app can lead with what matters
+ * to them. Nothing in the planner reads it yet.
+ */
+export type Goal = 'budget' | 'order_less' | 'decide' | 'cook' | 'groceries';
+export const GOALS: readonly Goal[] = ['budget', 'order_less', 'decide', 'cook', 'groceries'];
+
+export type OnboardingStepId = 'goals' | 'members' | 'budget' | 'diet' | 'slots';
 
 /** What onboarding has collected so far. `undefined` = not asked yet. */
 export interface OnboardingDraft {
+  /** Empty = skipped. */
+  goals?: Goal[];
   members?: PortionSize[];
   budget_per_person_weekly_paise?: number;
   diet?: Diet;
@@ -16,7 +25,7 @@ export interface OnboardingDraft {
 }
 
 /** Every question, in the order it is asked. */
-export const ONBOARDING_ORDER: readonly OnboardingStepId[] = ['members', 'budget', 'diet', 'slots'];
+export const ONBOARDING_ORDER: readonly OnboardingStepId[] = ['goals', 'members', 'budget', 'diet', 'slots'];
 
 const isAnswered = (d: OnboardingDraft, step: OnboardingStepId): boolean =>
   (step === 'budget' ? d.budget_per_person_weekly_paise : d[step]) !== undefined;
@@ -41,6 +50,7 @@ export function canVisitStep(d: OnboardingDraft, step: OnboardingStepId): boolea
 
 /** i18n keys for each step. */
 export const ONBOARDING_PROMPT_KEY: Readonly<Record<OnboardingStepId, string>> = {
+  goals: 'onboarding.goals',
   members: 'onboarding.members',
   budget: 'onboarding.budget',
   diet: 'onboarding.diet',

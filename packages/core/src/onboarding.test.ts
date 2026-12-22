@@ -4,23 +4,24 @@ import {
 } from './onboarding';
 import { cerealRegime } from './household';
 
-const upToBudget: OnboardingDraft = { members: ['large', 'medium', 'small'], budget_per_person_weekly_paise: 1750_00 };
+const upToBudget: OnboardingDraft = { goals: ['budget'], members: ['large', 'medium', 'small'], budget_per_person_weekly_paise: 1750_00 };
 const complete: OnboardingDraft = { ...upToBudget, diet: 'veg', slots: ['lunch', 'dinner'] };
 
 describe('onboarding', () => {
-  it('asks four questions in order, never the home state or cuisines', () => {
-    expect(ONBOARDING_ORDER).toEqual(['members', 'budget', 'diet', 'slots']);
-    expect(nextOnboardingStep({})).toBe('members');
+  it('asks five questions in order, never the home state or cuisines', () => {
+    expect(ONBOARDING_ORDER).toEqual(['goals', 'members', 'budget', 'diet', 'slots']);
+    expect(nextOnboardingStep({})).toBe('goals');
     expect(nextOnboardingStep(upToBudget)).toBe('diet');
     expect(nextOnboardingStep({ ...upToBudget, diet: 'veg' })).toBe('slots');
   });
 
-  it('is finished once all four are answered', () => {
+  it('is finished once all are answered; skipped goals count', () => {
+    expect(nextOnboardingStep({ ...complete, goals: [] })).toBeNull();
     expect(nextOnboardingStep(complete)).toBeNull();
   });
 
   it('steps forward and back', () => {
-    expect(stepBefore('members')).toBeNull();
+    expect(stepBefore('goals')).toBeNull();
     expect(stepAfter('budget')).toBe('diet');
     expect(stepBefore('diet')).toBe('budget');
     expect(stepAfter('slots')).toBeNull();
