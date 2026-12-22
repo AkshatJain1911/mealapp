@@ -324,6 +324,19 @@ describe('planWeek', () => {
       }
   });
 
+  it('keeps pulses under the upper measured intake (NNMB 45 g/adult/day) on average', () => {
+    // South veg and East veg still run over: see CLAUDE.md, open conflicts (thin breakfast pools).
+    const south = { ...northVeg, slots: ['breakfast', 'lunch', 'snack', 'dinner'] } satisfies Household;
+    const cases: Household[] = [
+      { ...south, cuisines: ['north'] }, { ...south, home_state: 'punjab' },
+      { ...south, diet: 'nonveg', cuisines: ['south'] }, { ...south, diet: 'nonveg', cuisines: ['east'] },
+    ];
+    for (const h of cases) for (const week_of of [WEEK, '2027-06-14']) {
+      const g = [1, 2, 3, 4, 5, 6].map((seed) => planWeek(h, cat, { week_of, seed }).intake.pulse_g_per_adult_day);
+      expect(g.reduce((a, b) => a + b, 0) / g.length, `${h.diet} ${h.cuisines.join('+')} ${h.home_state ?? ''} ${week_of}`).toBeLessThanOrEqual(PULSE_MEASURED_G_PER_DAY.nnmb);
+    }
+  });
+
   it('counts a pairing\'s pulses (idli\'s sambar) in the week\'s intake', () => {
     const day: Day = { date: WEEK, meals: { breakfast: { shape: 'standalone', slot: 'breakfast', dish_id: 'idli' } } };
     expect(pulseGramsPerAdultDay({ week_of: WEEK, days: [day] }, cat)).toBeGreaterThan(15);

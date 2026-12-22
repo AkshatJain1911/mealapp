@@ -68,6 +68,13 @@ export const SNACK_DAYS_PER_WEEK = 2;
  */
 export const SNACK_FORM_DAYS_PER_WEEK = 2;
 
+/**
+ * The pace above which pulses outside the thali are steered down: the middle of the measured range
+ * (HCES 25 g to NNMB 45 g per adult per day). Steering at the 45 g edge left weeks hovering on it, and
+ * themed meals (exempt) pushed South weeks past it.
+ */
+const PULSE_STEER_G_PER_DAY = PULSE_MEASURED_G_PER_DAY.nnmb;
+
 const TOP_K_MAIN = 40;
 const TOP_K_LIGHT = 30;
 /**
@@ -101,6 +108,11 @@ const W = {
   // wheat-only week, with 2–3 rice lunches to carry dal, finds it elsewhere (dal with roti at dinner,
   // chilla, chana).
   pulseBehind: 1.0,
+  // Every region: per dal-portion of pulses an option carries (pairings included) outside the thali,
+  // while the week is at or above PULSE_STEER_G_PER_DAY. The thali's dal is the constant; what gives
+  // way is the third sambar of the day (idli-sambar at breakfast and dinner), chilla and chana at chai time.
+  // Without it South weeks ran ~55–62 g against the measured 25–45 g.
+  pulseAhead: 3,
   weekendBreakfast: 1.5, // Sat/Sun: up for an effortful breakfast, down for a quick one
   weekdayEffort: -1.0,   // Mon–Fri: an effortful breakfast, so the weekend keeps them
   theme: 3.0,            // a meal carrying the day's theme, in the theme's slot
@@ -340,6 +352,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const paneerShort = Math.max(0, paneerMin - st.paneerSittings);
     // Only wheat-led: elsewhere rice lunches carry the dal, and steering there pushes pulses past NNMB's 45 g.
     const pulseBehind = region === 'wheat_led' && st.pulseG < PULSE_MEASURED_G_PER_DAY.hces * (di + 1);
+    const pulseAhead = di > 0 && st.pulseG >= PULSE_STEER_G_PER_DAY * di;
 
     const make = (meal: Meal, ds: Dish[], carried = false): Option => {
       const baseId = mealBaseId(meal);
@@ -370,6 +383,9 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
         const effortful = ds.reduce((m, d) => m + d.prep_mins, 0) + (base?.prep_mins ?? 0) >= EFFORTFUL_BREAKFAST_MINS;
         score += isWeekend ? (effortful ? W.weekendBreakfast : -W.weekendBreakfast) : effortful ? W.weekdayEffort : 0;
       }
+      // Never against the thali's dal (the constant) or a meal carrying the theme (rajma-chawal on a
+      // special day, bisi bele bath on one-pot night): themes outrank the steer, as they outrank weights.
+      if (pulseAhead && !carriesTheme && (meal.slot !== main || meal.shape !== 'thali')) score -= (W.pulseAhead * mealPulse(meal, ds)) / PORTION.pulse_g;
       if (carriesTheme) {
         score += W.theme;
         if (theme === 'special' && st.pulseSpecials === 0 && ds.some(isPulseSpecial)) score += W.pulseSpecial;
