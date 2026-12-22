@@ -5,17 +5,17 @@ import {
 import { cerealRegime } from './household';
 
 const upToBudget: OnboardingDraft = { members: ['large', 'medium', 'small'], budget_per_person_weekly_paise: 1750_00 };
-const complete: OnboardingDraft = { ...upToBudget, diet: 'veg', cuisines: [], slots: ['lunch', 'dinner'] };
+const complete: OnboardingDraft = { ...upToBudget, diet: 'veg', slots: ['lunch', 'dinner'] };
 
 describe('onboarding', () => {
-  it('asks five questions in order, and never the home state', () => {
-    expect(ONBOARDING_ORDER).toEqual(['members', 'budget', 'diet', 'cuisines', 'slots']);
+  it('asks four questions in order, never the home state or cuisines', () => {
+    expect(ONBOARDING_ORDER).toEqual(['members', 'budget', 'diet', 'slots']);
     expect(nextOnboardingStep({})).toBe('members');
     expect(nextOnboardingStep(upToBudget)).toBe('diet');
-    expect(nextOnboardingStep({ ...upToBudget, diet: 'veg', cuisines: ['north'] })).toBe('slots');
+    expect(nextOnboardingStep({ ...upToBudget, diet: 'veg' })).toBe('slots');
   });
 
-  it('counts "no preference" (an empty cuisine list) as an answer', () => {
+  it('is finished once all four are answered', () => {
     expect(nextOnboardingStep(complete)).toBeNull();
   });
 
@@ -30,11 +30,12 @@ describe('onboarding', () => {
     expect(canVisitStep({}, 'budget')).toBe(false);
     expect(canVisitStep(upToBudget, 'members')).toBe(true);
     expect(canVisitStep(upToBudget, 'diet')).toBe(true);
-    expect(canVisitStep(upToBudget, 'cuisines')).toBe(false);
+    expect(canVisitStep(upToBudget, 'slots')).toBe(false);
     expect(canVisitStep(complete, 'slots')).toBe(true);
   });
 
-  it('takes the cereal regime from the cuisine choice', () => {
+  it('plans an onboarded household (no cuisines, no home state) as mixed rice and wheat', () => {
+    expect(cerealRegime({ cuisines: [] })).toBe('mixed');
     expect(cerealRegime({ cuisines: ['north'] })).toBe('mixed');
     expect(cerealRegime({ cuisines: ['south'] })).toBe('rice_led');
     expect(regimeSource({})).toBe('cuisines');

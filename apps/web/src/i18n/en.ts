@@ -41,19 +41,6 @@ export const en = {
   'diet.nonveg': 'Non-veg',
   'diet.nonveg.hint': 'Everything, meat and fish included',
 
-  'cuisines.title': 'What do you like to cook?',
-  'cuisines.body': 'Pick as many as you like.',
-  'cuisines.north': 'North Indian',
-  'cuisines.north.hint': 'Rajma, aloo gobi, stuffed parathas',
-  'cuisines.south': 'South Indian',
-  'cuisines.south.hint': 'Idli, sambar, bisi bele bath',
-  'cuisines.east': 'East Indian',
-  'cuisines.east.hint': 'Alur dom, ghugni, luchi',
-  'cuisines.west': 'West Indian',
-  'cuisines.west.hint': 'Kanda poha, amti, thepla',
-  'cuisines.all': 'A bit of everything',
-  'cuisines.all.hint': 'No preference',
-
   'slots.title': 'Which meals should we plan?',
   'slots.body': 'Leave out the ones you eat elsewhere.',
   'slots.breakfast': 'Breakfast',
@@ -72,7 +59,6 @@ export const en = {
   'done.members': 'Cooking for',
   'done.per_person': 'Budget per person',
   'done.diet': 'Diet',
-  'done.cuisines': 'Cooking',
   'done.slots': 'Meals',
   'done.saved': 'Your answers are saved on this phone only.',
 } as const;

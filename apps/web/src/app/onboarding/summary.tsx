@@ -9,7 +9,6 @@ export function Summary({ draft, onEdit }: { draft: OnboardingDraft; onEdit: (st
     { step: 'members', label: t('done.members'), value: people(size) },
     { step: 'budget', label: t('done.per_person'), value: formatPaise(perPerson) },
     { step: 'diet', label: t('done.diet'), value: draft.diet ? t(`diet.${draft.diet}`) : '' },
-    { step: 'cuisines', label: t('done.cuisines'), value: draft.cuisines?.length ? draft.cuisines.map((c) => t(`cuisines.${c}`)).join(', ') : t('cuisines.all') },
     { step: 'slots', label: t('done.slots'), value: (draft.slots ?? []).map((s) => t(`slots.${s}`)).join(', ') },
   ];
   return (

@@ -282,7 +282,8 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
 
 - `members`: one entry per person; household size is `members.length`. Onboarding hint: adult man
   large (1.0), adult woman medium (0.85), child small (0.6).
-- `cuisines`: empty = no preference = all. Pan-India dishes are always in the pool. East covers
+- `cuisines`: **not asked at onboarding** (founder decision, Dec 2026), so onboarded households have an
+  empty list. Empty = no preference = all. Pan-India dishes are always in the pool. East covers
   Bengal, Odisha, Bihar and the North-East.
 - `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding, and neither is `home_state`. It is derived from
   `home_state` when known (see Cereal regime), else from cuisines (South or East only → rice_led,
@@ -291,8 +292,9 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
 - `home_state` (optional): the state the household's food comes from, not the city it lives in. Sets
   the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana veg default. **Not asked at
   onboarding** (founder decision, Dec 2026: the question and its Punjab/Haryana/Rajasthan follow-up were
-  removed). The planner still supports it, but every onboarded household uses the cuisine fallback.
-- Onboarding asks five things, in order: members, budget, diet, cuisines, slots (`core/onboarding.ts`).
+  removed). The planner still supports it, but every onboarded household uses the fallback, and with no cuisines
+  either that is always `mixed`.
+- Onboarding asks four things, in order: members, budget, diet, slots (`core/onboarding.ts`).
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.
   **egg** = veg + egg. **nonveg** = everything.
@@ -618,7 +620,7 @@ Settled:
 - **Budget** is a ceiling; the spend band is removed.
 - **Rice cap** is regional: unlimited when rice-led, one a day otherwise.
 - **Household composition** uses large/medium/small portions per member.
-- **Region** comes from `home_state` when known, else the cuisine choice at onboarding, overridable via
+- **Region** comes from `home_state` when known, else from `cuisines` (neither is asked at onboarding, so `mixed`), overridable via
   `food_region`. Not asked separately.
 
 Open:
@@ -630,7 +632,9 @@ Open:
    with estimated yields (chicken curry cut 0.75, cauliflower 0.65…). 55 g egg = one egg per sitting.
 4. **Essentials quantities.** Only milk is measured. Curd, fruit, eggs, bread and tea/coffee need
    figures, and eggs can't go to veg households.
-5. **`home_state` is no longer asked, so every household falls back to cuisines.** Kerala and Goa get the
+5. **Neither `home_state` nor `cuisines` is asked, so every household gets the same plan style**: dishes
+   from all regions in one week, a mixed regime (3–5 rice meals) and 1×/week non-veg. South and East
+   homes are no longer rice-led. In particular, Kerala and Goa get the
    1×/week non-veg default; Punjab, Haryana and Rajasthan are read as mixed (3–5 rice meals a week, not
    2–3) and get no veg pre-selection; Delhi and UP can get dal with roti at lunch. Watch for this in user
    feedback.
