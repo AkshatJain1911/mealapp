@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { GOALS, nextOnboardingStep, type Diet, type MealSlot, type OnboardingDraft, type PortionSize } from '@mealapp/core';
+import { ALL_WEEKDAYS, GOALS, nextOnboardingStep, type Diet, type MealSlot, type OnboardingDraft, type PortionSize } from '@mealapp/core';
 
 // Answers live in this browser only until there is a backend, so a reload or a dropped connection
 // loses nothing.
@@ -23,6 +23,7 @@ function sanitise(raw: unknown): OnboardingDraft {
   if (typeof budget === 'number' && Number.isInteger(budget) && budget > 0) d.budget_per_person_weekly_paise = budget;
   const diet = DIETS.find((x) => x === r.diet);
   if (diet) d.diet = diet;
+  if (diet && diet !== 'veg' && listOf(r.veg_days, ALL_WEEKDAYS) && r.veg_days.length < ALL_WEEKDAYS.length) d.veg_days = r.veg_days;
   if (listOf(r.slots, SLOTS) && r.slots.length > 0) d.slots = r.slots;
   return d;
 }

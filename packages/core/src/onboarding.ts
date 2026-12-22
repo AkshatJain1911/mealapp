@@ -3,7 +3,7 @@
 //
 // Neither home state nor cuisines is asked. The planner still honours both if they are ever set; an
 // onboarded household has `cuisines: []` (no preference: every region's dishes, a mixed cereal regime).
-import type { Diet, Household, MealSlot, PortionSize } from './types';
+import type { Diet, Household, MealSlot, PortionSize, Weekday } from './types';
 
 /**
  * What the household wants help with; any number of them. Collected so the app can lead with what matters
@@ -21,6 +21,8 @@ export interface OnboardingDraft {
   members?: PortionSize[];
   budget_per_person_weekly_paise?: number;
   diet?: Diet;
+  /** Part of the diet question, for egg and nonveg only: days with no meat, fish or egg. */
+  veg_days?: Weekday[];
   slots?: MealSlot[];
 }
 
@@ -46,6 +48,14 @@ export const stepBefore = (step: OnboardingStepId): OnboardingStepId | null =>
 export function canVisitStep(d: OnboardingDraft, step: OnboardingStepId): boolean {
   const next = nextOnboardingStep(d);
   return next === null || ONBOARDING_ORDER.indexOf(step) <= ONBOARDING_ORDER.indexOf(next);
+}
+
+/** The household to plan for; null until every question is answered. */
+export function householdFromDraft(d: OnboardingDraft, who: Pick<Household, 'id' | 'wa_number'>): Household | null {
+  const { members, budget_per_person_weekly_paise, diet, slots } = d;
+  if (nextOnboardingStep(d) !== null || !members || budget_per_person_weekly_paise === undefined || !diet || !slots) return null;
+  const base = { ...who, members, slots, budget_per_person_weekly_paise, cuisines: [] };
+  return diet === 'veg' ? { ...base, diet } : { ...base, diet, veg_days: d.veg_days ?? [] };
 }
 
 /** i18n keys for each step. */

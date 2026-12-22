@@ -302,6 +302,8 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   **egg** = veg + egg. **nonveg** = everything.
 - `veg_days?: Weekday[]` only for egg/nonveg households. On a veg day both meat **and** egg are
   excluded, because Indian fasting days typically avoid both.
+  Asked inside the diet question (Dec 2026): picking egg or nonveg shows the seven days, none
+  marked, and the user marks the days they don't eat it (`veg_days`; not all seven, that is veg). `householdFromDraft` turns the answers into a `Household`.
 - Budget is entered per person. All maths runs on `per_person × size` (see decision 6).
 
 ### Not yet built (sketch only)
@@ -456,7 +458,8 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
 - **Non-veg** defaults to 1 sitting a week, set by state. Kerala, Goa, Assam, Bengal and the
   North-East get 2–3×. Punjab, Rajasthan and Haryana default the household to vegetarian outright
   (a pre-selection; the user's choice wins). Implemented, but it needs `home_state`, which onboarding no
-  longer asks. Without it, an
+  longer asks. With veg days set, the pull toward it counts only the days that can take it, and on the last
+  such day it beats the theme, so a household that eats meat only on Saturday gets it. Without `home_state`, an
   East-only cuisine choice reads as 2–3×; Kerala and Goa need `home_state`.
 - **Diet defaults**: North and Central households default to vegetarian; surface non-veg prominently
   in the South, East and North-East (Hindu vegetarianism is 71% in the North, 18% in the East).

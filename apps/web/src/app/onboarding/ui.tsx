@@ -8,6 +8,7 @@ const PATHS = {
   check: <path d="m5.5 12.5 4.5 4.5 8.5-10" />,
   plus: <path d="M12 5.5v13M5.5 12h13" />,
   minus: <path d="M5.5 12h13" />,
+  cross: <path d="m6.5 6.5 11 11m0-11-11 11" />,
   people: <><circle cx="10" cy="8" r="3.5" /><circle cx="17.5" cy="9.5" r="2.5" /><path d="M4 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1" /></>,
 } satisfies Record<string, ReactNode>;
 

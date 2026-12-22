@@ -16,6 +16,9 @@
   --color-sky-ink: #14243d;
   --color-peach: #fad2bc;
   --color-peach-ink: #6b3018;
+  /* Something switched off or left out. */
+  --color-coral: #f58a6c;
+  --color-coral-ink: #451507;
 }
 
 /* Inter first; each Noto face only downloads when its script is on the page (unicode-range). */
