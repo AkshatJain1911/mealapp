@@ -1,8 +1,10 @@
 import type { OnboardingDraft, OnboardingStepId } from '@mealapp/core';
-import { formatPaise, people, t } from '@/i18n';
+import { formatPaise } from '@/i18n';
+import { useI18n } from '@/i18n/use-i18n';
 import { Icon, Label, PrimaryButton } from './ui';
 
 export function Summary({ draft, onEdit, onContinue }: { draft: OnboardingDraft; onEdit: (step: OnboardingStepId) => void; onContinue: () => void }) {
+  const { t, people } = useI18n();
   const size = draft.members?.length ?? 0;
   const perPerson = draft.budget_per_person_weekly_paise ?? 0;
   const rows: { step: OnboardingStepId; label: string; value: string }[] = [

@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from 'react';
 import { GOALS, type Diet, type Goal, type MealSlot, type OnboardingDraft, type OnboardingStepId, type PortionSize } from '@mealapp/core';
-import { formatPaise, people, t } from '@/i18n';
+import { formatPaise } from '@/i18n';
+import { useI18n } from '@/i18n/use-i18n';
 import { SLOTS } from './draft-store';
 import { Choice, Icon, Label, PrimaryButton } from './ui';
 
@@ -34,6 +35,7 @@ const toggle = <T,>(list: readonly T[], x: T, order: readonly T[]): T[] =>
 // ─── Goals ──────────────────────────────────────────────────────────────────────────────────────
 
 function GoalsStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
   const [goals, setGoals] = useState<Goal[]>(draft.goals ?? []);
   return (
     <StepForm title={t('goals.title')} body={t('goals.body')} valid={goals.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, goals })}>
@@ -54,6 +56,7 @@ const MAX_PEOPLE = 12;
 
 /** How many people first; then one portion choice per person, starting at medium. */
 function MembersStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
   const [members, setMembers] = useState<PortionSize[]>(draft.members ?? []);
   const setPortion = (person: number, size: PortionSize) => setMembers((m) => m.map((x, i) => (i === person ? size : x)));
 
@@ -109,6 +112,7 @@ export const DEFAULT_BUDGET_PAISE = 1800 * RUPEE;
 const PRESETS = [1200 * RUPEE, DEFAULT_BUDGET_PAISE, 2500 * RUPEE];
 
 function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t, people } = useI18n();
   const [paise, setPaise] = useState(draft.budget_per_person_weekly_paise ?? DEFAULT_BUDGET_PAISE);
   const size = draft.members?.length ?? 1;
   const fill = ((paise - BUDGET.min) / (BUDGET.max - BUDGET.min)) * 100;
@@ -155,6 +159,7 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
 const DIETS: readonly Diet[] = ['veg', 'egg', 'nonveg'];
 
 function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
   const [diet, setDiet] = useState(draft.diet);
   return (
     <StepForm title={t('diet.title')} body={t('diet.body')} valid={diet !== undefined} submitLabel={submitLabel}
@@ -170,6 +175,7 @@ function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
 }
 
 function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
   const [slots, setSlots] = useState<MealSlot[]>(draft.slots ?? ['breakfast', 'lunch', 'dinner']);
   return (
     <StepForm title={t('slots.title')} body={t('slots.body')} valid={slots.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, slots })}>

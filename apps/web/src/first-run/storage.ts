@@ -68,3 +68,14 @@ export function clearProfile(): void {
     // Nothing to clear.
   }
 }
+
+/** The saved language, without touching anything else. */
+export function savedLanguage(): LanguageCode {
+  if (memory) return memory.language;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as { language?: unknown } | null;
+    return isLanguageCode(raw?.language) ? raw.language : 'en';
+  } catch {
+    return 'en';
+  }
+}

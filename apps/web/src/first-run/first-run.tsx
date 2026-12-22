@@ -120,7 +120,7 @@ function Flow({ onRestart }: { onRestart: () => void }) {
   };
 
   return (
-    <div className="fixed inset-x-0 top-0 bg-paper" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div lang={lang} className="fixed inset-x-0 top-0 bg-paper" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden">
         <LayoutGroup>
           {!onSplash && (
@@ -128,7 +128,6 @@ function Flow({ onRestart }: { onRestart: () => void }) {
               <AnimatePresence mode="wait" initial={false}>
                 {phase === 'features' || phase === 'name' ? (
                   <m.div key="back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-                    {/* TODO(i18n): translate. */}
                     <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
                   </m.div>
                 ) : (

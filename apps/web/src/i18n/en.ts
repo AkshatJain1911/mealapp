@@ -80,3 +80,6 @@ export const en = {
 } as const;
 
 export type MessageKey = keyof typeof en;
+
+/** A full translation. The app name and page description are not translated. */
+export type Catalogue = Readonly<Record<Exclude<MessageKey, 'app.name' | 'app.description'>, string>>;

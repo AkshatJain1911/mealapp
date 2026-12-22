@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ONBOARDING_ORDER, canVisitStep, nextOnboardingStep, stepAfter, stepBefore,
   type OnboardingDraft, type OnboardingStepId,
 } from '@mealapp/core';
-import { t } from '@/i18n';
+import { savedLanguage } from '@/first-run/storage';
+import { LanguageContext, useI18n } from '@/i18n/use-i18n';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
 import { Summary } from './summary';
@@ -27,10 +28,20 @@ const go = (screen: Screen, how: 'pushState' | 'replaceState' = 'pushState', edi
   window.history[how](null, '', `?step=${screen}${editing ? '&edit=1' : ''}`);
 
 export function OnboardingShell({ children }: { children?: React.ReactNode }) {
-  return <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-6 pt-5">{children}</main>;
+  const { lang } = useI18n();
+  return <main lang={lang} className="mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-6 pt-5">{children}</main>;
 }
 
+// The language only changes in the intro, on another page; React re-reads it when this page is shown again.
+const noChanges = () => () => {};
+
 export function Onboarding() {
+  const lang = useSyncExternalStore(noChanges, savedLanguage, () => 'en' as const);
+  return <LanguageContext value={lang}><Questions /></LanguageContext>;
+}
+
+function Questions() {
+  const { t } = useI18n();
   const params = useSearchParams();
   const router = useRouter();
   const draft = useDraft();

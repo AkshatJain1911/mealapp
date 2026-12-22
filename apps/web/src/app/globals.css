@@ -120,3 +120,17 @@
     transform: translateX(0.75rem);
   }
 }
+
+/* Indian scripts: letter-spacing pulls joined letters apart or together, and tight lines clip the marks
+   above and below. Outside any layer, so it wins over the utility classes used for Latin text. */
+:is(:lang(hi), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(kn), :lang(gu)) {
+  letter-spacing: normal;
+}
+
+h1:is(:lang(hi), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(kn), :lang(gu)) {
+  line-height: 1.35;
+}
+
+.small-label:is(:lang(hi), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(kn), :lang(gu)) {
+  font-size: 0.8125rem;
+}

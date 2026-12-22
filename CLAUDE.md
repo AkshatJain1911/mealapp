@@ -678,8 +678,10 @@ Open:
 - **All seed prices labelled as estimates in the UI.** They are not live until a provider quote
   returns. Never show an estimated price as if it were real.
 - Dates and weeks in IST. Week starts Monday.
-- User-facing strings go through an i18n layer from day one. Launch copy is Hinglish; Tamil and
-  Telugu are planned.
+- User-facing strings go through an i18n layer from day one. The app is shown in the language picked in
+  the intro: English, Hindi, Tamil, Telugu, Bengali, Marathi, Kannada or Gujarati. A new string needs all
+  eight (typecheck enforces it for `apps/web/src/i18n/*.ts`; the intro's `first-run/` files fall back to
+  English). Translations are machine-written and need a native speaker's review before launch.
 - TypeScript strict. No `any` in `core`.
 - Tests on the budget solver and quantity scaling. Those are where silent wrongness hides.
 - Quantities come from measured consumption (see Consumption model), never from ICMR guidelines
