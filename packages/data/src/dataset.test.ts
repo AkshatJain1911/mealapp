@@ -11,6 +11,8 @@ const isSnack = (d: Dish) => d.meal_slots.includes('snack');
 const MEAT = new Set(['chicken', 'fish']);
 const ALLIUM = new Set(['onion', 'garlic']);
 const RICE_INGREDIENTS = new Set(['rice', 'basmati-rice']);
+/** Cooked rice served as a South Indian tiffin, like idli: never takes the day's rice slot (still counted in quantities). */
+const RICE_TIFFINS = new Set(['pongal']);
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 describe('ingredients', () => {
@@ -91,14 +93,14 @@ describe('bases and accompaniments', () => {
   });
 
   it('cover every kind with unique ids', () => {
-    expect(new Set(bases.map((b) => b.kind))).toEqual(new Set(['rice', 'roti', 'puri', 'makki']));
+    expect(new Set(bases.map((b) => b.kind))).toEqual(new Set(['rice', 'roti', 'puri', 'makki', 'bhatura']));
     expect(new Set(bases.map((b) => b.id)).size).toBe(bases.length);
   });
 });
 
 describe('dishes', () => {
-  it('have exactly 95 dishes and ids unique across dishes and bases', () => {
-    expect(dishes.length).toBe(96);
+  it('have exactly 110 dishes and ids unique across dishes and bases', () => {
+    expect(dishes.length).toBe(110);
     const ids = recipes.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(ID);
@@ -108,9 +110,9 @@ describe('dishes', () => {
     const count = (f: (d: Dish) => string) =>
       dishes.reduce<Record<string, number>>((acc, d) => ((acc[f(d)] = (acc[f(d)] ?? 0) + 1), acc), {});
     // By region of origin (regions[0]).
-    expect(count((d) => d.regions[0]!)).toEqual({ north: 36, south: 19, west: 14, east: 10, northeast: 2, pan_indian: 15 });
-    expect(count((d) => d.type)).toEqual({ veg: 82, egg: 5, nonveg: 9 });
-    expect(count((d) => d.course)).toEqual({ dal: 14, legume: 2, sabzi: 40, standalone: 40 });
+    expect(count((d) => d.regions[0]!)).toEqual({ north: 37, south: 26, west: 14, east: 15, northeast: 3, pan_indian: 15 });
+    expect(count((d) => d.type)).toEqual({ veg: 96, egg: 5, nonveg: 9 });
+    expect(count((d) => d.course)).toEqual({ dal: 14, legume: 2, sabzi: 40, standalone: 54 });
   });
 
   it('list each region once, never pan_indian alongside another', () => {
@@ -204,7 +206,7 @@ describe('dishes', () => {
   it('keep the canonical pairings: rajma, kadhi, sambar, rasam → rice; chole → rice or puri', () => {
     const byId = new Map(dishes.map((d) => [d.id, d]));
     for (const id of ['rajma', 'kadhi', 'kadhi-pakora', 'sambar', 'rasam', 'macher-jhol', 'masor-tenga']) expect(byId.get(id)?.bases, id).toEqual(['rice']);
-    expect(byId.get('chole')?.bases).toEqual(['rice', 'puri']);
+    expect(byId.get('chole')?.bases).toEqual(['rice', 'puri', 'bhatura']);
     expect(byId.get('dal-tadka')?.bases).toEqual(['rice', 'roti']);
     // Saag goes with makki di roti, never a wheat phulka; makki roti goes with nothing else.
     expect(byId.get('sarson-ka-saag')?.bases).toEqual(['makki']);
@@ -229,7 +231,8 @@ describe('dishes', () => {
       expect(d.breakfast !== undefined, d.id).toBe(d.meal_slots.includes('breakfast'));
       if (d.breakfast) expect((d.pairs_with ?? []).length > 0, `${d.id} pairs iff not standalone`).toBe(!d.breakfast.standalone);
       if (d.breakfast?.is_sweet) {
-        expect(d.ingredients.some((x) => x.ingredient_id === 'curd'), `${d.id} sweet with dahi`).toBe(false);
+        // No dahi on the side of a sweet dish. Doi-chira and jolpan are curd dishes: the curd is the dish.
+        expect(d.ingredients.some((x) => x.ingredient_id === 'curd' && x.qty_per_serving < 100), `${d.id} sweet with dahi`).toBe(false);
         expect(d.pairs_with ?? [], d.id).not.toContain('coconut-chutney');
         expect(d.pairs_with ?? [], d.id).not.toContain('green-chutney');
       }
@@ -242,7 +245,7 @@ describe('dishes', () => {
 
   it('consume the rice slot exactly when a standalone is built on rice', () => {
     for (const d of dishes) {
-      const riceBased = d.texture === 'standalone' && d.ingredients.some((x) => RICE_INGREDIENTS.has(x.ingredient_id));
+      const riceBased = d.texture === 'standalone' && d.ingredients.some((x) => RICE_INGREDIENTS.has(x.ingredient_id)) && !RICE_TIFFINS.has(d.id);
       expect(d.counts_as_rice_meal, d.id).toBe(riceBased);
     }
     // Rice batter is not "rice as a base".
@@ -256,7 +259,7 @@ describe('dishes', () => {
       slot === 'snack' ? d.texture === 'standalone'
         : d.texture === 'standalone'
           ? !(slot === 'breakfast' && d.counts_as_rice_meal)
-          : d.bases.includes('roti') || slot !== 'breakfast';
+          : d.bases.includes('roti') || slot !== 'breakfast' || d.bases.includes('puri') || d.bases.includes('bhatura');
     for (const d of dishes) {
       expect(d.meal_slots.length, d.id).toBeGreaterThan(0);
       expect(d.meal_slots.some((s) => placeable(d, s)), d.id).toBe(true);

@@ -45,6 +45,14 @@ export function foodRegionFor(cuisines: readonly Cuisine[]): FoodRegion {
 export const cerealRegime = (h: Pick<Household, 'cuisines' | 'food_region' | 'home_state'>): FoodRegion =>
   h.food_region ?? (h.home_state ? foodRegionForState(h.home_state) : foodRegionFor(h.cuisines));
 
+/**
+ * No dal at a lunch without rice (dal and roti don't go together at lunch): a Delhi/UP habit, from the
+ * founder, not a national rule. Strict in the mixed wheat-rice belt. Relaxed in the wheat-only states
+ * (Punjab, Haryana, Rajasthan), where dal with roti at lunch is standard home food (maa ki dal), and in
+ * the rice-led South and East, where lunch is on rice anyway.
+ */
+export const dalNeedsRiceAtLunch = (region: FoodRegion): boolean => region === 'mixed';
+
 /** Rice-consuming meals allowed per day: unlimited when rice-led, one otherwise. */
 export const riceCapPerDay = (region: FoodRegion): number => (region === 'rice_led' ? Infinity : 1);
 

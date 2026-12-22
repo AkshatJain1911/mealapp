@@ -17,7 +17,7 @@ export const leftoversDayFor = (h: Pick<Household, 'leftovers_day'>): Weekday | 
   h.leftovers_day === undefined ? DEFAULT_LEFTOVERS_DAY : h.leftovers_day;
 
 /**
- * Which sittings a theme is aimed at. Dal-chawal and the weekend special take the main meal; one-pot,
+ * Which sittings a theme is aimed at. Dal-chawal takes the main meal; the weekend special the main meal or breakfast; one-pot,
  * paratha and fun nights take the light meal (falling back to the main meal for households that plan
  * only one of lunch or dinner; stuffed paratha falls back to breakfast first). Protein can land anywhere.
  */
@@ -27,8 +27,11 @@ export function themeSlots(theme: Theme, h: Pick<Household, 'slots'>): MealSlot[
   const one = (s: MealSlot | undefined): MealSlot[] => (s ? [s] : []);
   switch (theme) {
     case 'dal':
-    case 'special':
       return one(main);
+    case 'special':
+      // A weekend morning of chole bhature or luchi-alur dom is the day's special, as in real homes;
+      // the main meal still is when breakfast isn't. One wet pulse dish a day keeps it to one of them.
+      return h.slots.includes('breakfast') ? [...one(main), 'breakfast'] : one(main);
     case 'protein':
       return [...one(main), ...one(light)];
     case 'stuffed_paratha':

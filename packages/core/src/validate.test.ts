@@ -175,7 +175,21 @@ describe('validateDay: one main session a day', () => {
     expect(codes(validateDay(day(undefined, plate('chole', 'lunch', 'puri'), plate('dal-tadka')), LD, cat))).toContain('multiple_dals');
   });
 
-  it('never serves dal at a lunch without rice: a roti lunch is sabzi + phulka (founder rule)', () => {
+  it('serves dal with roti at lunch where it is home food: wheat-only, rice-led; never in the mixed belt', () => {
+    const dalRotiLunch = day(undefined, thali('dal-tadka', 'aloo-gobi'), plate('aloo-gobi'));
+    expect(validateDay(dalRotiLunch, { ...LD, home_state: 'punjab' }, cat)).toEqual([]);
+    expect(validateDay(dalRotiLunch, { ...LD, cuisines: ['south'] }, cat)).toEqual([]);
+    expect(codes(validateDay(dalRotiLunch, { ...LD, home_state: 'uttar-pradesh' }, cat))).toContain('dal_at_roti_lunch');
+    expect(codes(validateDay(dalRotiLunch, { ...LD, home_state: 'delhi' }, cat))).toContain('dal_at_roti_lunch');
+  });
+
+  it('serves pongal at breakfast as a tiffin, like idli: it never takes the day\'s rice slot', () => {
+    const breakfastLunch = { ...household, slots: ['breakfast', 'lunch', 'dinner'] as Household['slots'] };
+    const d = day(solo('pongal', 'breakfast'), thali('dal-tadka', 'aloo-matar', 'plain-rice'), plate('aloo-matar'));
+    expect(validateDay(d, breakfastLunch, cat)).toEqual([]);
+  });
+
+  it('never serves dal at a lunch without rice in the mixed belt: a roti lunch is sabzi + phulka (founder rule, Delhi/UP)', () => {
     expect(validateDay(day(undefined, thali('dal-tadka', 'aloo-gobi'), plate('aloo-gobi')), LD, cat))
       .toEqual([{ code: 'dal_at_roti_lunch', dish_id: 'dal-tadka' }]);
     expect(validateDay(day(undefined, plate('dal-tadka', 'lunch'), leftovers), LD, cat))

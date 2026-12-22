@@ -54,6 +54,9 @@ export const bases: Base[] = [
   // 2 makki rotis ≈ 80 g maize flour (thicker than phulka, ~40 g each), finished with ghee. Saag's only base.
   { id: 'makki-roti', name: 'Makki di Roti (2)', name_hi: 'मक्की दी रोटी', kind: 'makki', prep_mins: 30,
     ingredients: rows([['makki-atta', 80], ['ghee', 8], ['salt', 0.5]]) },
+  // 2 bhaturas ≈ 70 g maida with curd in the dough; oil is what they absorb. Chole's alone.
+  { id: 'bhatura', name: 'Bhatura (2)', name_hi: 'भटूरा', kind: 'bhatura', prep_mins: 35,
+    ingredients: rows([['maida', 70], ['curd', 15], ['oil', 15], ['sugar', 1], ['salt', 0.5]]) },
 ];
 
 // ─── Accompaniments: per person per sitting. ESTIMATES: curd and salad intake are unmeasured. ─────
@@ -83,7 +86,8 @@ export const dishes: Dish[] = [
     ingredients: [['rajma', 50], ['onion', 40], ['tomato', 50], ['ginger', 3], ['garlic', 3], ['green-chilli', 2], ['oil', 10],
       ['cumin-seeds', 1], ['turmeric', 0.5], ['red-chilli-powder', 1], ['coriander-powder', 1.5], ['garam-masala', 0.5],
       ['salt', 2], ['coriander-leaves', 3]] }),
-  dish({ id: 'chole', course: 'legume', weight: 'heavy', bases: ['rice', 'puri'], kitchen: 'punjabi', tags: ['special'], weekly_cap: 1, name: 'Chole', name_hi: 'छोले', type: 'veg', regions: ['north'], meal_slots: LD,
+  // Chole bhature and chole-puri are weekend breakfasts as well as specials; weekly_cap keeps it to one day.
+  dish({ id: 'chole', breakfast: { is_sweet: false, standalone: true }, course: 'legume', weight: 'heavy', bases: ['rice', 'puri', 'bhatura'], kitchen: 'punjabi', tags: ['special'], weekly_cap: 1, name: 'Chole', name_hi: 'छोले', type: 'veg', regions: ['north'], meal_slots: ['breakfast', 'lunch', 'dinner'],
     prep_mins: 60, difficulty: 2, soak_overnight: true, texture: 'gravy', no_onion_garlic: false,
     ingredients: [['kabuli-chana', 50], ['onion', 40], ['tomato', 50], ['ginger', 3], ['garlic', 3], ['green-chilli', 2], ['oil', 10],
       ['chole-masala', 2], ['turmeric', 0.5], ['red-chilli-powder', 1], ['salt', 2], ['coriander-leaves', 3]] }),
@@ -148,6 +152,15 @@ export const dishes: Dish[] = [
     ingredients: [['atta', 90], ['cauliflower', 80], ['green-chilli', 2], ['ginger', 2], ['coriander-leaves', 3], ['red-chilli-powder', 0.3],
       ['salt', 2], ['ghee', 10], ['curd', 75]] }),
 
+  // North breakfasts beyond poha, upma and parathas, so the week is not paratha by Thursday.
+  dish({ id: 'palak-besan-chilla', breakfast: { is_sweet: false, standalone: false }, weight: 'light', pairs_with: ['green-chutney'], kitchen: 'up', name: 'Palak Besan Chilla (2)', name_hi: 'पालक बेसन चीला', type: 'veg', regions: ['north'], meal_slots: ['breakfast'],
+    prep_mins: 20, difficulty: 1, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['besan', 45], ['spinach', 40], ['onion', 15], ['green-chilli', 2], ['ginger', 2], ['turmeric', 0.2], ['salt', 1], ['oil', 8]] }),
+  // Leftover-bread upma: South Indian in origin, a weekday staple in North Indian homes too.
+  dish({ id: 'bread-upma', breakfast: { is_sweet: false, standalone: true }, weight: 'light', name: 'Bread Upma', name_hi: 'ब्रेड उपमा', type: 'veg', regions: ['south', 'north'], meal_slots: ['breakfast'],
+    prep_mins: 15, difficulty: 1, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['bread', 3], ['onion', 30], ['tomato', 30], ['capsicum', 15], ['green-chilli', 2], ['mustard-seeds', 0.5], ['curry-leaves', 1],
+      ['turmeric', 0.2], ['lemon', 0.1], ['oil', 8], ['salt', 1], ['coriander-leaves', 2]] }),
   // ── South (11) ──
   dish({ id: 'sambar', course: 'dal', weight: 'medium', kitchen: 'tamil', name: 'Sambar', name_hi: 'सांभर', type: 'veg', regions: ['south'], meal_slots: LD,
     prep_mins: 45, difficulty: 2, texture: 'gravy', bases: ['rice'], no_onion_garlic: false,
@@ -196,6 +209,31 @@ export const dishes: Dish[] = [
       ['garlic', 5], ['green-chilli', 2], ['biryani-masala', 3], ['red-chilli-powder', 1], ['turmeric', 0.3], ['lemon', 0.25],
       ['coriander-leaves', 4], ['salt', 3]] }),
 
+  // South tiffins. Pongal is cooked rice and moong but is a tiffin, like idli: it never takes the day's
+  // rice slot, and its rice and dal still count in the quantities and the pulse intake.
+  dish({ id: 'pongal', breakfast: { is_sweet: false, standalone: false }, weight: 'medium', kitchen: 'tamil', pairs_with: ['sambar', 'coconut-chutney'], name: 'Ven Pongal', name_hi: 'वेन पोंगल', type: 'veg', regions: ['south'], meal_slots: ['breakfast'],
+    prep_mins: 30, difficulty: 1, texture: 'standalone', no_onion_garlic: true,
+    ingredients: [['rice', 50], ['moong-dal', 22], ['ghee', 10], ['black-pepper', 1], ['cumin-seeds', 1], ['ginger', 3], ['curry-leaves', 1], ['salt', 1.5]] }),
+  dish({ id: 'uttapam', breakfast: { is_sweet: false, standalone: false }, weight: 'medium', kitchen: 'udupi', pairs_with: ['sambar', 'coconut-chutney'], name: 'Onion Uttapam (2)', name_hi: 'उत्तपम', type: 'veg', regions: ['south'], meal_slots: ['breakfast'],
+    prep_mins: 25, difficulty: 1, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['idli-dosa-batter', 200], ['onion', 30], ['tomato', 20], ['green-chilli', 2], ['coriander-leaves', 3], ['oil', 8], ['salt', 0.5]] }),
+  // Karnataka set dosa comes with chutney and sagu; sagu is not seeded, so chutney only.
+  dish({ id: 'set-dosa', breakfast: { is_sweet: false, standalone: false }, weight: 'light', kitchen: 'udupi', pairs_with: ['coconut-chutney'], name: 'Set Dosa (3)', name_hi: 'सेट डोसा', type: 'veg', regions: ['south'], meal_slots: ['breakfast'],
+    prep_mins: 20, difficulty: 1, texture: 'standalone', no_onion_garlic: true,
+    ingredients: [['idli-dosa-batter', 180], ['oil', 6], ['salt', 0.5]] }),
+  // Rava kichadi is rava, so it shares the sooji family (and its twice-a-week cap) with both upmas.
+  dish({ id: 'rava-kichadi', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'udupi', name: 'Rava Kichadi', name_hi: 'रवा खिचड़ी', type: 'veg', regions: ['south'], meal_slots: ['breakfast'],
+    prep_mins: 25, difficulty: 1, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['rava', 50], ['carrot', 20], ['french-beans', 15], ['green-peas', 15], ['onion', 20], ['tomato', 20], ['green-chilli', 2],
+      ['ginger', 2], ['ghee', 8], ['mustard-seeds', 0.5], ['curry-leaves', 1], ['turmeric', 0.2], ['salt', 1.5]] }),
+  dish({ id: 'appam-stew', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'kerala', name: 'Appam (3) with Veg Stew', name_hi: 'अप्पम और स्टू', type: 'veg', regions: ['south'], meal_slots: ['breakfast'],
+    prep_mins: 30, difficulty: 2, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['appam-batter', 180], ['potato', 50], ['carrot', 30], ['french-beans', 20], ['coconut', 0.15], ['onion', 20], ['ginger', 2],
+      ['green-chilli', 2], ['curry-leaves', 1], ['black-pepper', 0.5], ['oil', 6], ['salt', 1.5]] }),
+  dish({ id: 'puttu-kadala', breakfast: { is_sweet: false, standalone: true }, weight: 'medium', kitchen: 'kerala', name: 'Puttu with Kadala Curry', name_hi: 'पुट्टु कडला', type: 'veg', regions: ['south'], meal_slots: ['breakfast'],
+    prep_mins: 35, difficulty: 2, soak_overnight: true, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['puttu-podi', 70], ['coconut', 0.1], ['kala-chana', 30], ['onion', 25], ['tomato', 15], ['ginger', 2], ['curry-leaves', 1],
+      ['coriander-powder', 1], ['red-chilli-powder', 0.5], ['garam-masala', 0.3], ['oil', 6], ['salt', 1.5]] }),
   // ── West (6) ──
   // Also South: avalakki (Karnataka) and aval upma (Kerala, Tamil Nadu) are everyday breakfasts. Without it a
   // South week had idli or dosa, each with sambar, on five mornings, past the measured pulse intake.
@@ -252,6 +290,30 @@ export const dishes: Dish[] = [
     meal_slots: ['breakfast', 'lunch', 'dinner'], prep_mins: 35, difficulty: 2, texture: 'standalone', no_onion_garlic: false,
     ingredients: [['atta', 80], ['sattu', 35], ['onion', 20], ['green-chilli', 2], ['lemon', 0.25], ['coriander-leaves', 3],
       ['mustard-oil', 5], ['ghee', 10], ['salt', 1.5], ['curd', 60]] }),
+  // East breakfasts. Chire (poha) and muri are the everyday base; luchi and kochuri are the weekend's.
+  dish({ id: 'chire-bhaja', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'bengali', name: 'Chire Bhaja', name_hi: 'चिड़े भाजा', type: 'veg', regions: ['east'], meal_slots: ['breakfast'],
+    prep_mins: 15, difficulty: 1, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['poha', 50], ['peanuts', 15], ['onion', 20], ['green-chilli', 2], ['curry-leaves', 1], ['turmeric', 0.2], ['mustard-oil', 8], ['salt', 1]] }),
+  // Doi-chira and jolpan are curd dishes: the curd is the dish, not a side on a sweet plate.
+  dish({ id: 'doi-chira', breakfast: { is_sweet: true, standalone: true }, weight: 'light', kitchen: 'bengali', name: 'Doi Chira', name_hi: 'दही चूड़ा', type: 'veg', regions: ['east'], meal_slots: ['breakfast'],
+    prep_mins: 5, difficulty: 1, texture: 'standalone', no_onion_garlic: true,
+    ingredients: [['poha', 50], ['curd', 120], ['jaggery', 15], ['banana', 1]] }),
+  dish({ id: 'jolpan', breakfast: { is_sweet: true, standalone: true }, weight: 'light', kitchen: 'assamese', name: 'Jolpan (Muri, Doi, Gur)', name_hi: 'जलपान', type: 'veg', regions: ['northeast', 'east'], meal_slots: ['breakfast'],
+    prep_mins: 5, difficulty: 1, texture: 'standalone', no_onion_garlic: true,
+    ingredients: [['murmura', 40], ['curd', 120], ['jaggery', 15], ['banana', 1]] }),
+  dish({ id: 'ghugni', breakfast: { is_sweet: false, standalone: true }, weight: 'medium', kitchen: 'bengali', name: 'Ghugni with Muri', name_hi: 'घुगनी', type: 'veg', regions: ['east'], meal_slots: ['breakfast'],
+    prep_mins: 35, difficulty: 1, soak_overnight: true, texture: 'standalone', no_onion_garlic: false,
+    ingredients: [['dried-peas', 40], ['murmura', 15], ['potato', 30], ['onion', 25], ['tomato', 20], ['ginger', 2], ['green-chilli', 2], ['cumin-seeds', 1],
+      ['turmeric', 0.3], ['red-chilli-powder', 0.5], ['mustard-oil', 8], ['tamarind', 2], ['salt', 1.5], ['coriander-leaves', 2]] }),
+  dish({ id: 'radhaballavi', breakfast: { is_sweet: false, standalone: true }, weight: 'heavy', kitchen: 'bengali', name: 'Radhaballavi with Alur Dom', name_hi: 'राधाबल्लभी', type: 'veg', regions: ['east'], meal_slots: ['breakfast'],
+    prep_mins: 55, difficulty: 3, soak_overnight: true, texture: 'standalone', no_onion_garlic: true,
+    ingredients: [['atta', 70], ['urad-dal', 20], ['potato', 100], ['tomato', 20], ['ginger', 3], ['green-chilli', 2], ['hing', 0.05], ['cumin-seeds', 1],
+      ['garam-masala', 0.5], ['turmeric', 0.3], ['oil', 18], ['sugar', 2], ['salt', 2]] }),
+  // Winter only: made with fresh matar, which is not sold out of season.
+  dish({ id: 'koraishutir-kochuri', breakfast: { is_sweet: false, standalone: true }, weight: 'heavy', kitchen: 'bengali', name: 'Koraishutir Kochuri with Alur Dom', name_hi: 'मटर कचौरी', type: 'veg', regions: ['east'], meal_slots: ['breakfast'],
+    prep_mins: 50, difficulty: 3, texture: 'standalone', no_onion_garlic: true,
+    ingredients: [['atta', 70], ['fresh-peas', 70], ['potato', 100], ['tomato', 20], ['ginger', 4], ['green-chilli', 2], ['hing', 0.05], ['cumin-seeds', 1],
+      ['garam-masala', 0.5], ['turmeric', 0.3], ['oil', 18], ['sugar', 2], ['salt', 2]] }),
   // ── North-East (2) ──
   dish({ id: 'masor-tenga', weight: 'light', kitchen: 'assamese', name: 'Masor Tenga', name_hi: 'मासोर टेंगा', type: 'nonveg', regions: ['northeast'], meal_slots: LD,
     prep_mins: 35, difficulty: 2, texture: 'gravy', bases: ['rice'], no_onion_garlic: true,
@@ -443,8 +505,9 @@ export const dishes: Dish[] = [
     regions: ['pan_indian'], meal_slots: LD, prep_mins: 60, difficulty: 2, texture: 'standalone', counts_as_rice_meal: true, no_onion_garlic: false,
     ingredients: [['basmati-rice', 80], ['potato', 40], ['carrot', 30], ['french-beans', 25], ['cauliflower', 30], ['curd', 40], ['onion', 50], ['ginger', 3],
       ['garlic', 4], ['green-chilli', 2], ['biryani-masala', 3], ['ghee', 8], ['oil', 6], ['coriander-leaves', 3], ['salt', 2.5]] }),
-  dish({ id: 'aloo-dum', weight: 'medium', kitchen: 'bengali', tags: ['special'], name: 'Alur Dom', name_hi: 'आलूर दम', type: 'veg', regions: ['east'],
-    meal_slots: LD, prep_mins: 35, difficulty: 2, texture: 'gravy', bases: ['puri', 'roti'], no_onion_garlic: true,
+  // At breakfast it is luchi-alur dom (puri is the luchi).
+  dish({ id: 'aloo-dum', breakfast: { is_sweet: false, standalone: true }, weight: 'medium', kitchen: 'bengali', tags: ['special'], name: 'Alur Dom', name_hi: 'आलूर दम', type: 'veg', regions: ['east'],
+    meal_slots: ['breakfast', 'lunch', 'dinner'], prep_mins: 35, difficulty: 2, texture: 'gravy', bases: ['puri', 'roti'], no_onion_garlic: true,
     ingredients: [['potato', 150], ['tomato', 40], ['curd', 20], ['ginger', 3], ['green-chilli', 2], ['mustard-oil', 10], ['cumin-seeds', 1],
       ['turmeric', 0.4], ['red-chilli-powder', 1], ['garam-masala', 0.5], ['sugar', 2], ['salt', 2]] }),
 

@@ -28,6 +28,11 @@ const packPricePaise: Record<string, number> = {
   'rajma': 9900,            // 500 g
   'kabuli-chana': 8500,     // 500 g
   'poha': 4500,             // 500 g
+  'urad-dal': 8500,         // 500 g
+  'dried-peas': 6000,       // 500 g
+  'maida': 6000,            // 1 kg
+  'puttu-podi': 9000,       // 1 kg
+  'jaggery': 9000,          // 1 kg
   'rava': 4000,             // 500 g
   'besan': 6500,            // 500 g
   'sabudana': 5500,         // 500 g
@@ -100,6 +105,8 @@ const packPricePaise: Record<string, number> = {
   'idli-dosa-batter': 9500, // 1 kg
   'pav': 4000,              // 6 pcs
   'bread': 5000,            // 400 g loaf, ~16 slices
+  'appam-batter': 9500,     // 1 kg
+  'fresh-peas': 6000,       // 500 g in pod, winter
   'eggs': 5100,             // 6 pcs
   'chicken': 18000,         // 500 g curry cut
   'fish': 17000,            // 500 g curry cut

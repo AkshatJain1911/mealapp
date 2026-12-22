@@ -29,7 +29,7 @@ export type VegDensity = 'leafy' | 'gourd' | 'root' | 'regular';
  *  - grains: rava and vermicelli are both "sooji" (vermicelli is made from it), so rava upma and
  *    vermicelli upma are one upma as far as the week's variety goes.
  */
-export type IngredientFamily = 'gobhi' | 'saag' | 'moong' | 'chana' | 'sooji';
+export type IngredientFamily = 'gobhi' | 'saag' | 'moong' | 'chana' | 'sooji' | 'urad';
 
 /**
  * How a batch quantity grows with the number of portions n:
@@ -102,9 +102,10 @@ export type Texture = 'dry' | 'gravy' | 'standalone';
 /**
  * puri is its own kind: fried, festive, and only right with a few dishes (chole, aloo tamatar).
  * makki is makki di roti (maize): the hard pairing for sarson ka saag, and not a wheat phulka.
+ * bhatura is chole's alone: fried maida bread, a weekend breakfast or special.
  * Only roti and rice carry a thali.
  */
-export type BaseKind = 'rice' | 'roti' | 'puri' | 'makki';
+export type BaseKind = 'rice' | 'roti' | 'puri' | 'makki' | 'bhatura';
 
 /**
  * What a dish is at the plate.

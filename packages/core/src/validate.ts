@@ -1,7 +1,7 @@
 import { isPulseCourse, type Dish } from '@mealapp/data';
 import type { Catalogue, Day, Household, Meal, MealSlot, Week } from './types';
 import { SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds } from './types';
-import { cerealRegime, riceCapPerDay } from './household';
+import { cerealRegime, dalNeedsRiceAtLunch, riceCapPerDay } from './household';
 import { availableInSeason, seasonOf } from './season';
 
 /**
@@ -34,7 +34,7 @@ export type DayViolation =
   | { code: 'dinner_not_quick'; dish_id: string; prep_mins: number }        // fresh dinner after a thali
   | { code: 'second_sabzi'; dish_id: string }                               // a second vegetable sabzi after a thali
   | { code: 'dry_sabzi_not_carried'; dish_id: string }                      // rice lunch with a dry sabzi, and dinner isn't that sabzi on roti
-  | { code: 'dal_at_roti_lunch'; dish_id: string }                          // dal at a lunch without rice: dal and roti don't go together at lunch
+  | { code: 'dal_at_roti_lunch'; dish_id: string }                          // dal at a lunch without rice, in the mixed belt (Delhi/UP habit)
   | { code: 'cook_time_exceeded'; minutes: number }
   | { code: 'dish_repeated_in_day'; dish_id: string; slots: MealSlot[] }   // only a carried-forward sabzi may repeat
   | { code: 'vegetable_repeated_in_day'; family: string; dish_ids: string[] }; // patta gobhi at lunch, gobhi paratha at dinner
@@ -228,7 +228,7 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
   }
 
   const lunch = day.meals.lunch;
-  if (lunch && lunch.shape !== 'leftovers' && !consumesRice(lunch, catalogue))
+  if (lunch && lunch.shape !== 'leftovers' && !consumesRice(lunch, catalogue) && dalNeedsRiceAtLunch(cerealRegime(household)))
     for (const id of mealDishIds(lunch))
       if (catalogue.dishes.get(id)!.course === 'dal') out.push({ code: 'dal_at_roti_lunch', dish_id: id });
 

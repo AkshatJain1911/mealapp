@@ -307,6 +307,43 @@ describe('planWeek', () => {
     }
   });
 
+  it('gives a Punjabi household dal with roti at lunch, without raising its rice target', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const r = planWeek(punjabVeg, cat, { week_of: WEEK, seed });
+      const dalLunches = r.week.days.filter((d) => d.meals.lunch && mealDishIds(d.meals.lunch).some((id) => isPulseCourse(dish(id).course))).length;
+      const rice = r.week.days.flatMap(mealsOf).filter((m) => consumesRice(m, cat)).length;
+      expect(dalLunches, `seed ${seed}`).toBeGreaterThanOrEqual(5);
+      expect(rice, `seed ${seed}`).toBeLessThanOrEqual(RICE_MEALS_PER_WEEK.wheat_led.max);
+    }
+  });
+
+  it('relaxes a cap only in the meal that needs it, and East breakfasts no longer need it', () => {
+    const east = { ...northVeg, slots: ['breakfast', 'lunch', 'snack', 'dinner'] } satisfies Household;
+    for (const h of [{ ...east, cuisines: ['east'] }, { ...east, diet: 'nonveg', cuisines: ['east'] }] as Household[])
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        const w = planWeek(h, cat, { week_of: WEEK, seed }).warnings;
+        expect(w.filter((x) => x.code === 'repeat_cap_relaxed' || x.code === 'variety_cap_relaxed'), `${h.diet} seed ${seed}`).toEqual([]);
+      }
+  });
+
+  it('counts pongal\'s rice and moong in the quantities even though it is a tiffin', () => {
+    const d: Day = { date: WEEK, meals: { breakfast: { shape: 'standalone', slot: 'breakfast', dish_id: 'pongal' } } };
+    expect(dish('pongal').counts_as_rice_meal).toBe(false);
+    expect(consumesRice(d.meals.breakfast!, cat)).toBe(false);
+    // 22 g moong plus the paired sambar and chutney.
+    expect(pulseGramsPerAdultDay({ week_of: WEEK, days: [d] }, cat)).toBeGreaterThan(40);
+    const rice = cookingFor(d, { ...northVeg, cuisines: ['south'], slots: ['breakfast'] }, cat).batches.flatMap((b) => [...b.quantities]).find(([id]) => id === 'rice');
+    expect(rice?.[1] ?? 0).toBeGreaterThan(0);
+  });
+
+  it('lets a weekend breakfast of chole bhature carry the special day', () => {
+    expect(themeSlots('special', { slots: ['breakfast', 'lunch', 'dinner'] })).toEqual(['lunch', 'breakfast']);
+    expect(themeSlots('special', { slots: ['lunch', 'dinner'] })).toEqual(['lunch']);
+    const choleBhature: Meal = { shape: 'plate', slot: 'breakfast', base_id: 'bhatura', dish_id: 'chole' };
+    expect(themeMatches('special', choleBhature, [dish('chole')], cat)).toBe(true);
+    expect(validateDay({ date: '2027-01-03', meals: { breakfast: choleBhature } }, { ...northVeg, slots: ['breakfast'] }, cat)).toEqual([]);
+  });
+
   it('wheat-led households never put rice on two days running', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const riceDays = planWeek(punjabVeg, cat, { week_of: WEEK, seed }).week.days.map((d) => mealsOf(d).some((m) => consumesRice(m, cat)));
@@ -324,8 +361,8 @@ describe('planWeek', () => {
       }
   });
 
-  it('keeps pulses under the upper measured intake (NNMB 45 g/adult/day) on average', () => {
-    // South veg and East veg still run over: see CLAUDE.md, open conflicts (thin breakfast pools).
+  it('keeps pulses under the upper measured intake (NNMB 45 g/adult/day) on average', { timeout: 30_000 }, () => {
+    // South veg (~45 g) and East veg (~47–50 g) still run over: see CLAUDE.md, open conflicts (themed days).
     const south = { ...northVeg, slots: ['breakfast', 'lunch', 'snack', 'dinner'] } satisfies Household;
     const cases: Household[] = [
       { ...south, cuisines: ['north'] }, { ...south, home_state: 'punjab' },

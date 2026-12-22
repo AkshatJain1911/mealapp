@@ -1,8 +1,8 @@
 import { isPulseCourse, type Dish, type Kitchen } from '@mealapp/data';
 import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Theme, Week, Weekday } from './types';
-import { CUISINE_REGIONS, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
+import { CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
 import {
-  RICE_MEALS_PER_WEEK, cerealRegime, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek,
+  RICE_MEALS_PER_WEEK, cerealRegime, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek,
 } from './household';
 import { QUICK_DINNER_MINS, addDays, consumesRice, isCarriedForward, validateDay, validateWeek } from './validate';
 import {
@@ -103,11 +103,6 @@ const W = {
   // A dal or legume curry at lunch, in mixed and rice-led households. Dal is near-daily (measured pulse
   // intake) and a lunch without rice can't carry it, so a rice thali with dal beats sabzi + phulka.
   pulseAtLunch: 1.0,
-  // Wheat-led only: per dal-portion (22 g) of pulses an option carries, while the week is behind the
-  // lower measured intake (HCES 25 g/adult/day). Pulse grams are the primary measure; this is how a
-  // wheat-only week, with 2–3 rice lunches to carry dal, finds it elsewhere (dal with roti at dinner,
-  // chilla, chana).
-  pulseBehind: 1.0,
   // Every region: per dal-portion of pulses an option carries (pairings included) outside the thali,
   // while the week is at or above PULSE_STEER_G_PER_DAY. The thali's dal is the constant; what gives
   // way is the third sambar of the day (idli-sambar at breakfast and dinner), chilla and chana at chai time.
@@ -147,8 +142,8 @@ export interface BudgetOutcome {
 
 export type PlanWarning =
   | { code: 'thin_pool'; slot: MealSlot; dishes: number }                    // fewer than 3 dishes fit this slot
-  | { code: 'repeat_cap_relaxed'; date: string; dish_ids: string[] }         // pool too thin for the variety cap or the dal gap
-  | { code: 'variety_cap_relaxed'; date: string; families: string[] }        // a pulse or grain past twice a week
+  | { code: 'repeat_cap_relaxed'; date: string; dish_ids: string[]; slots: MealSlot[] }    // pool too thin for the variety cap or the dal gap
+  | { code: 'variety_cap_relaxed'; date: string; families: string[]; slots: MealSlot[] }   // a pulse or grain past twice a week
   | { code: 'nonveg_below_default'; planned: number; default_min: number }   // not enough non-veg days or options
   | { code: 'paneer_below_default'; planned: number; default_min: number }
   | { code: 'rice_below_target'; planned: number; target_min: number }
@@ -269,6 +264,7 @@ class WeekState {
 
 function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: PlanOptions, seed: number, tilt: number) {
   const region = cerealRegime(h);
+  const strictDalLunch = dalNeedsRiceAtLunch(region);
   const rw = W.region[region];
   const riceTarget = RICE_MEALS_PER_WEEK[region];
   const nonvegTarget = nonvegSittingsPerWeek(h);
@@ -350,8 +346,6 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const nonvegShort = Math.max(0, nonvegTarget.min - st.nonvegSittings);
     const riceShort = Math.max(0, riceTarget.min - st.riceMeals);
     const paneerShort = Math.max(0, paneerMin - st.paneerSittings);
-    // Only wheat-led: elsewhere rice lunches carry the dal, and steering there pushes pulses past NNMB's 45 g.
-    const pulseBehind = region === 'wheat_led' && st.pulseG < PULSE_MEASURED_G_PER_DAY.hces * (di + 1);
     const pulseAhead = di > 0 && st.pulseG >= PULSE_STEER_G_PER_DAY * di;
 
     const make = (meal: Meal, ds: Dish[], carried = false): Option => {
@@ -364,6 +358,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       const costTerm = Math.max(-COST_TERM_CLAMP, Math.min(COST_TERM_CLAMP, cost / reference - 1));
       let score = (ds.length ? ds.reduce((s, d) => s + dishScore(d), 0) / ds.length : 0) + tilt * costTerm;
       const carriesTheme = theme !== null && tSlots.includes(meal.slot) && ds.length > 0 && themeMatches(theme, meal, ds, cat);
+      const specialAtBreakfast = theme === 'special' && meal.slot === 'breakfast';
       if (rice && riceShort === 0 && !carriesTheme) score += rw.riceBeyondTarget;
       // riceDinner steers ordinary rice away from dinner; the one-pot night's khichdi carries the theme.
       if (rice) score += (W.riceUrgency * riceShort) / (7 - di) + (meal.slot === 'dinner' && !carriesTheme ? rw.riceDinner : 0) +
@@ -375,18 +370,20 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (meal.shape === 'thali' && ds[0]!.course === 'dal' && (varieties(ds[0]!).includes(EVERYDAY_DAL)
         ? (st.varietySittings.get(EVERYDAY_DAL) ?? 0) < VARIETY_SITTINGS_PER_WEEK
         : !st.daysCooked.has(ds[0]!.id))) score += W.dalRotation;
-      // Not where rice is scarce (wheat-led: 2–3 a week), or it spends the rice the themes need.
-      if (meal.slot === 'lunch' && region !== 'wheat_led' && ds.some((d) => isPulseCourse(d.course))) score += W.pulseAtLunch;
-      if (pulseBehind) score += (W.pulseBehind * mealPulse(meal, ds)) / PORTION.pulse_g;
+      // Wheat-led: only on roti (dal with roti is their lunch), never spending the 2–3 rice meals the themes need.
+      if (meal.slot === 'lunch' && (region !== 'wheat_led' || !rice) && ds.some((d) => isPulseCourse(d.course))) score += W.pulseAtLunch;
       if (ds.some(isFlatbread) && !carriesTheme) score += W.flatbreadRepeat * st.flatbreadMeals;
       if (meal.slot === 'breakfast') {
         const effortful = ds.reduce((m, d) => m + d.prep_mins, 0) + (base?.prep_mins ?? 0) >= EFFORTFUL_BREAKFAST_MINS;
         score += isWeekend ? (effortful ? W.weekendBreakfast : -W.weekendBreakfast) : effortful ? W.weekdayEffort : 0;
       }
       // Never against the thali's dal (the constant) or a meal carrying the theme (rajma-chawal on a
-      // special day, bisi bele bath on one-pot night): themes outrank the steer, as they outrank weights.
-      if (pulseAhead && !carriesTheme && (meal.slot !== main || meal.shape !== 'thali')) score -= (W.pulseAhead * mealPulse(meal, ds)) / PORTION.pulse_g;
-      if (carriesTheme) {
+      // special day, khichdi on one-pot night): themes outrank the steer, as they outrank weights. A
+      // special at breakfast (masala dosa with sambar) is still steered: the main meal can carry it.
+      if (pulseAhead && !(carriesTheme && !specialAtBreakfast) && (meal.slot !== main || meal.shape !== 'thali')) score -= (W.pulseAhead * mealPulse(meal, ds)) / PORTION.pulse_g;
+      // A special at breakfast meets the day's theme but earns no pull toward breakfast: the special is
+      // the main meal's to carry, and a chole bhature morning simply counts when it happens.
+      if (carriesTheme && !specialAtBreakfast) {
         score += W.theme;
         if (theme === 'special' && st.pulseSpecials === 0 && ds.some(isPulseSpecial)) score += W.pulseSpecial;
         if (theme === 'special' && st.signatures === 0 && ds.some((d) => d.tags.includes('signature'))) score += W.signature;
@@ -412,8 +409,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
         if (slot === 'snack') continue;
         for (const b of baseList) {
           if (!d.bases.includes(b.kind) || (b.kind === 'rice' && (d.texture !== 'gravy' || slot === 'breakfast'))) continue;
-          // A gravy at breakfast is puri-aloo or chole-puri, not a phulka meal.
-          if (slot === 'breakfast' && d.texture === 'gravy' && b.kind !== 'puri') continue;
+          // A gravy at breakfast is puri-aloo, luchi-alur dom or chole bhature, not a phulka meal.
+          if (slot === 'breakfast' && d.texture === 'gravy' && b.kind !== 'puri' && b.kind !== 'bhatura') continue;
           out.push(make({ shape: 'plate', slot, base_id: b.id, dish_id: d.id }, [d]));
         }
       }
@@ -426,7 +423,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       const out: Option[] = [];
       for (const dal of dals) for (const sabzi of sabzis) for (const b of baseList) {
         if ((b.kind !== 'roti' && b.kind !== 'rice') || !dal.bases.includes(b.kind)) continue;
-        if (slot === 'lunch' && dal.course === 'dal' && b.kind !== 'rice') continue; // no dal at a roti lunch
+        if (slot === 'lunch' && dal.course === 'dal' && b.kind !== 'rice' && strictDalLunch) continue; // no dal at a roti lunch (mixed belt)
         if (sabzi.texture === 'gravy' && !sabzi.bases.includes(b.kind)) continue;
         out.push(make({ shape: 'thali', slot, base_id: b.id, dal_id: dal.id, sabzi_id: sabzi.id }, [dal, sabzi]));
       }
@@ -435,7 +432,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
 
     /** Weekly caps on a single option, before the day is assembled. */
     const optionBlocked = (o: Option, relax: boolean) =>
-      (o.meal.slot === 'lunch' && !o.rice && o.dishes.some((d) => d.course === 'dal')) || o.dishes.some((d) =>
+      (strictDalLunch && o.meal.slot === 'lunch' && !o.rice && o.dishes.some((d) => d.course === 'dal')) || o.dishes.some((d) =>
       (!o.carried && !relax && (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH) ||
       (!o.carried && isVegSabzi(d, cat) && di - (st.sabziLastDay.get(d.id) ?? -99) <= SABZI_GAP_DAYS) ||
       (!relax && isPulseCourse(d.course) && di - (st.dalLastDay.get(d.id) ?? -99) <= DAL_GAP_DAYS) ||
@@ -446,23 +443,29 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       (!relax && optionVarieties(o).some((v) => (st.varietySittings.get(v) ?? 0) >= VARIETY_SITTINGS_PER_WEEK)) ||
       (o.rice && st.riceMeals >= riceMax);
 
-    const top = (xs: Option[], k: number, relax: boolean) =>
-      xs.filter((o) => !optionBlocked(o, relax)).sort((a, b) => b.score - a.score).slice(0, k);
+    /** Slots whose variety caps (dish repeats, dal gap, pulse/grain families) are relaxed for this attempt. */
+    type Relaxed = ReadonlySet<MealSlot>;
+    const top = (xs: Option[], k: number, relaxed: Relaxed) =>
+      xs.filter((o) => !optionBlocked(o, relaxed.has(o.meal.slot))).sort((a, b) => b.score - a.score).slice(0, k);
 
     /** Weekly caps across the whole day (two sittings of non-veg, paneer, rice, heavy). */
-    const dayCapsOk = (chosen: Option[], relax: boolean): boolean => {
+    const dayCapsOk = (chosen: Option[], relaxed: Relaxed): boolean => {
       const sittings = (f: (d: Dish) => boolean) => chosen.filter((o) => o.dishes.some(f)).length;
       const heavy = new Set(chosen.flatMap((o) => o.dishes.filter((d) => isHeavy(d, o.meal.slot)).map((d) => d.id))).size;
       return st.nonvegSittings + sittings((d) => d.type === 'nonveg') <= nonvegTarget.max &&
         st.paneerSittings + sittings(isPaneer) <= PANEER_SITTINGS_PER_WEEK &&
         st.riceMeals + chosen.filter((o) => o.rice).length <= riceMax &&
         heavy <= 1 && st.heavyDishes + heavy <= heavyCap &&
-        (relax || varietiesOk(chosen));
+        varietiesOk(chosen, relaxed);
     };
-    const varietiesOk = (chosen: Option[]): boolean => {
+    /**
+     * Pulse and grain families within the weekly cap. A family may go over only through a relaxed slot:
+     * a meal in a slot that isn't relaxed never adds to a family that ends the day over the cap.
+     */
+    const varietiesOk = (chosen: Option[], relaxed: Relaxed = new Set()): boolean => {
       const n = new Map(st.varietySittings);
       for (const o of chosen) for (const v of optionVarieties(o)) n.set(v, (n.get(v) ?? 0) + 1);
-      return [...n.values()].every((c) => c <= VARIETY_SITTINGS_PER_WEEK);
+      return chosen.every((o) => relaxed.has(o.meal.slot) || optionVarieties(o).every((v) => n.get(v)! <= VARIETY_SITTINGS_PER_WEEK));
     };
 
     // Snack: independent of the cooking session. Rotated by dish and by form, never two days running.
@@ -478,12 +481,12 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (!snack) throw new Error(`No snack fits ${date}: the snack pool is too small`);
     }
 
-    const assemble = (relax: boolean): { chosen: Option[]; score: number } | null => {
-      const B = h.slots.includes('breakfast') ? top(singles('breakfast'), 6, relax) : [null];
+    const assemble = (relaxed: Relaxed): { chosen: Option[]; score: number } | null => {
+      const B = h.slots.includes('breakfast') ? top(singles('breakfast'), 6, relaxed) : [null];
       // Shortlist rice and non-rice main meals separately: when rice is urgent, a single shortlist can
       // fill up with rice thalis and leave no roti lunch, which locks a rice one-pot out of dinner.
       const mains = main ? [...thalis(main), ...singles(main)] : [];
-      const M = main ? [...top(mains.filter((o) => o.rice), TOP_K_MAIN / 2, relax), ...top(mains.filter((o) => !o.rice), TOP_K_MAIN / 2, relax)] : [null];
+      const M = main ? [...top(mains.filter((o) => o.rice), TOP_K_MAIN / 2, relaxed), ...top(mains.filter((o) => !o.rice), TOP_K_MAIN / 2, relaxed)] : [null];
       let best: { chosen: Option[]; score: number } | null = null;
       for (const b of B) for (const m of M) {
         const lightOpts: (Option | null)[] = [];
@@ -502,13 +505,13 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
           // After a main session only a quick dish; after a thali never a second pulse dish. After a
           // sabzi-on-roti lunch, dal with roti is a fine dinner (the founder's rule is lunch only).
           const quick = lunchSabzi ? QUICK_DINNER_MINS : Infinity;
-          lightOpts.push(...top(singles(light, quick).filter((o) => m?.meal.shape !== 'thali' || o.dishes.every((d) => !isPulseCourse(d.course))), TOP_K_LIGHT, relax));
+          lightOpts.push(...top(singles(light, quick).filter((o) => m?.meal.shape !== 'thali' || o.dishes.every((d) => !isPulseCourse(d.course))), TOP_K_LIGHT, relaxed));
         }
         for (const l of lightOpts) {
           const chosen = [b, m, l, snack ?? null].filter((o): o is Option => o !== null);
           const score = chosen.reduce((s, o) => s + o.score, 0);
           if (best && score <= best.score) continue;
-          if (!dayCapsOk(chosen, relax)) continue;
+          if (!dayCapsOk(chosen, relaxed)) continue;
           const day: Day = { date, meals: Object.fromEntries(chosen.map((o) => [o.meal.slot, o.meal])) };
           if (validateDay(day, h, cat).length) continue;
           best = { chosen, score };
@@ -517,19 +520,26 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       return best;
     };
 
-    let best = assemble(false);
-    if (!best) {
-      best = assemble(true);
-      if (best) {
-        const over = best.chosen.filter((o) => !o.carried).flatMap((o) => o.dishes)
-          .filter((d) => (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH ||
-            (isPulseCourse(d.course) && di - (st.dalLastDay.get(d.id) ?? -99) <= DAL_GAP_DAYS)).map((d) => d.id);
-        if (over.length) warnings.push({ code: 'repeat_cap_relaxed', date, dish_ids: over });
-        const counts = new Map(st.varietySittings);
-        for (const o of best.chosen) for (const v of optionVarieties(o)) counts.set(v, (counts.get(v) ?? 0) + 1);
-        const families = [...counts].filter(([, c]) => c > VARIETY_SITTINGS_PER_WEEK).map(([v]) => v);
-        if (families.length) warnings.push({ code: 'variety_cap_relaxed', date, families });
-      }
+    // Strict first. If no day fits, relax the variety caps for one meal at a time (breakfast, the snack,
+    // the light meal, the main meal), and only then for the whole day: a thin breakfast pool must not
+    // loosen the dal rotation at lunch.
+    const daySlots = SLOT_ORDER.filter((x) => h.slots.includes(x));
+    const attempts: Relaxed[] = [new Set(), ...(['breakfast', 'snack', light, main] as const)
+      .filter((x): x is MealSlot => x !== undefined && daySlots.includes(x)).map((x) => new Set([x])), new Set(daySlots)];
+    let best: { chosen: Option[]; score: number } | null = null;
+    let relaxed: Relaxed = attempts[0]!;
+    for (const a of attempts) if ((best = assemble((relaxed = a)))) break;
+    if (best && relaxed.size) {
+      const inRelaxed = best.chosen.filter((o) => relaxed.has(o.meal.slot));
+      const over = inRelaxed.filter((o) => !o.carried).flatMap((o) => o.dishes.map((d) => ({ d, slot: o.meal.slot })))
+        .filter(({ d }) => (st.daysCooked.get(d.id) ?? 0) >= MAX_DAYS_PER_DISH ||
+          (isPulseCourse(d.course) && di - (st.dalLastDay.get(d.id) ?? -99) <= DAL_GAP_DAYS));
+      if (over.length) warnings.push({ code: 'repeat_cap_relaxed', date, dish_ids: over.map((x) => x.d.id), slots: [...new Set(over.map((x) => x.slot))] });
+      const counts = new Map(st.varietySittings);
+      for (const o of best.chosen) for (const v of optionVarieties(o)) counts.set(v, (counts.get(v) ?? 0) + 1);
+      const overFam = inRelaxed.filter((o) => optionVarieties(o).some((v) => counts.get(v)! > VARIETY_SITTINGS_PER_WEEK));
+      const families = [...new Set(overFam.flatMap((o) => optionVarieties(o).filter((v) => counts.get(v)! > VARIETY_SITTINGS_PER_WEEK)))];
+      if (families.length) warnings.push({ code: 'variety_cap_relaxed', date, families, slots: [...new Set(overFam.map((o) => o.meal.slot))] });
     }
     if (!best) throw new Error(`No valid day could be built for ${date}: the dish pool is too small for these rules`);
 
