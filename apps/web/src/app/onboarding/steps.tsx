@@ -183,7 +183,7 @@ function DayPicker({ diet, days, onChange, reveal }: { diet: 'egg' | 'nonveg'; d
       </div>
       <p aria-live="polite" className="mt-3 min-h-[2.625rem] px-2 text-sm leading-normal text-leaf-muted">{days.length === 0 ? t('diet.days.hint')
           : days.length === ALL_WEEKDAYS.length ? t('diet.days.all')
-          : <strong className="font-semibold text-leaf-ink">{t('done.diet.veg_days', { days: days.map((d) => t(`day.${d}`)).join(', ') })}</strong>}</p>
+          : <strong className="font-semibold text-leaf-ink">{t('diet.days.only_veg', { days: days.map((d) => t(`day.${d}`)).join(', ') })}</strong>}</p>
     </fieldset>
   );
 }

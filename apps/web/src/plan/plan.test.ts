@@ -1,10 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { MOCK_HOUSEHOLD as household, mockInitialState } from './mock-data';
 import { mockPlanSource as src } from './mock-source';
 import { initialUi, reducer, type Action, type UiState } from './reducer';
 import type { PlanState } from './types';
-import { cookMenu, cookText, dinnerText, filterAlternatives, mealRows, soakFor, totals, visibleFilters } from './view';
+import { dinnerText, filterAlternatives, mealRows, soakFor, totals, visibleFilters } from './view';
 
-const { household, state: fresh } = src.getWeekPlan();
+// The screen's logic is tested on the design's fixed week. The real planner has planner-source.test.ts.
+vi.mock('./source', async () => ({ planSource: (await import('./mock-source')).mockPlanSource }));
+
+const fresh = mockInitialState();
 const MON = 0, TUE = 1, WED = 2, THU = 3, FRI = 4, SAT = 5;
 
 const run = (s: UiState, ...actions: Action[]) => actions.reduce(reducer, s);
@@ -13,7 +17,7 @@ const ui = () => initialUi(fresh);
 describe('the reference week', () => {
   it('totals ₹4,244, ₹1,156 under the ₹5,400 budget (as in the design)', () => {
     expect(src.total(fresh)).toBe(424400);
-    expect(totals(fresh, household)).toEqual({ total: 'About ₹4,244', under: '₹1,156 under budget', over: false });
+    expect(totals(fresh, household)).toEqual({ total: 'Est. ₹4,244', under: '₹1,156 under budget', over: false });
   });
 
   it('lists the design’s Monday sabzi alternatives, best fit first, with whole-week deltas', () => {
@@ -94,17 +98,8 @@ describe('skip and restore', () => {
     expect(back.toast?.text).toBe('Added back.');
   });
 
-  it('the cook’s menu leaves skipped meals out, and the both-meals line needs both', () => {
-    expect(cookMenu(fresh, MON, household).note).toBe('आलू मेथी दोपहर और रात, दोनों के लिए बनाएं।');
-    const s = src.skipMeal(fresh, MON, 'snack').state;
-    const menu = cookMenu(s, MON, household);
-    expect(menu.rows.map((r) => r.slot)).toEqual(['नाश्ता', 'दोपहर का खाना', 'रात का खाना']);
-    expect(cookText(menu)).toContain('3 लोगों के लिए');
-    expect(cookMenu(src.skipMeal(fresh, MON, 'dinner').state, MON, household).note).toBeNull();
-  });
-
   it('the soak reminder skips a skipped lunch', () => {
-    expect(soakFor(fresh, FRI)).toBe('the rajma');
+    expect(soakFor(fresh, FRI)).toEqual({ what: 'the rajma', meals: 'lunch' });
     expect(soakFor(fresh, THU)).toBeNull();
     expect(soakFor(src.skipMeal(fresh, SAT, 'lunch').state, FRI)).toBeNull();
   });

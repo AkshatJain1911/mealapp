@@ -8,8 +8,7 @@ export const kn: Catalogue = {
   'nav.back': 'ಹಿಂದೆ',
   'nav.skip': 'ಬಿಟ್ಟುಬಿಡಿ',
   'nav.continue': 'ಮುಂದುವರಿಸಿ',
-  'nav.finish': 'ಮುಗಿಸಿ',
-  'nav.save': 'ಉಳಿಸಿ',
+  'nav.finish': 'ನಿಮ್ಮ ವಾರದ ಪ್ಲಾನ್ ನೋಡಿ',
   'nav.step': 'ಹಂತ {n} / {total}',
 
   'goals.title': 'ನಿಮಗೆ ಯಾವುದರಲ್ಲಿ ಸಹಾಯ ಬೇಕು?',
@@ -57,6 +56,7 @@ export const kn: Catalogue = {
   'diet.days.egg': 'ಯಾವ ದಿನಗಳಲ್ಲಿ ಮೊಟ್ಟೆ ತಿನ್ನುವುದಿಲ್ಲ?',
   'diet.days.hint': 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ ತಿನ್ನುವ ದಿನಗಳನ್ನು ಒತ್ತಿ. ಆ ದಿನ ಮಾಂಸ, ಮೀನು, ಮೊಟ್ಟೆ ಇರುವುದಿಲ್ಲ. ಅಂಥ ದಿನ ಇಲ್ಲದಿದ್ದರೆ ಖಾಲಿ ಬಿಡಿ.',
   'diet.days.all': 'ಎಲ್ಲಾ ದಿನಗಳೂ ಆಯ್ಕೆಯಾಗಿವೆ. ಬದಲಿಗೆ ಮೇಲೆ ‘ಸಸ್ಯಾಹಾರ’ ಆಯ್ಕೆ ಮಾಡಿ.',
+  'diet.days.only_veg': 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ: {days}',
 
   'day.mon': 'ಸೋಮವಾರ',
   'day.mon.short': 'ಸೋಮ',
@@ -84,17 +84,10 @@ export const kn: Catalogue = {
   'slots.dinner': 'ರಾತ್ರಿ ಊಟ',
   'slots.dinner.hint': 'ಹಗುರ, ಹೆಚ್ಚಾಗಿ ಮಧ್ಯಾಹ್ನದ ಪಲ್ಯದೊಂದಿಗೆ',
 
-  'done.title': 'ಎಲ್ಲವೂ ಸಿದ್ಧ',
-  'done.body': 'ಇದರ ಪ್ರಕಾರ ಪ್ಲಾನ್ ಮಾಡುತ್ತೇವೆ. ಬದಲಿಸಲು ಯಾವುದನ್ನಾದರೂ ಒತ್ತಿ.',
-  'done.budget': 'ನಿಮ್ಮ ವಾರದ ಬಜೆಟ್',
-  'done.budget.detail': 'ಪ್ರತಿ ವ್ಯಕ್ತಿಗೆ {amount} · {people}',
-  'done.goals': 'ಸಹಾಯ ಬೇಕಾದದ್ದು',
-  'done.goals.none': 'ಆಯ್ಕೆ ಮಾಡಿಲ್ಲ',
-  'done.members': 'ಊಟ ಮಾಡುವವರು',
-  'done.per_person': 'ಪ್ರತಿ ವ್ಯಕ್ತಿಯ ಬಜೆಟ್',
-  'done.diet': 'ಆಹಾರ',
-  'done.diet.veg_days': 'ಸಸ್ಯಾಹಾರ ಮಾತ್ರ: {days}',
-  'done.slots': 'ಊಟಗಳು',
-  'done.continue': 'ಹೋಮ್‌ಗೆ ಹೋಗಿ',
-  'done.saved': 'ನಿಮ್ಮ ಉತ್ತರಗಳು ಈ ಫೋನ್‌ನಲ್ಲಿ ಮಾತ್ರ ಉಳಿದಿವೆ.',
+  'planning.title': 'ನಿಮ್ಮ ವಾರದ ಪ್ಲಾನ್ ಸಿದ್ಧವಾಗುತ್ತಿದೆ',
+  'planning.meals': 'ಊಟಗಳನ್ನು ಆರಿಸುತ್ತಿದ್ದೇವೆ',
+  'planning.budget': 'ಬಜೆಟ್ ನೋಡುತ್ತಿದ್ದೇವೆ',
+  'planning.groceries': 'ದಿನಸಿ ಲೆಕ್ಕ ಹಾಕುತ್ತಿದ್ದೇವೆ',
+  'planning.almost': 'ಬಹುತೇಕ ಸಿದ್ಧ',
+
 };

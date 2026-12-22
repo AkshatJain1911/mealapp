@@ -1,6 +1,6 @@
-import { GroceriesScreen } from '@/plan/components/groceries-screen';
+import { GroceriesScreen } from '@/groceries/components/groceries-screen';
 
-// Stock page until the grocery list exists. It reads the same saved plan as /plan.
+// The week's grocery list, built from the saved plan, priced across apps (mock stores for now).
 export default function GroceriesPage() {
   return <GroceriesScreen />;
 }

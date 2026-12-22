@@ -173,6 +173,101 @@
   }
 }
 
+/* The planning loader: food lands on the thali one by one, stays, then clears if planning takes longer. */
+@keyframes pl-food {
+  0% { transform: scale(0); }
+  10% { transform: scale(1.14); }
+  15%, 88% { transform: scale(1); }
+  96%, 100% { transform: scale(0); }
+}
+
+@keyframes pl-step {
+  0%, 100% { opacity: 0; }
+  14%, 86% { opacity: 1; }
+}
+
+@keyframes pl-bar {
+  from { transform: scaleX(0); }
+}
+
+@layer components {
+  /* 3.6s, so the loader's 9s end while the thali is full. */
+  .pl-food {
+    animation: pl-food 3.6s ease-out infinite both;
+  }
+
+  .pl-step {
+    animation: pl-step linear both;
+  }
+
+  .pl-step-last {
+    animation: pl-step-last linear both;
+  }
+
+  .pl-bar {
+    animation: pl-bar linear both;
+  }
+
+  /* The bar and its text stay: they say how far along it is. */
+  @media (prefers-reduced-motion: reduce) {
+    .pl-food {
+      animation: none;
+    }
+  }
+}
+
+@keyframes pl-step-last {
+  from { opacity: 0; }
+  14% { opacity: 1; }
+}
+
+/* Groceries (design/groceries-reference.html). Transform, opacity and colour only. */
+@keyframes gr-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .gr-in {
+    animation: gr-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  /* Ticks, greying and card changes. */
+  .gr-t {
+    transition: background-color 180ms, color 180ms, opacity 180ms, border-color 180ms;
+  }
+
+  .gr-bar {
+    transition: transform 160ms linear;
+    transform-origin: left;
+  }
+
+  .gr-scroll {
+    scrollbar-width: none;
+  }
+
+  .gr-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gr-in {
+      animation: none;
+    }
+
+    .gr-t,
+    .gr-bar {
+      transition: none;
+    }
+  }
+}
+
 /* Indian scripts: letter-spacing pulls joined letters apart or together, and tight lines clip the marks
    above and below. Outside any layer, so it wins over the utility classes used for Latin text. */
 :is(:lang(hi), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(kn), :lang(gu)) {

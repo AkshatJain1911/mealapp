@@ -52,8 +52,12 @@ function ing(cat: Catalogue, id: string): Ingredient {
   return i;
 }
 
+/** Less dal than this per serving is tempering (the chana dal in a poriyal), not what the dish is made of. */
+const PRIMARY_PULSE_MIN_G = 5;
+
 export function primaryGroup(dish: Dish, cat: Catalogue): FoodGroup | null {
-  const groups = new Set(dish.ingredients.map((x) => ing(cat, x.ingredient_id).food_group));
+  const main = dish.ingredients.filter((x) => ing(cat, x.ingredient_id).food_group !== 'pulse' || x.qty_per_serving >= PRIMARY_PULSE_MIN_G);
+  const groups = new Set(main.map((x) => ing(cat, x.ingredient_id).food_group));
   return PRIMARY_PRIORITY.find((g) => groups.has(g)) ?? null;
 }
 

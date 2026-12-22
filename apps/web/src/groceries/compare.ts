@@ -1,0 +1,333 @@
+/**
+ * Prices across apps: totals, the cheapest, and every line of copy that depends on them. Pure.
+ * Copy is the design's (groceries-reference.html) via gt(), plus the states it doesn't draw
+ * (loading, an app failing, one app only).
+ *
+ * Rules:
+ *  - An app's total is ticked items × quantity at its prices, plus its fees.
+ *  - Cheapest = fewest missing items first, then lowest total. Missing items never win on price.
+ *  - The budget is a week's, so it is compared with what this week uses: fresh things in full, monthly
+ *    staples by share (CLAUDE.md decision 5). The plan's total is worked out the same way.
+ *  - The savings line compares only apps missing the same number of items.
+ */
+import { formatPaise } from '@/i18n';
+import { gt, items as plural } from '@/i18n/groceries';
+import type { StoreId, StoreQuote } from './store/types';
+import { joinAnd, low } from './text';
+import type { GroceryItem, GroceryList } from './types';
+
+export interface Picks {
+  /** Unticked: the household already has it. */
+  off: Readonly<Record<string, true>>;
+  /** Multiples of the suggested amount; 1 when absent. */
+  qty: Readonly<Record<string, number>>;
+  /** Basics the user added (all start unticked). */
+  basics: Readonly<Record<string, true>>;
+  /** Veg and fruit go to the sabziwala instead. */
+  local: boolean;
+}
+
+export const NO_PICKS: Picks = { off: {}, qty: {}, basics: {}, local: false };
+
+export type QuoteState = { status: 'loading' } | { status: 'error' } | { status: 'ok'; quote: StoreQuote };
+
+export interface StoreRef {
+  id: StoreId;
+  name: string;
+}
+
+export const qtyOf = (p: Picks, id: string): number => p.qty[id] ?? 1;
+export const isOn = (p: Picks, item: GroceryItem): boolean =>
+  item.section === 'basic' ? p.basics[item.id] === true : p.off[item.id] !== true;
+
+/** What goes in the cart: ticked items (veg and fruit not, when they go to the sabziwala), and ticked basics. */
+export function inCart(list: GroceryList, p: Picks): GroceryItem[] {
+  return list.items.filter((i) => isOn(p, i) && !(p.local && i.section === 'veg')).concat(list.basics.filter((b) => isOn(p, b)));
+}
+
+export interface StoreSum {
+  goods: number;
+  fees: number;
+  total: number;
+  /** The part of the total this week uses, fees included. */
+  week: number;
+  missing: GroceryItem[];
+  free: boolean;
+  /** Items this app has. */
+  count: number;
+}
+
+export function storeSum(q: StoreQuote, cart: readonly GroceryItem[], p: Picks): StoreSum {
+  let goods = 0;
+  let used = 0;
+  const missing: GroceryItem[] = [];
+  for (const i of cart) {
+    const price = q.prices[i.id];
+    if (price === undefined || q.unavailable.includes(i.id)) missing.push(i);
+    else {
+      goods += price * qtyOf(p, i.id);
+      // A second bag of atta is for later: this week still uses the same amount.
+      used += i.week_share < 1 ? Math.round(price * i.week_share) : price * qtyOf(p, i.id);
+    }
+  }
+  const free = goods >= q.fees.free_delivery_from_paise;
+  const fees = goods ? q.fees.handling_paise + (free ? 0 : q.fees.delivery_paise) : 0;
+  return { goods, fees, total: goods + fees, week: used + fees, missing, free, count: cart.length - missing.length };
+}
+
+/** Fewest missing items, then lowest total; ties go to the first app in the setting's order. */
+export function cheapest(sums: ReadonlyMap<StoreId, StoreSum>, order: readonly StoreId[]): StoreId | null {
+  const ok = order.filter((id) => sums.has(id));
+  if (!ok.length) return null;
+  return [...ok].sort((x, y) => sums.get(x)!.missing.length - sums.get(y)!.missing.length || sums.get(x)!.total - sums.get(y)!.total)[0]!;
+}
+
+export function sumsFor(quotes: ReadonlyMap<StoreId, QuoteState>, cart: readonly GroceryItem[], p: Picks): Map<StoreId, StoreSum> {
+  const out = new Map<StoreId, StoreSum>();
+  for (const [id, q] of quotes) if (q.status === 'ok') out.set(id, storeSum(q.quote, cart, p));
+  return out;
+}
+
+const names = (list: readonly GroceryItem[]) => list.map((x) => low(x.name)).join(', ');
+const rs = formatPaise;
+
+// ─── Screen model ─────────────────────────────────────────────────────────────────────────────
+
+export interface CardModel {
+  id: StoreId;
+  name: string;
+  on: boolean;
+  status: QuoteState['status'];
+  /** Paise, for the count-up; null shows a dash. */
+  total: number | null;
+  tag: string;
+  cheap: boolean;
+  bg: string;
+  fg: string;
+  tagBg: string;
+  tagFg: string;
+  pad: string;
+}
+
+export interface ScreenModel {
+  head: string;
+  sub: string;
+  cards: CardModel[];
+  /** The app the screen shows prices for. */
+  sel: StoreId;
+  eta: string;
+  empty: boolean;
+  /** Nothing could be priced at all: the order button retries. */
+  allFailed: boolean;
+  /** The selected app's total, paise (0 when empty or unpriced). */
+  total: number;
+  /** "Save ₹20 on Zepto", when another app with the same list is cheaper. */
+  better: { text: string; store: StoreId } | null;
+  calm: string;
+  /** "₹1,690 is for this week", when some of the total is staples for later. Empty otherwise. */
+  share: string;
+  canOrder: boolean;
+  orderText: string;
+  best: StoreId | null;
+  me: StoreSum | null;
+}
+
+export function screenModel(args: {
+  list: GroceryList;
+  picks: Picks;
+  stores: readonly StoreRef[];
+  quotes: ReadonlyMap<StoreId, QuoteState>;
+  selected: StoreId | null;
+  budget_paise: number;
+  /** Prices have been in once; until then the heading waits for every app. */
+  firstLoadDone: boolean;
+}): ScreenModel {
+  const { list, picks, stores, quotes, budget_paise } = args;
+  const order = stores.map((s) => s.id);
+  const cart = inCart(list, picks);
+  const sums = sumsFor(quotes, cart, picks);
+  const best = cheapest(sums, order);
+  const status = (id: StoreId) => quotes.get(id)?.status ?? 'loading';
+  const settled = order.every((id) => status(id) !== 'loading');
+  const selected = args.selected && order.includes(args.selected) ? args.selected : null;
+  const sel = selected ?? (settled ? best : null) ?? order[0]!;
+  const nameOf = (id: StoreId) => stores.find((s) => s.id === id)!.name;
+  const shop = nameOf(sel);
+  const me = sums.get(sel) ?? null;
+  const empty = cart.length === 0 || (me !== null && me.total === 0 && me.missing.length === 0);
+  const allFailed = settled && sums.size === 0;
+  const solo = stores.length === 1;
+  const etaOf = (id: StoreId) => {
+    const q = quotes.get(id);
+    return q?.status === 'ok' ? q.quote.delivery_mins : null;
+  };
+
+  let head: string;
+  let sub: string;
+  if (allFailed) {
+    head = gt('head.failed_all');
+    sub = gt('sub.failed_all');
+  } else if (sums.size === 0 || (!settled && !args.firstLoadDone)) {
+    head = gt('head.checking');
+    sub = solo ? gt('sub.checking_solo', { store: shop }) : gt('sub.checking', { stores: joinAnd(stores.map((s) => s.name)) });
+  } else if (empty) {
+    head = gt('head.empty');
+    sub = gt('sub.empty');
+  } else if (!me) {
+    const failed = status(sel) === 'error';
+    head = gt(failed ? 'head.failed_one' : 'head.checking_one', { store: shop });
+    sub = gt(failed ? 'sub.failed_one' : 'sub.checking_one');
+  } else if (sums.size === 1) {
+    const failed = order.filter((id) => status(id) === 'error').map(nameOf);
+    head = gt(solo ? 'head.solo' : 'head.only', { store: shop });
+    sub = solo || !failed.length ? gt('sub.fees') : gt('sub.only_failed', { stores: joinAnd(failed) });
+  } else if (sel === best) {
+    const full = order.filter((n) => n !== sel && sums.has(n) && sums.get(n)!.missing.length === me.missing.length)
+      .sort((x, y) => sums.get(y)!.total - sums.get(x)!.total);
+    const far = full[0];
+    head = gt('head.cheapest', { store: shop });
+    const only = gt(me.missing.length === 0 ? 'sub.only_full' : 'sub.most');
+    sub = far === undefined ? only
+      : sums.get(far)!.total === me.total ? gt('sub.tie', { store: nameOf(far) })
+        : gt('sub.save', { amount: rs(sums.get(far)!.total - me.total), store: nameOf(far) });
+    // An app that looks lower only because it is missing something is named, with what it's missing.
+    const bait = order.find((n) => sums.has(n) && sums.get(n)!.missing.length > me.missing.length && sums.get(n)!.total < me.total);
+    if (bait !== undefined) {
+      sub = far === undefined
+        ? gt(me.missing.length === 0 ? 'sub.only_full_bait' : 'sub.most')
+        : gt('sub.save_bait', { amount: rs(sums.get(far)!.total - me.total), store: nameOf(far), bait: nameOf(bait), items: names(sums.get(bait)!.missing) });
+    }
+  } else if (best !== null && me.missing.length > sums.get(best)!.missing.length) {
+    head = gt(sums.get(best)!.missing.length ? 'head.has_more' : 'head.has_all', { store: nameOf(best) });
+    sub = gt('sub.lacks', { store: shop, items: names(me.missing) });
+  } else {
+    head = gt('head.cheaper', { store: nameOf(best!), amount: rs(me.total - sums.get(best!)!.total) });
+    sub = gt('sub.same_list');
+  }
+
+  const bestSum = best ? sums.get(best)! : null;
+  const cards: CardModel[] = stores.map((t) => {
+    const on = t.id === sel;
+    const st = status(t.id);
+    const x = sums.get(t.id);
+    const cheap = !solo && sums.size > 1 && t.id === best && !empty && settled;
+    let tag: string;
+    if (st === 'loading') tag = gt('tag.checking');
+    else if (st === 'error') tag = gt('tag.failed');
+    else if (empty || solo || !bestSum || !x || sums.size < 2) tag = gt('tag.mins', { mins: etaOf(t.id) ?? '' });
+    else if (cheap) tag = gt('tag.cheapest');
+    else if (x.missing.length > bestSum.missing.length) tag = gt('tag.missing', { n: x.missing.length });
+    else if (x.total === bestSum.total) tag = gt('tag.same');
+    else tag = gt('tag.more', { amount: rs(x.total - bestSum.total) });
+    const error = st === 'error';
+    return {
+      id: t.id, name: t.name, on, status: st, total: x ? x.total : null, tag, cheap,
+      bg: on ? '#14140F' : '#FFFFFF', fg: on ? '#EFEDE7' : '#14140F',
+      tagBg: cheap ? '#B8E0A8' : 'transparent',
+      tagFg: cheap ? '#14140F' : error ? (on ? '#F5A48A' : '#9C3A1C') : on ? '#BDBBB0' : '#5A5A50',
+      pad: cheap ? '2px 8px' : '2px 0',
+    };
+  });
+
+  const total = me?.total ?? 0;
+  const left = budget_paise - (me?.week ?? 0);
+  const sameList = me !== null && bestSum !== null && me.missing.length === bestSum.missing.length;
+  const better = me && bestSum && !empty && best !== null && sel !== best && sameList && settled && bestSum.total < me.total
+    ? { text: gt('better', { amount: rs(me.total - bestSum.total), store: nameOf(best) }), store: best } : null;
+  const calm = !me ? (status(sel) === 'loading' ? gt('calm.checking') : '')
+    : better ? '' : gt(left >= 0 ? 'under' : 'over', { amount: rs(Math.abs(left)) });
+  const share = me && calm && me.week < me.total ? gt('share_of_week', { amount: rs(me.week) }) : '';
+  const eta = etaOf(sel);
+
+  return {
+    head, sub, cards, sel,
+    eta: eta === null ? shop : gt('eta', { store: shop, mins: eta }),
+    empty, allFailed, total, better, calm, share,
+    canOrder: allFailed || (!empty && me !== null && me.count > 0),
+    orderText: allFailed ? gt('retry') : gt('order', { store: shop }),
+    best, me,
+  };
+}
+
+// ─── Rows ─────────────────────────────────────────────────────────────────────────────────────
+
+export interface AcrossCell {
+  id: StoreId;
+  name: string;
+  price: string;
+  cheapest: boolean;
+}
+
+export interface RowModel {
+  item: GroceryItem;
+  on: boolean;
+  qty: number;
+  meta: string;
+  price: string;
+  missing: boolean;
+  across: AcrossCell[];
+}
+
+/** One row: ticked or not, its line at the selected app, and its price everywhere for the open view. */
+export function rowModel(item: GroceryItem, p: Picks, stores: readonly StoreRef[], quotes: ReadonlyMap<StoreId, QuoteState>, selected: StoreId): RowModel {
+  const on = isOn(p, item);
+  const q = qtyOf(p, item.id);
+  const shop = stores.find((s) => s.id === selected)?.name ?? '';
+  const priceAt = (id: StoreId): number | null | undefined => {
+    const s = quotes.get(id);
+    if (s?.status !== 'ok') return undefined; // not known yet, or couldn't check
+    return s.quote.unavailable.includes(item.id) ? null : s.quote.prices[item.id] ?? null;
+  };
+  const mine = priceAt(selected);
+  const gone = mine === null;
+  const known = stores.map((s) => priceAt(s.id)).filter((x): x is number | null => x !== undefined);
+  const nums = known.filter((x): x is number => x !== null);
+  const least = nums.length ? Math.min(...nums) : null;
+  // No highlight when every app has the same price (or only one app could be checked).
+  const flat = known.length < 2 || known.every((x) => x === known[0]);
+  return {
+    item, on, qty: q,
+    meta: !on ? gt('row.have') : gone ? gt('row.not_on', { store: shop }) : q > 1 ? gt('row.times', { n: q, pack: item.pack_label }) : item.pack_label,
+    price: !on ? '₹0' : mine === undefined ? '—' : gone ? gt('row.missing') : rs(mine * q),
+    missing: gone,
+    across: stores.map((s) => {
+      const x = priceAt(s.id);
+      return {
+        id: s.id, name: s.name,
+        price: x === undefined ? '—' : x === null ? gt('row.none') : rs(x * q),
+        cheapest: !flat && x !== null && x !== undefined && x === least,
+      };
+    }),
+  };
+}
+
+// ─── Cart sheet ───────────────────────────────────────────────────────────────────────────────
+
+/** What the selected app can take: the cart, less what it doesn't sell. */
+export function fillable(list: GroceryList, p: Picks, q: StoreQuote): GroceryItem[] {
+  return inCart(list, p).filter((i) => q.prices[i.id] !== undefined && !q.unavailable.includes(i.id));
+}
+
+/** The "ready" summary from what actually went in: added items, fees, time, and anything left out. */
+export function readyRows(args: {
+  added: readonly GroceryItem[];
+  ranOut: readonly GroceryItem[];
+  notSold: readonly GroceryItem[];
+  quote: StoreQuote;
+  picks: Picks;
+  shop: string;
+}): { a: string; b: string }[] {
+  const { added, ranOut, notSold, quote, picks, shop } = args;
+  const s = storeSum(quote, added, picks);
+  const rows = [
+    { a: plural(added.length), b: rs(s.total) },
+    {
+      a: gt('cart.fees'),
+      b: s.free ? gt('cart.free', { fee: rs(quote.fees.handling_paise) }) : gt('cart.with_delivery', { fee: rs(quote.fees.handling_paise + quote.fees.delivery_paise) }),
+    },
+    { a: gt('cart.arrives'), b: gt('cart.mins', { mins: quote.delivery_mins }) },
+  ];
+  if (notSold.length) rows.push({ a: gt('cart.not_on', { store: shop }), b: notSold.map((x) => x.name).join(', ') });
+  if (ranOut.length) rows.push({ a: gt('cart.ran_out'), b: ranOut.map((x) => x.name).join(', ') });
+  return rows;
+}

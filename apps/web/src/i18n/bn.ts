@@ -8,8 +8,7 @@ export const bn: Catalogue = {
   'nav.back': 'ফিরে যান',
   'nav.skip': 'বাদ দিন',
   'nav.continue': 'এগিয়ে যান',
-  'nav.finish': 'শেষ করুন',
-  'nav.save': 'সেভ করুন',
+  'nav.finish': 'আপনার সপ্তাহের প্ল্যান দেখুন',
   'nav.step': 'ধাপ {n} / {total}',
 
   'goals.title': 'কোন কাজে সাহায্য চান?',
@@ -57,6 +56,7 @@ export const bn: Catalogue = {
   'diet.days.egg': 'কোন কোন দিন ডিম খান না?',
   'diet.days.hint': 'যেদিন শুধু নিরামিষ খান, সেই দিনগুলোতে ট্যাপ করুন। সেদিন মাংস, মাছ বা ডিম থাকবে না। এমন দিন না থাকলে ফাঁকা রাখুন।',
   'diet.days.all': 'সব দিনই বাছা হয়ে গেছে। এর বদলে উপরে ‘নিরামিষ’ বেছে নিন।',
+  'diet.days.only_veg': 'শুধু নিরামিষ: {days}',
 
   'day.mon': 'সোমবার',
   'day.mon.short': 'সোম',
@@ -84,17 +84,10 @@ export const bn: Catalogue = {
   'slots.dinner': 'রাতের খাবার',
   'slots.dinner.hint': 'হালকা, প্রায়ই দুপুরের তরকারি দিয়ে',
 
-  'done.title': 'সব তৈরি',
-  'done.body': 'এই অনুযায়ী আমরা প্ল্যান করব। বদলাতে যেকোনোটিতে ট্যাপ করুন।',
-  'done.budget': 'আপনার সাপ্তাহিক বাজেট',
-  'done.budget.detail': 'জনপ্রতি {amount} · {people}',
-  'done.goals': 'সাহায্য চাই',
-  'done.goals.none': 'বাছা হয়নি',
-  'done.members': 'কতজন খাবেন',
-  'done.per_person': 'জনপ্রতি বাজেট',
-  'done.diet': 'খাদ্যাভ্যাস',
-  'done.diet.veg_days': 'শুধু নিরামিষ: {days}',
-  'done.slots': 'কোন কোন বেলা',
-  'done.continue': 'হোমে যান',
-  'done.saved': 'আপনার উত্তর শুধু এই ফোনেই সেভ করা আছে।',
+  'planning.title': 'আপনার সপ্তাহের প্ল্যান তৈরি হচ্ছে',
+  'planning.meals': 'খাবার বাছাই করছি',
+  'planning.budget': 'বাজেট দেখে নিচ্ছি',
+  'planning.groceries': 'বাজারের হিসাব করছি',
+  'planning.almost': 'প্রায় তৈরি',
+
 };

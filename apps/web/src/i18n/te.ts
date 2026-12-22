@@ -8,8 +8,7 @@ export const te: Catalogue = {
   'nav.back': 'వెనక్కి',
   'nav.skip': 'వదిలేయండి',
   'nav.continue': 'కొనసాగించండి',
-  'nav.finish': 'పూర్తి చేయండి',
-  'nav.save': 'సేవ్ చేయండి',
+  'nav.finish': 'మీ వారం ప్లాన్ చూడండి',
   'nav.step': 'దశ {n} / {total}',
 
   'goals.title': 'మీకు దేనిలో సహాయం కావాలి?',
@@ -57,6 +56,7 @@ export const te: Catalogue = {
   'diet.days.egg': 'ఏ రోజుల్లో గుడ్డు తినరు?',
   'diet.days.hint': 'శాకాహారం మాత్రమే తినే రోజులను నొక్కండి. ఆ రోజుల్లో మాంసం, చేప, గుడ్డు ఉండవు. అలాంటి రోజులు లేకపోతే వదిలేయండి.',
   'diet.days.all': 'అన్ని రోజులూ ఎంచుకున్నారు. బదులుగా పైన ‘శాకాహారం’ ఎంచుకోండి.',
+  'diet.days.only_veg': 'శాకాహారం మాత్రమే: {days}',
 
   'day.mon': 'సోమవారం',
   'day.mon.short': 'సోమ',
@@ -84,17 +84,10 @@ export const te: Catalogue = {
   'slots.dinner': 'రాత్రి భోజనం',
   'slots.dinner.hint': 'తేలికగా, తరచూ మధ్యాహ్నం కూరతో',
 
-  'done.title': 'అంతా సిద్ధం',
-  'done.body': 'దీని ప్రకారమే ప్లాన్ చేస్తాం. మార్చడానికి దేనినైనా నొక్కండి.',
-  'done.budget': 'మీ వారపు బడ్జెట్',
-  'done.budget.detail': 'ఒక్కొక్కరికి {amount} · {people}',
-  'done.goals': 'సహాయం కావాల్సినవి',
-  'done.goals.none': 'ఎంచుకోలేదు',
-  'done.members': 'తినేవారు',
-  'done.per_person': 'ఒక్కొక్కరికి బడ్జెట్',
-  'done.diet': 'ఆహారం',
-  'done.diet.veg_days': 'శాకాహారం మాత్రమే: {days}',
-  'done.slots': 'భోజనాలు',
-  'done.continue': 'హోమ్‌కు వెళ్లండి',
-  'done.saved': 'మీ సమాధానాలు ఈ ఫోన్‌లో మాత్రమే సేవ్ అయ్యాయి.',
+  'planning.title': 'మీ వారం ప్లాన్ సిద్ధమవుతోంది',
+  'planning.meals': 'భోజనాలు ఎంచుకుంటున్నాం',
+  'planning.budget': 'బడ్జెట్ చూస్తున్నాం',
+  'planning.groceries': 'సరుకుల లెక్క వేస్తున్నాం',
+  'planning.almost': 'దాదాపు సిద్ధం',
+
 };

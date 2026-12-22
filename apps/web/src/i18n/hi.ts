@@ -8,8 +8,7 @@ export const hi: Catalogue = {
   'nav.back': 'वापस',
   'nav.skip': 'छोड़ें',
   'nav.continue': 'आगे बढ़ें',
-  'nav.finish': 'पूरा करें',
-  'nav.save': 'सेव करें',
+  'nav.finish': 'अपने हफ़्ते का प्लान देखें',
   'nav.step': 'चरण {n} / {total}',
 
   'goals.title': 'आपको किस काम में मदद चाहिए?',
@@ -57,6 +56,7 @@ export const hi: Catalogue = {
   'diet.days.egg': 'आप किन दिनों में अंडा नहीं खाते?',
   'diet.days.hint': 'जिन दिनों सिर्फ़ वेज खाते हैं, उन पर टैप करें। उन दिनों मांस, मछली या अंडा नहीं होगा। ऐसा कोई दिन न हो तो खाली छोड़ दें।',
   'diet.days.all': 'यह तो हर दिन हो गया। इसकी जगह ऊपर ‘वेज’ चुनें।',
+  'diet.days.only_veg': 'सिर्फ़ वेज: {days}',
 
   'day.mon': 'सोमवार',
   'day.mon.short': 'सोम',
@@ -84,17 +84,10 @@ export const hi: Catalogue = {
   'slots.dinner': 'रात का खाना',
   'slots.dinner.hint': 'हल्का, अक्सर दोपहर की सब्ज़ी के साथ',
 
-  'done.title': 'सब तैयार है',
-  'done.body': 'हम इसी हिसाब से प्लान बनाएंगे। बदलने के लिए किसी पर भी टैप करें।',
-  'done.budget': 'आपका हफ़्ते का बजट',
-  'done.budget.detail': 'प्रति व्यक्ति {amount} · {people}',
-  'done.goals': 'मदद चाहिए',
-  'done.goals.none': 'नहीं चुना',
-  'done.members': 'खाने वाले',
-  'done.per_person': 'प्रति व्यक्ति बजट',
-  'done.diet': 'खान-पान',
-  'done.diet.veg_days': 'सिर्फ़ वेज: {days}',
-  'done.slots': 'खाने',
-  'done.continue': 'होम पर जाएं',
-  'done.saved': 'आपके जवाब सिर्फ़ इसी फ़ोन में सेव हैं।',
+  'planning.title': 'आपके हफ़्ते का प्लान बन रहा है',
+  'planning.meals': 'खाना चुन रहे हैं',
+  'planning.budget': 'बजट देख रहे हैं',
+  'planning.groceries': 'राशन का हिसाब लगा रहे हैं',
+  'planning.almost': 'बस तैयार है',
+
 };

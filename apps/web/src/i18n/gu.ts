@@ -8,8 +8,7 @@ export const gu: Catalogue = {
   'nav.back': 'પાછા',
   'nav.skip': 'છોડો',
   'nav.continue': 'આગળ વધો',
-  'nav.finish': 'પૂરું કરો',
-  'nav.save': 'સેવ કરો',
+  'nav.finish': 'તમારા અઠવાડિયાનો પ્લાન જુઓ',
   'nav.step': 'પગલું {n} / {total}',
 
   'goals.title': 'તમને શેમાં મદદ જોઈએ છે?',
@@ -57,6 +56,7 @@ export const gu: Catalogue = {
   'diet.days.egg': 'તમે કયા દિવસે ઈંડાં નથી ખાતા?',
   'diet.days.hint': 'જે દિવસે ફક્ત શાકાહારી ખાઓ છો તેના પર ટૅપ કરો. તે દિવસે માંસ, માછલી કે ઈંડાં નહીં હોય. એવો દિવસ ન હોય તો ખાલી છોડી દો.',
   'diet.days.all': 'બધા દિવસ પસંદ થઈ ગયા. તેના બદલે ઉપર ‘શાકાહારી’ પસંદ કરો.',
+  'diet.days.only_veg': 'ફક્ત શાકાહારી: {days}',
 
   'day.mon': 'સોમવાર',
   'day.mon.short': 'સોમ',
@@ -84,17 +84,10 @@ export const gu: Catalogue = {
   'slots.dinner': 'રાતનું ભોજન',
   'slots.dinner.hint': 'હળવું, ઘણીવાર બપોરના શાક સાથે',
 
-  'done.title': 'બધું તૈયાર છે',
-  'done.body': 'અમે આ પ્રમાણે પ્લાન કરીશું. બદલવા માટે કોઈ પણ પર ટૅપ કરો.',
-  'done.budget': 'તમારું અઠવાડિયાનું બજેટ',
-  'done.budget.detail': 'વ્યક્તિ દીઠ {amount} · {people}',
-  'done.goals': 'મદદ જોઈએ',
-  'done.goals.none': 'પસંદ નથી કર્યું',
-  'done.members': 'જમનારા',
-  'done.per_person': 'વ્યક્તિ દીઠ બજેટ',
-  'done.diet': 'આહાર',
-  'done.diet.veg_days': 'ફક્ત શાકાહારી: {days}',
-  'done.slots': 'ભોજન',
-  'done.continue': 'હોમ પર જાઓ',
-  'done.saved': 'તમારા જવાબો ફક્ત આ ફોનમાં જ સેવ છે.',
+  'planning.title': 'તમારા અઠવાડિયાનો પ્લાન બની રહ્યો છે',
+  'planning.meals': 'ભોજન પસંદ કરીએ છીએ',
+  'planning.budget': 'બજેટ જોઈએ છીએ',
+  'planning.groceries': 'કરિયાણાનો હિસાબ કરીએ છીએ',
+  'planning.almost': 'લગભગ તૈયાર',
+
 };
