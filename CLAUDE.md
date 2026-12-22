@@ -265,6 +265,8 @@ Week      week_of (Monday, IST), days: Day[7]
   that sabzi on roti, or the leftovers night (which eats it). Not applied to rice-led households,
   where poriyal or thoran with sambar-rice is the meal itself.
 - Lunch and dinner are linked by these rules, so the planner builds whole days, never lone meals.
+- **The web plan (`/plan`) runs this planner** (Dec 2026, `apps/web/src/plan/planner-source.ts`): the week comes from the onboarding
+  answers, swaps are held to `validateDay()` and re-costed as one shopping list, and changed answers plan the week again.
 - How often rice appears depends on the household's cereal regime (see Consumption model). It is a
   weighting with a weekly target, never an exclusion.
 
@@ -294,7 +296,8 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   onboarding** (founder decision, Dec 2026: the question and its Punjab/Haryana/Rajasthan follow-up were
   removed). The planner still supports it, but every onboarded household uses the fallback, and with no cuisines
   either that is always `mixed`.
-- Onboarding asks five things, in order: goals, members, budget, diet, slots (`core/onboarding.ts`).
+- Onboarding asks five things, in order: goals, members, budget, diet, slots (`core/onboarding.ts`), then opens the
+  week. There is no summary page (founder decision, Dec 2026); the plan's pencil reopens the questions, filled in.
   Goals (`budget`, `order_less`, `decide`, `cook`, `groceries`; pick any, skippable) are stored only: the
   planner does not read them yet.
 
@@ -386,6 +389,7 @@ fresh rotis, or says nothing.
 - Whole-spice tadka: × 1.3 per doubling.
 - Ground masala and salt: × 1.5 per doubling.
 - **Hard batch floors, whatever the household size: 90 g dal, 250 g vegetable**, applied per dish.
+  A pulse under 5 g a serving is tempering, not a dal (it once made beans poriyal order 4 kg of beans).
   A one-person household still cooks dal for about four and eats it over two days. Never order 22 g
   of dal. Leftovers from a floor are not yet planned into the next day.
 

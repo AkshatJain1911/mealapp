@@ -8,8 +8,7 @@ export const en = {
   'nav.back': 'Back',
   'nav.skip': 'Skip',
   'nav.continue': 'Continue',
-  'nav.finish': 'Finish',
-  'nav.save': 'Save',
+  'nav.finish': 'See your week’s plan',
   'nav.step': 'Step {n} of {total}',
 
   'goals.title': 'What would you like help with?',
@@ -57,6 +56,7 @@ export const en = {
   'diet.days.egg': 'Which days do you not eat egg?',
   'diet.days.hint': 'Tap the days you eat only veg. We’ll plan no meat, fish or egg on them. Skip this if there are none.',
   'diet.days.all': 'That’s every day. Choose Veg above instead.',
+  'diet.days.only_veg': 'Only veg on {days}',
 
   'day.mon': 'Monday',
   'day.mon.short': 'Mon',
@@ -84,19 +84,11 @@ export const en = {
   'slots.dinner': 'Dinner',
   'slots.dinner.hint': 'Lighter, often using lunch’s sabzi',
 
-  'done.title': 'You’re all set',
-  'done.body': 'This is what we’ll plan around. Tap anything to change it.',
-  'done.budget': 'Your weekly budget',
-  'done.budget.detail': '{amount} each, for {people}',
-  'done.goals': 'Help with',
-  'done.goals.none': 'Not set',
-  'done.members': 'Cooking for',
-  'done.per_person': 'Budget per person',
-  'done.diet': 'Diet',
-  'done.diet.veg_days': 'Only veg on {days}',
-  'done.slots': 'Meals',
-  'done.continue': 'Go to home',
-  'done.saved': 'Your answers are saved on this phone only.',
+  'planning.title': 'Preparing your week’s plan',
+  'planning.meals': 'Choosing your meals',
+  'planning.budget': 'Checking your budget',
+  'planning.groceries': 'Adding up the groceries',
+  'planning.almost': 'Almost ready',
 } as const;
 
 export type MessageKey = keyof typeof en;

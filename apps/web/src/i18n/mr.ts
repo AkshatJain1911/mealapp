@@ -8,8 +8,7 @@ export const mr: Catalogue = {
   'nav.back': 'मागे',
   'nav.skip': 'वगळा',
   'nav.continue': 'पुढे चला',
-  'nav.finish': 'पूर्ण करा',
-  'nav.save': 'सेव्ह करा',
+  'nav.finish': 'तुमच्या आठवड्याचा प्लॅन पहा',
   'nav.step': 'पायरी {n} / {total}',
 
   'goals.title': 'तुम्हाला कशात मदत हवी आहे?',
@@ -57,6 +56,7 @@ export const mr: Catalogue = {
   'diet.days.egg': 'तुम्ही कोणत्या दिवशी अंडी खात नाही?',
   'diet.days.hint': 'ज्या दिवशी फक्त शाकाहारी खाता त्या दिवसांवर टॅप करा. त्या दिवशी मांस, मासे किंवा अंडी नसतील. असा दिवस नसेल तर रिकामं सोडा.',
   'diet.days.all': 'सगळे दिवस निवडले आहेत. त्याऐवजी वर ‘शाकाहारी’ निवडा.',
+  'diet.days.only_veg': 'फक्त शाकाहारी: {days}',
 
   'day.mon': 'सोमवार',
   'day.mon.short': 'सोम',
@@ -84,17 +84,10 @@ export const mr: Catalogue = {
   'slots.dinner': 'रात्रीचं जेवण',
   'slots.dinner.hint': 'हलकं, बऱ्याचदा दुपारच्या भाजीसोबत',
 
-  'done.title': 'सगळं तयार आहे',
-  'done.body': 'आम्ही यानुसार प्लॅन करू. बदलण्यासाठी कशावरही टॅप करा.',
-  'done.budget': 'तुमचं आठवड्याचं बजेट',
-  'done.budget.detail': 'प्रति व्यक्ती {amount} · {people}',
-  'done.goals': 'मदत हवी',
-  'done.goals.none': 'निवडलेलं नाही',
-  'done.members': 'जेवणारे',
-  'done.per_person': 'प्रति व्यक्ती बजेट',
-  'done.diet': 'आहार',
-  'done.diet.veg_days': 'फक्त शाकाहारी: {days}',
-  'done.slots': 'जेवणं',
-  'done.continue': 'होमवर जा',
-  'done.saved': 'तुमची उत्तरं फक्त याच फोनवर सेव्ह आहेत.',
+  'planning.title': 'तुमच्या आठवड्याचा प्लॅन तयार होत आहे',
+  'planning.meals': 'जेवण निवडत आहोत',
+  'planning.budget': 'बजेट पाहत आहोत',
+  'planning.groceries': 'किराण्याचा हिशोब करत आहोत',
+  'planning.almost': 'जवळजवळ तयार',
+
 };

@@ -3,7 +3,7 @@ import { pt } from '@/i18n/plan';
 import { ArrowIcon } from './icons';
 
 /** The week's estimated total against the budget, and the way to the grocery list. */
-export function TotalBar({ total, under }: { total: string; under: string }) {
+export function TotalBar({ total, under, over }: { total: string; under: string; over: boolean }) {
   return (
     <div
       className="box-border flex shrink-0 items-center justify-between gap-3 rounded-t-[30px] bg-white pt-[14px] pr-4 pl-[22px]"
@@ -11,7 +11,7 @@ export function TotalBar({ total, under }: { total: string; under: string }) {
     >
       <div>
         <div className="text-[20px] leading-[1.2] font-extrabold tracking-[-0.7px]">{total}</div>
-        <div className="mt-[2px] text-[13px] font-medium text-[#2C5233]">{under}</div>
+        <div className={`mt-[2px] text-[13px] font-medium ${over ? 'text-[#A8321F]' : 'text-[#2C5233]'}`}>{under}</div>
       </div>
       <Link
         href="/groceries"

@@ -51,8 +51,8 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
       {soak && (
         <div className="flex items-center gap-3 rounded-[24px] bg-[#14140F] py-3 pr-3 pl-[18px] text-[#EFEDE7]">
           <div className="grow">
-            <div className="text-[15px] font-bold">{pt('soak.title', { what: soak })}</div>
-            <div className="mt-[2px] text-[13px] text-[#BDBBB0]">{pt('soak.body')}</div>
+            <div className="text-[15px] font-bold">{pt('soak.title', { what: soak.what })}</div>
+            <div className="mt-[2px] text-[13px] text-[#BDBBB0]">{pt('soak.body', { meals: soak.meals })}</div>
           </div>
           <button type="button" onClick={handlers.onRemind} aria-pressed={reminded} className="h-11 shrink-0 rounded-[22px] border-0 bg-[#B8E0A8] px-4 text-[14px] font-bold text-[#14140F]">
             {pt(reminded ? 'soak.reminded' : 'soak.remind')}

@@ -1,4 +1,4 @@
-import type { Diet, MealSlot, PortionSize, Theme, Week } from '@mealapp/core';
+import type { Diet, Household, MealSlot, Theme, Week } from '@mealapp/core';
 
 export type { Diet, MealSlot, Theme, Week };
 
@@ -20,10 +20,10 @@ export interface PlanDish {
   name: string;
   name_hi: string;
   kind: DishKind;
-  /** Hands-on minutes. PLACEHOLDER from the design file, not measured. */
+  /** Minutes from raw ingredients to plate, pressure-cooking included. For a one-dish meal, its base too. */
   prep_mins: number;
-  /** One sitting for the whole household, in paise. PLACEHOLDER from the design file, not a seed price. */
-  cost_paise: number;
+  /** Mock only: the real plan is costed as one shopping list, not dish by dish. */
+  cost_paise?: number;
   color: string;
   fleck: string;
   shape: PlateShape;
@@ -31,18 +31,25 @@ export interface PlanDish {
   protein: boolean;
   in_season: boolean;
   paneer: boolean;
-  /** The dish already carries curd (kadhi): lunch comes with papad instead of dahi. */
+  /** Mock only: the dish already carries curd (kadhi), so lunch comes with papad instead of dahi. */
   has_curd?: boolean;
-  side?: { name: string; name_hi: string };
+  side?: Side;
 }
 
-/** The lunch base. Decided by the dal (rice) or the sabzi (makki roti with saag), else phulka. */
+export interface Side {
+  id?: string;
+  name: string;
+  name_hi: string;
+}
+
+/** What a plate is served on: rice, phulka, puri, makki roti. */
 export interface PlanBase {
   id: string;
   name: string;
   name_hi: string;
-  /** For the household, one sitting, paise. PLACEHOLDER. */
-  cost_paise: number;
+  prep_mins: number;
+  /** Mock only. */
+  cost_paise?: number;
   rice: boolean;
   color: string;
   fleck: string;
@@ -57,6 +64,8 @@ export type SkipKey = `${number}:${MealSlot}`;
  * `week` is core's Week: meals are core Meals (thali, plate, standalone, leftovers).
  */
 export interface PlanState {
+  /** Who the week was planned for. When the onboarding answers no longer match it, the week is planned again. */
+  household: Household;
   week: Week;
   /** Dishes the user chose. Shuffle keeps them. */
   picks: Readonly<Partial<Record<PickKey, true>>>;
@@ -68,28 +77,69 @@ export interface PlanState {
   spins: number;
 }
 
-export interface PlanHousehold {
-  members: PortionSize[];
-  diet: Diet;
-  /** PLACEHOLDER budget from the design file (₹1,800 a head, ₹5,400 for three). */
-  budget_per_person_weekly_paise: number;
-}
+export type PlanHousehold = Pick<Household, 'members' | 'diet' | 'budget_per_person_weekly_paise'>;
 
-export interface WeekPlan {
-  household: PlanHousehold;
-  state: PlanState;
-}
-
-/** The lunch and dinner of a day, read off core's Meal shapes. */
+/** A day's dishes, read off core's Meal shapes. Meals the household doesn't plan are null. */
 export interface DayDishes {
+  /** The meal dal, sabzi, base and sides belong to: lunch, or dinner for a household that doesn't plan lunch. */
+  main: 'lunch' | 'dinner';
   breakfast: PlanDish | null;
   dal: PlanDish | null;
+  /** The sabzi, or the whole dish when the main meal is a single one that isn't a dal (biryani, pav bhaji). */
   sabzi: PlanDish | null;
+  /** null when the main meal is a dish on its own. */
   base: PlanBase | null;
+  sides: Side[];
   snack: PlanDish | null;
-  /** The dinner dish. When `carry`, this is the lunch sabzi, eaten again with fresh phulka. */
+  /** The dinner after a planned lunch. When `carry`, this is the lunch sabzi, eaten again with a fresh base. */
   dinner: PlanDish | null;
+  dinner_base: PlanBase | null;
   carry: boolean;
+  /** Whether the day still serves its theme: not after a swap away from it, nor when its meal isn't planned. */
+  themed: boolean;
+}
+
+/** An amount to cook with, as bought, in the ingredient's own unit. */
+export interface CookQty {
+  id: string;
+  qty: number;
+  unit: 'g' | 'ml' | 'piece';
+}
+
+interface Named {
+  id: string;
+  name: string;
+  name_hi: string;
+}
+
+export interface CookItem extends Named {
+  mins: number;
+  quantities: CookQty[];
+  /** Cooked now for a later meal today as well. */
+  both: boolean;
+  /** Cooked earlier today: only heated here. */
+  reheat: boolean;
+}
+
+export interface CookMeal {
+  slot: MealSlot;
+  leftovers: boolean;
+  dishes: CookItem[];
+  /** `count` is how many to make, where a piece has a known weight (phulka). */
+  base: (Named & { count: number | null; quantities: CookQty[] }) | null;
+  /** Quantities only for the sides that are cooked. */
+  sides: (Named & { quantities: CookQty[] })[];
+}
+
+/** Everything the cook needs for a day, skipped meals left out. No words: cook-message.ts writes them. */
+export interface CookDay {
+  date: string;
+  people: number;
+  /** A veg day for a household that otherwise eats egg or meat. */
+  vegDay: boolean;
+  meals: CookMeal[];
+  /** To put in water this evening, for tomorrow. */
+  soak: CookQty[];
 }
 
 export interface Alternative {
@@ -111,12 +161,14 @@ export interface ChangeResult {
 }
 
 /**
- * The only thing the plan UI talks to. The mock implements it from the design file's data; the real
- * planner can replace it without touching a component. Every function is pure: state in, state out.
+ * The only thing the plan UI talks to: planner-source.ts (core's planner), or the mock in tests.
+ * Every function is pure: state in, state out.
  */
 export interface PlanSource {
-  getWeekPlan(): WeekPlan;
-  dish(id: string): PlanDish | undefined;
+  /** Plans the week starting on a Monday, leaving out dishes on the "never" list. */
+  makePlan(household: Household, weekOf: string, never?: PlanState['never']): PlanState;
+  /** Whether a plan read from storage can still be shown. */
+  isUsable(state: PlanState): boolean;
   dayDishes(state: PlanState, day: number): DayDishes;
   /** What the swap sheet is swapping (a carried-forward dinner reads as its sabzi, reheated). */
   currentDish(state: PlanState, day: number, slot: SwapSlot): PlanDish | null;
@@ -127,6 +179,10 @@ export interface PlanSource {
   restoreMeal(state: PlanState, day: number, meal: MealSlot): ChangeResult;
   neverSuggest(state: PlanState, day: number, slot: SwapSlot): ChangeResult;
   shuffleDay(state: PlanState, day: number): ChangeResult;
+  /** What to put in water on the evening of this day, and the meals tomorrow it is for. */
+  soakTonight(state: PlanState, day: number): { what: string[]; meals: MealSlot[] } | null;
+  /** The day as the cook needs it: what to make, for whom, and how much of everything. */
+  cookDay(state: PlanState, day: number): CookDay;
   /** The week's cost in paise, skipped meals left out. */
   total(state: PlanState): number;
 }

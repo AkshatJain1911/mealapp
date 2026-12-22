@@ -1,11 +1,11 @@
 /**
- * MOCK DATA, ported from design/weekplan-reference.html. Replace with the real planner via PlanSource.
+ * MOCK DATA, ported from design/weekplan-reference.html. Used by plan.test.ts only: the app runs on planner-source.ts.
  *
  * PLACEHOLDERS, not data: every price, every cooking time and the budget below come from the design
  * file. None is a seed price, a measured time or a real household's budget.
  */
-import type { Meal, Theme } from '@mealapp/core';
-import type { DishKind, PlanBase, PlanDish, PlanHousehold, PlanState, PlateShape } from './types';
+import type { Household, Meal, Theme } from '@mealapp/core';
+import type { DishKind, PlanBase, PlanDish, PlanState, PlateShape } from './types';
 
 type K = 'b' | 'dal' | 'dry' | 'gravy' | 'd' | 's';
 const KIND: Record<K, DishKind> = { b: 'breakfast', dal: 'dal', dry: 'dry', gravy: 'gravy', d: 'dinner', s: 'snack' };
@@ -116,9 +116,9 @@ export const LEFTOVERS_ID = 'leftovers';
 
 /** PLACEHOLDER base costs, for the household, one sitting. */
 export const MOCK_BASES: Readonly<Record<'rice' | 'phulka' | 'makki', PlanBase>> = {
-  rice: { id: 'plain-rice', name: 'rice', name_hi: 'चावल', cost_paise: 3600, rice: true, color: '#FBF9F1', fleck: '#E6E1D0' },
-  makki: { id: 'makki-roti', name: 'makki di roti', name_hi: 'मक्की की रोटी', cost_paise: 6000, rice: false, color: '#EBB93C', fleck: '#C08A20' },
-  phulka: { id: 'phulka', name: 'phulka', name_hi: 'फुल्का', cost_paise: 3200, rice: false, color: '#E9CF9F', fleck: '#B58A52' },
+  rice: { id: 'plain-rice', name: 'rice', name_hi: 'चावल', prep_mins: 5, cost_paise: 3600, rice: true, color: '#FBF9F1', fleck: '#E6E1D0' },
+  makki: { id: 'makki-roti', name: 'makki di roti', name_hi: 'मक्की की रोटी', prep_mins: 15, cost_paise: 6000, rice: false, color: '#EBB93C', fleck: '#C08A20' },
+  phulka: { id: 'phulka', name: 'phulka', name_hi: 'फुल्का', prep_mins: 15, cost_paise: 3200, rice: false, color: '#E9CF9F', fleck: '#B58A52' },
 };
 
 /** PLACEHOLDER costs and times outside the dishes, from the design file. */
@@ -131,12 +131,13 @@ export const MOCK_COSTS = {
   carry_phulka_paise: 3200,
   /** Reheating and fresh phulka for a carried-forward dinner. */
   carry_mins: 12,
-  /** Making the base at lunch. */
-  rice_mins: 5,
-  roti_mins: 15,
 } as const;
 
-export const MOCK_HOUSEHOLD: PlanHousehold = {
+export const MOCK_HOUSEHOLD: Household = {
+  id: 'mock',
+  wa_number: '',
+  slots: ['breakfast', 'lunch', 'snack', 'dinner'],
+  cuisines: [],
   members: ['large', 'medium', 'medium'],
   diet: 'veg',
   budget_per_person_weekly_paise: 180000, // PLACEHOLDER: ₹5,400 for three
@@ -185,6 +186,7 @@ const addDays = (iso: string, n: number): string => {
 
 export function mockInitialState(): PlanState {
   return {
+    household: MOCK_HOUSEHOLD,
     week: {
       week_of: WEEK_OF,
       days: PLAN.map((p, i) => {

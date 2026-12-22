@@ -1,4 +1,3 @@
-import { pt } from '@/i18n/plan';
 import type { LunchModel } from '../view';
 import { SwapIcon } from './icons';
 import { Thali } from './thali';
@@ -14,7 +13,7 @@ export function LunchCard({ day, model, color, onSwap }: {
     <div className="rounded-[30px] py-[18px] pr-4 pl-5" style={{ background: color }}>
       <div className="flex items-center gap-[10px]">
         <div className="min-w-0 flex-1 basis-0">
-          <div className="text-[13px] font-semibold text-[#3F3F36]">{pt('lunch.label', { mins: model.mins })}</div>
+          <div className="text-[13px] font-semibold text-[#3F3F36]">{model.label}</div>
           <div className="mt-2 flex flex-col gap-[6px]">
             {model.items.map((i) => {
               const key = `${day}:${i.slot}`;
@@ -33,7 +32,7 @@ export function LunchCard({ day, model, color, onSwap }: {
               );
             })}
           </div>
-          <div className="mt-[10px] text-[13px] leading-[1.4] text-[#3F3F36]">{model.sides}</div>
+          {model.sides && <div className="mt-[10px] text-[13px] leading-[1.4] text-[#3F3F36]">{model.sides}</div>}
         </div>
         <Thali dishes={model.dishes} size={148} ring animate />
       </div>

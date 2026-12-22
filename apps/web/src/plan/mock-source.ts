@@ -1,10 +1,10 @@
 /**
  * The mock PlanSource: the design file's rules, over core's Week/Meal shapes. Pure functions only.
- * Swap this for the real planner in source.ts.
+ * Kept as the fixture for plan.test.ts; the app uses planner-source.ts.
  */
 import type { Meal, MealSlot } from '@mealapp/core';
 import {
-  LEFTOVERS_ID, MOCK_BASES, MOCK_COSTS, MOCK_DISHES, MOCK_HOUSEHOLD, dinnerMeal, lunchMeal, mockInitialState,
+  LEFTOVERS_ID, MOCK_BASES, MOCK_COSTS, MOCK_DISHES, dinnerMeal, lunchMeal, mockInitialState,
 } from './mock-data';
 import { mealOf, pickKey, skipKey } from './keys';
 import type { Alternative, ChangeResult, DayDishes, PlanBase, PlanDish, PlanSource, PlanState, SwapSlot } from './types';
@@ -46,7 +46,12 @@ function dayDishes(state: PlanState, day: number): DayDishes {
   const dn = meals.dinner;
   // core has no "carried forward" flag: a dinner plate of the lunch sabzi is the same batch, eaten twice.
   const carry = dn?.shape === 'plate' && sabzi !== null && dn.dish_id === sabzi.id;
+  const papad = dal?.has_curd || sabzi?.has_curd;
   return {
+    main: 'lunch',
+    themed: true,
+    sides: [papad ? { name: 'papad', name_hi: 'पापड़' } : { name: 'dahi', name_hi: 'दही' }, { name: 'salad', name_hi: 'सलाद' }],
+    dinner_base: carry ? MOCK_BASES.phulka : null,
     breakfast: soleDish(meals.breakfast),
     dal,
     sabzi,
@@ -66,12 +71,12 @@ function total(state: PlanState): number {
   state.week.days.forEach((_, i) => {
     const d = dayDishes(state, i);
     const off = (m: MealSlot) => state.skipped[skipKey(i, m)] === true;
-    if (!off('breakfast') && d.breakfast) t += d.breakfast.cost_paise;
+    if (!off('breakfast') && d.breakfast) t += (d.breakfast.cost_paise ?? 0);
     if (!off('lunch') && (d.dal || d.sabzi)) {
       t += (d.dal?.cost_paise ?? 0) + (d.sabzi?.cost_paise ?? 0) + (d.base?.cost_paise ?? 0) + MOCK_COSTS.lunch_sides_paise;
     }
-    if (!off('snack') && d.snack) t += d.snack.cost_paise;
-    if (!off('dinner') && d.dinner) t += d.carry ? d.dinner.cost_paise + MOCK_COSTS.carry_phulka_paise : d.dinner.cost_paise;
+    if (!off('snack') && d.snack) t += (d.snack.cost_paise ?? 0);
+    if (!off('dinner') && d.dinner) t += (d.dinner.cost_paise ?? 0) + (d.carry ? MOCK_COSTS.carry_phulka_paise : 0);
   });
   return t;
 }
@@ -194,9 +199,19 @@ function shuffleDay(state: PlanState, day: number): ChangeResult {
   return { state: { ...next, spins: turn }, effect: { type: 'shuffle', keptPicks } };
 }
 
-export const mockPlanSource: PlanSource = {
-  getWeekPlan: () => ({ household: MOCK_HOUSEHOLD, state: mockInitialState() }),
+const SOAKED = new Set(['rajma', 'kala-chana', 'lobia']);
+
+function soakTonight(state: PlanState, day: number): { what: string[]; meals: MealSlot[] } | null {
+  if (day + 1 >= state.week.days.length || state.skipped[skipKey(day + 1, 'lunch')]) return null;
+  const { dal } = dayDishes(state, day + 1);
+  return dal && SOAKED.has(dal.id) ? { what: [dal.name.toLowerCase()], meals: ['lunch'] } : null;
+}
+
+export const mockPlanSource: PlanSource & { dish(id: string): PlanDish | undefined } = {
+  makePlan: mockInitialState,
+  isUsable: () => true,
   dish: (id) => BY_ID.get(id),
+  soakTonight,
   dayDishes,
   currentDish,
   getAlternatives,
@@ -205,5 +220,6 @@ export const mockPlanSource: PlanSource = {
   restoreMeal,
   neverSuggest,
   shuffleDay,
+  cookDay: () => { throw new Error('Not mocked: the cook’s message is tested on the real plan'); },
   total,
 };

@@ -29,14 +29,11 @@ const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 
 /**
  * The household questions live at /onboarding, between the name screen and home (the week plan, /plan).
- * That page comes back here with ?at=name (its back arrow) or ?at=home (finished), and both skip the splash.
+ * Finishing them opens /plan. Their back arrow comes back here with ?at=name, which skips the splash.
  */
 const SETUP_URL = '/onboarding';
 function entryPhase(p: FirstRunProfile): Phase {
-  const at = new URLSearchParams(window.location.search).get('at');
-  if (!p.completed) return 'splash';
-  if (at === 'name') return 'name';
-  return at === 'home' && isSetupDone() ? 'home' : 'splash';
+  return p.completed && new URLSearchParams(window.location.search).get('at') === 'name' ? 'name' : 'splash';
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;

@@ -1,22 +1,32 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useSyncExternalStore } from 'react';
 import { pt } from '@/i18n/plan';
-import { planSource } from '../source';
 import { loadPlan } from '../storage';
-import { useMounted } from '../use-mounted';
+import type { PlanState } from '../types';
+import { useHousehold } from '../use-household';
 import { dayDishes, dayInfo, dinnerText, isSkipped, lunchText, totals } from '../view';
-
-const { household, state: freshPlan } = planSource.getWeekPlan();
 
 /** Placeholder for the grocery list: proves the saved plan is readable here, day by day. */
 export function GroceriesScreen() {
-  return useMounted() ? <Groceries /> : null;
+  const household = useHousehold();
+  // Read again each time the page is shown: Next keeps it mounted while the plan is being changed.
+  const plan = useSyncExternalStore(noSubscription, () => household && loadPlan(household), () => null);
+  const router = useRouter();
+  // Opened directly before any week was planned: the plan screen makes one.
+  const missing = household !== null && plan === null;
+  useEffect(() => {
+    if (missing) router.replace('/plan');
+  }, [missing, router]);
+  return plan && <Groceries plan={plan} />;
 }
 
-function Groceries() {
-  const plan = loadPlan(freshPlan);
-  const { total, under } = totals(plan, household);
+const noSubscription = () => () => {};
+
+function Groceries({ plan }: { plan: PlanState }) {
+  const { total, under, over } = totals(plan, plan.household);
   const line = (day: number, meal: 'breakfast' | 'snack', name: string | undefined) =>
     isSkipped(plan, day, meal) ? `${name ?? ''} (${pt('groceries.skipped')})` : name ?? '';
 
@@ -29,7 +39,7 @@ function Groceries() {
       <p className="mt-2 text-[15px] leading-[1.5] text-[#5A5A50]">{pt('groceries.body')}</p>
       <div className="mt-4 rounded-[26px] bg-white px-5 py-4">
         <div className="text-[20px] leading-[1.2] font-extrabold tracking-[-0.7px]">{total}</div>
-        <div className="mt-[2px] text-[13px] font-medium text-[#2C5233]">{under}</div>
+        <div className={`mt-[2px] text-[13px] font-medium ${over ? 'text-[#A8321F]' : 'text-[#2C5233]'}`}>{under}</div>
       </div>
       <ol className="mt-3 flex list-none flex-col gap-2 p-0">
         {plan.week.days.map((_, n) => {

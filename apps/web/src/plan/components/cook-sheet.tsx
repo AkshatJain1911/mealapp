@@ -1,20 +1,48 @@
 'use client';
 
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { loadCookCatalogue, type CookCatalogue } from '@/i18n/cook';
+import { LANGUAGES, type LanguageCode } from '@/i18n/first-run';
 import { pt } from '@/i18n/plan';
-import type { PlanHousehold, PlanState } from '../types';
-import { cookMenu, dayInfo, whatsappUrl } from '../view';
-import { MiniPlate } from './mini-plate';
+import { loadCookLanguage, saveCookLanguage } from '../cook-language';
+import { cookMessage, whatsappUrl } from '../cook-message';
+import { planSource } from '../source';
+import type { PlanState } from '../types';
+import { dayInfo } from '../view';
 import { CloseButton, Sheet } from './sheet';
-import { Thali } from './thali';
 
-/** The day's menu in Hindi, as the cook gets it, with a button that opens WhatsApp with it as text. */
-export function CookSheet({ plan, day, household, onClose }: {
-  plan: PlanState;
-  day: number;
-  household: PlanHousehold;
-  onClose: () => void;
-}) {
-  const menu = cookMenu(plan, day, household);
+/** WhatsApp's own *bold* and _italic_, drawn the way the cook will see them. */
+function Formatted({ text }: { text: string }) {
+  return text.split(/(\*[^*\n]+\*|_[^_\n]+_)/).map((s, i) => (
+    <Fragment key={i}>{i % 2 === 0 ? s : s.startsWith('*') ? <strong>{s.slice(1, -1)}</strong> : <em>{s.slice(1, -1)}</em>}</Fragment>
+  ));
+}
+
+/** The day's message exactly as the cook gets it, in the language picked here, and a button that opens WhatsApp with it. */
+export function CookSheet({ plan, day, onClose }: { plan: PlanState; day: number; onClose: () => void }) {
+  const [lang, setLang] = useState<LanguageCode>(loadCookLanguage);
+  const [loaded, setLoaded] = useState<{ lang: LanguageCode; catalogue: CookCatalogue } | null>(null);
+  const [failed, setFailed] = useState<LanguageCode | null>(null);
+  const [tries, setTries] = useState(0);
+
+  useEffect(() => {
+    let current = true;
+    loadCookCatalogue(lang).then(
+      (catalogue) => { if (current) { setLoaded({ lang, catalogue }); setFailed(null); } },
+      () => { if (current) setFailed(lang); },
+    );
+    return () => { current = false; };
+  }, [lang, tries]);
+
+  const menu = useMemo(() => planSource.cookDay(plan, day), [plan, day]);
+  // Never offer the last language's text under a newly picked one.
+  const message = loaded?.lang === lang ? cookMessage(menu, lang, loaded.catalogue) : null;
+
+  const pick = (l: LanguageCode) => {
+    setLang(l);
+    saveCookLanguage(l);
+  };
+
   return (
     <Sheet
       label={pt('cook.label')}
@@ -31,37 +59,56 @@ export function CookSheet({ plan, day, household, onClose }: {
             </div>
             <CloseButton onClose={onClose} />
           </div>
-          <div lang="hi" className="wp-scroll mt-[18px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-[28px] bg-white p-5">
-            <div className="text-[22px] leading-[1.35] font-bold">{menu.day}</div>
-            <div className="text-[15px] leading-[1.5] text-[#5A5A50]">{menu.people}</div>
-            <div className="mt-4 flex flex-col gap-[13px]">
-              {menu.rows.map((r) => (
-                <div key={r.slot} className="flex items-center gap-[13px]">
-                  {r.plate.kind === 'thali' ? (
-                    <Thali dishes={r.plate.dishes} size={48} clip />
-                  ) : (
-                    <MiniPlate dish={r.plate.dish} carry={r.plate.carry} size={48} />
-                  )}
-                  <div className="min-w-0">
-                    <div className="text-[14px] leading-[1.4] text-[#5A5A50]">{r.slot}</div>
-                    <div className="text-[18px] leading-[1.4] font-bold">{r.food}</div>
-                  </div>
-                </div>
+          <fieldset className="m-0 mt-4 shrink-0 border-0 p-0">
+            <legend className="sr-only">{pt('cook.language')}</legend>
+            <div className="grid grid-cols-4 gap-2">
+              {LANGUAGES.map((l) => (
+                <label
+                  key={l.code}
+                  className="relative grid h-11 cursor-pointer place-items-center rounded-full bg-white text-[14px] font-bold text-[#14140F] has-checked:bg-[#14140F] has-checked:text-[#EFEDE7] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#14140F]"
+                >
+                  <input
+                    type="radio"
+                    name="cook-language"
+                    value={l.code}
+                    checked={l.code === lang}
+                    onChange={() => pick(l.code)}
+                    aria-label={l.english}
+                    className="absolute inset-0 m-0 cursor-pointer opacity-0"
+                  />
+                  <span lang={l.code} aria-hidden="true">{l.native}</span>
+                </label>
               ))}
             </div>
-            {menu.note && (
-              <div className="mt-4 rounded-[18px] bg-[#DCF0D2] px-4 py-3 text-[15px] leading-[1.5] font-semibold text-[#16301A]">{menu.note}</div>
-            )}
-          </div>
-          <a
-            href={whatsappUrl(menu)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onClose}
-            className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-[#14140F] text-[17px] font-bold text-[#EFEDE7] no-underline"
+          </fieldset>
+          <div
+            className="wp-scroll mt-[14px] h-[420px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-[24px] rounded-tr-[6px] bg-[#DCF0D2] px-[18px] py-4"
+            tabIndex={0}
+            role="region"
+            aria-label={pt('cook.preview')}
           >
-            {pt('cook.send')}
-          </a>
+            {message !== null ? (
+              <p lang={lang} className="m-0 text-[15.5px] leading-[1.55] break-words whitespace-pre-wrap text-[#14140F]"><Formatted text={message} /></p>
+            ) : failed === lang ? (
+              <div role="alert" className="text-[15px] leading-[1.5]">
+                <p className="m-0">{pt('cook.failed')}</p>
+                <button type="button" onClick={() => { setFailed(null); setTries((n) => n + 1); }} className="mt-2 h-11 cursor-pointer rounded-full border-0 bg-white px-5 font-bold text-[#14140F]">{pt('cook.retry')}</button>
+              </div>
+            ) : null}
+          </div>
+          {message !== null ? (
+            <a
+              href={whatsappUrl(message)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onClose}
+              className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-[#14140F] text-[17px] font-bold text-[#EFEDE7] no-underline"
+            >
+              {pt('cook.send')}
+            </a>
+          ) : (
+            <span aria-disabled="true" className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-[#14140F] text-[17px] font-bold text-[#EFEDE7] opacity-40">{pt('cook.send')}</span>
+          )}
         </>
       )}
     </Sheet>

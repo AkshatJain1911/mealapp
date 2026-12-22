@@ -1,6 +1,7 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
+import type { Household } from '@mealapp/core';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useReducer, useRef, useState } from 'react';
@@ -9,20 +10,21 @@ import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { TOAST_MS, initialUi, reducer } from '../reducer';
-import { planSource } from '../source';
-import { clearPlan, loadPlan, savePlan } from '../storage';
-import { useMounted } from '../use-mounted';
+import { clearPlan, loadPlan, newPlan, savePlan } from '../storage';
+import type { PlanState } from '../types';
+import { useHousehold } from '../use-household';
 import { subtitle, totals } from '../view';
+import { dayIndex, istToday } from '../week';
 import { CookSheet } from './cook-sheet';
 import { DayStrip } from './day-strip';
 import { DayView } from './day-view';
 import { PencilIcon } from './icons';
+import { LOADER_MS, PlanningLoader } from './planning-loader';
 import { SwapSheet } from './swap-sheet';
 import { TotalBar } from './total-bar';
 import { UndoToast } from './undo-toast';
 import { WeekView } from './week-view';
 
-const { household, state: freshPlan } = planSource.getWeekPlan();
 /** Below this visible height (an on-screen keyboard is up), searching makes the swap sheet compact. */
 const SHORT_PX = 600;
 
@@ -37,19 +39,36 @@ export function WeekPlanScreen() {
 }
 
 function Screen() {
-  const mounted = useMounted();
+  const household = useHousehold();
   useVisualViewportVars();
   return (
     <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
-      {/* Storage is read on the first client render, so a saved plan never flashes the default one. */}
-      {mounted && <Plan />}
+      {/* New answers (edited from the pencil) are a new household: start again from storage. */}
+      {household && <PlanFor key={JSON.stringify(household)} household={household} />}
     </div>
   );
 }
 
-function Plan() {
+/** The saved plan, or a new one behind the loader, which gets a first paint before planning blocks the page. */
+function PlanFor({ household }: { household: Household }) {
+  const [plan, setPlan] = useState(() => loadPlan(household));
+  useEffect(() => {
+    if (plan) return;
+    const start = Date.now();
+    let timer = window.setTimeout(() => {
+      const made = newPlan(household);
+      timer = window.setTimeout(() => setPlan(made), Math.max(0, LOADER_MS - (Date.now() - start)));
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [plan, household]);
+  if (plan) return <Plan initial={plan} />;
+  return <PlanningLoader />;
+}
+
+function Plan({ initial }: { initial: PlanState }) {
   const router = useRouter();
-  const [s, dispatch] = useReducer(reducer, null, () => initialUi(loadPlan(freshPlan)));
+  const household = initial.household;
+  const [s, dispatch] = useReducer(reducer, null, () => initialUi(initial, dayIndex(initial.week.week_of, istToday())));
   const [name] = useState(() => loadProfile().name.trim());
   const [short, setShort] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
@@ -97,7 +116,7 @@ function Plan() {
   }, []);
 
   const sheetOpen = s.sheet !== null;
-  const { total, under } = totals(s.plan, household);
+  const { total, under, over } = totals(s.plan, household);
   const anim = s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b';
   const isDay = s.view === 'day';
   const close = () => dispatch({ type: 'closeSheet' });
@@ -169,7 +188,7 @@ function Plan() {
           )}
         </div>
 
-        <TotalBar total={total} under={under} />
+        <TotalBar total={total} under={under} over={over} />
       </div>
 
       <UndoToast toast={s.toast} onUndo={() => dispatch({ type: 'undo' })} />
@@ -192,7 +211,7 @@ function Plan() {
             onClose={close}
           />
         )}
-        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} onClose={close} />}
+        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} onClose={close} />}
       </AnimatePresence>
     </div>
   );

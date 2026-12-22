@@ -8,8 +8,7 @@ export const ta: Catalogue = {
   'nav.back': 'பின்செல்',
   'nav.skip': 'தவிர்',
   'nav.continue': 'தொடரவும்',
-  'nav.finish': 'முடிக்கவும்',
-  'nav.save': 'சேமி',
+  'nav.finish': 'உங்கள் வாரத் திட்டம்',
   'nav.step': 'படி {n} / {total}',
 
   'goals.title': 'உங்களுக்கு எதில் உதவி வேண்டும்?',
@@ -57,6 +56,7 @@ export const ta: Catalogue = {
   'diet.days.egg': 'எந்த நாட்களில் முட்டை சாப்பிட மாட்டீர்கள்?',
   'diet.days.hint': 'சைவம் மட்டும் சாப்பிடும் நாட்களைத் தட்டுங்கள். அன்று இறைச்சி, மீன், முட்டை இருக்காது. அப்படி இல்லையென்றால் விட்டுவிடுங்கள்.',
   'diet.days.all': 'எல்லா நாட்களும் தேர்வாகிவிட்டன. பதிலாக மேலே ‘சைவம்’ தேர்வு செய்யுங்கள்.',
+  'diet.days.only_veg': 'சைவம் மட்டும்: {days}',
 
   'day.mon': 'திங்கள்',
   'day.mon.short': 'திங்',
@@ -84,17 +84,10 @@ export const ta: Catalogue = {
   'slots.dinner': 'இரவு உணவு',
   'slots.dinner.hint': 'லேசானது, பெரும்பாலும் மதியக் காய்கறியுடன்',
 
-  'done.title': 'எல்லாம் தயார்',
-  'done.body': 'இதை வைத்தே திட்டமிடுவோம். மாற்ற, எதையும் தட்டுங்கள்.',
-  'done.budget': 'உங்கள் வார பட்ஜெட்',
-  'done.budget.detail': 'ஒருவருக்கு {amount} · {people}',
-  'done.goals': 'உதவி தேவை',
-  'done.goals.none': 'தேர்வு செய்யவில்லை',
-  'done.members': 'சாப்பிடுபவர்கள்',
-  'done.per_person': 'ஒருவருக்கான பட்ஜெட்',
-  'done.diet': 'உணவு முறை',
-  'done.diet.veg_days': 'சைவம் மட்டும்: {days}',
-  'done.slots': 'வேளைகள்',
-  'done.continue': 'முகப்புக்குச் செல்',
-  'done.saved': 'உங்கள் பதில்கள் இந்த போனில் மட்டுமே சேமிக்கப்பட்டுள்ளன.',
+  'planning.title': 'உங்கள் வாரத் திட்டம் தயாராகிறது',
+  'planning.meals': 'உணவுகளைத் தேர்வு செய்கிறோம்',
+  'planning.budget': 'பட்ஜெட்டைப் பார்க்கிறோம்',
+  'planning.groceries': 'மளிகைச் செலவைக் கணக்கிடுகிறோம்',
+  'planning.almost': 'கிட்டத்தட்ட தயார்',
+
 };
