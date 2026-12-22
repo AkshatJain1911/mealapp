@@ -1,0 +1,108 @@
+/**
+ * "Not feeling this?": the choices, in order. Pure.
+ *  a. Swap with another day: trades that keep the planner's rules (plan/trade.ts).
+ *  b. Cook from what's at home ("Made with basics" before anything is bought): alternatives whose
+ *     every ingredient is had.
+ *  c. Something new: other alternatives, with exactly what's missing and its estimated cost.
+ *  (d. Eating out is a button under the list.)
+ * The mood buttons filter all three.
+ */
+import { MOCK_DISHES, LEFTOVERS_ID } from '@/plan/mock-data';
+import { planSource as src } from '@/plan/source';
+import { tradeDays, type Locked } from '@/plan/trade';
+import type { PlanDish, PlanState, SwapSlot } from '@/plan/types';
+import { fitsMood, isBasic, keeps, packCost, type Mood } from './dishes';
+import type { MainSlot } from './model';
+
+export interface TradeChoice {
+  day: number;
+  /** The other day's dish for this meal, which comes to today. */
+  dish: PlanDish;
+}
+
+export interface NewChoice {
+  dish: PlanDish;
+  missing: string[];
+  /** Estimated cost of one pack of each missing item, paise. */
+  cost_paise: number;
+}
+
+export interface Choices {
+  /** What a home or new pick replaces in the plan: the lunch sabzi (else the dal), or the meal's dish. */
+  slot: SwapSlot | null;
+  trade: TradeChoice[];
+  home: PlanDish[];
+  fresh: NewChoice[];
+}
+
+export const LIMIT = 3;
+
+/** Is this ingredient at home? */
+export type Have = (id: string) => boolean;
+
+/**
+ * Before anything is bought, "at home" means this week's list items that keep (staples, masalas),
+ * plus anything unticked as "already have it". After buying, it means what was bought plus those.
+ * Basics (oil, salt, masalas) are always counted as had, as on the grocery list.
+ */
+export function haveFrom(args: {
+  bought: Readonly<Record<string, number>> | null;
+  off: Readonly<Record<string, true>>;
+  listIds: ReadonlySet<string>;
+}): Have {
+  const { bought, off, listIds } = args;
+  return (id) => isBasic(id) || off[id] === true || (bought ? (bought[id] ?? 0) > 0 : listIds.has(id) && keeps(id));
+}
+
+/** With no plan: staples and masalas count as at home, plus "already have it" ticks. */
+export const haveWithoutPlan = (off: Readonly<Record<string, true>>): Have => (id) => isBasic(id) || keeps(id) || off[id] === true;
+
+function split(alts: readonly PlanDish[], have: Have, ingredientsOf: (id: string) => string[], mood: Mood): { home: PlanDish[]; fresh: NewChoice[] } {
+  const home: PlanDish[] = [];
+  const fresh: NewChoice[] = [];
+  for (const dish of alts) {
+    if (!fitsMood(dish, mood)) continue;
+    const ids = ingredientsOf(dish.id);
+    if (ids.length === 0) continue; // no recipe: can't say what it needs
+    const missing = [...new Set(ids.filter((id) => !have(id)))];
+    if (missing.length === 0) {
+      if (home.length < LIMIT) home.push(dish);
+    } else if (fresh.length < LIMIT) {
+      fresh.push({ dish, missing, cost_paise: missing.reduce((n, id) => n + packCost(id), 0) });
+    }
+  }
+  return { home, fresh };
+}
+
+export function swapSlotFor(p: PlanState, day: number, meal: MainSlot): SwapSlot | null {
+  if (meal !== 'lunch') return meal;
+  const d = src.dayDishes(p, day);
+  return d.sabzi ? 'sabzi' : d.dal ? 'dal' : null;
+}
+
+export function choicesFor(a: {
+  plan: PlanState;
+  day: number;
+  meal: MainSlot;
+  locked: Locked;
+  mood: Mood;
+  have: Have;
+  ingredientsOf: (id: string) => string[];
+}): Choices {
+  const { plan, day, meal, mood } = a;
+  const slot = swapSlotFor(plan, day, meal);
+  const trade: TradeChoice[] = [];
+  for (const b of tradeDays(plan, day, meal, day, a.locked)) {
+    const d = src.dayDishes(plan, b);
+    const dish = meal === 'lunch' ? d.sabzi ?? d.dal : d[meal];
+    if (dish && fitsMood(dish, mood)) trade.push({ day: b, dish });
+  }
+  const alts = slot ? src.getAlternatives(plan, day, slot).map((x) => x.dish).filter((x) => x.id !== LEFTOVERS_ID) : [];
+  return { slot, trade, ...split(alts, a.have, a.ingredientsOf, mood) };
+}
+
+/** "Just help me with tonight", with no plan: any dinner dish, never the "never" ones. */
+export function tonightChoices(a: { never: Readonly<Record<string, true>>; mood: Mood; have: Have; ingredientsOf: (id: string) => string[] }): Choices {
+  const pool = MOCK_DISHES.filter((d) => d.kind === 'dinner' && d.id !== LEFTOVERS_ID && !a.never[d.id]);
+  return { slot: 'dinner', trade: [], ...split(pool, a.have, a.ingredientsOf, a.mood) };
+}

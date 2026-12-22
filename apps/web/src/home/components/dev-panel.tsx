@@ -1,0 +1,77 @@
+'use client';
+
+/**
+ * DEVELOPMENT ONLY: set the day, the time and the situation, to see every state of Today. Rendered
+ * only when NODE_ENV is development (DEV in clock.ts), so production builds drop it. Not user-facing,
+ * so its labels are not translated.
+ */
+import { CloseButton, Sheet } from '@/plan/components/sheet';
+import { WEEKDAYS_SHORT } from '@/i18n/plan';
+
+export type Situation = 'bought' | 'order' | 'asked' | 'missing' | 'missed' | 'sunday' | 'noplan' | 'fresh';
+
+const TIMES: readonly [number, string][] = [[8 * 60, 'Morning'], [13 * 60, 'Lunch time'], [19 * 60, 'Evening'], [22 * 60, 'After dinner']];
+const SITUATIONS: readonly [Situation, string][] = [
+  ['bought', 'Groceries bought'],
+  ['order', 'Plan made, not ordered yet'],
+  ['asked', 'Just back from Instamart'],
+  ['missing', 'Something was out of stock'],
+  ['missed', 'Skipped lunch (17:00)'],
+  ['sunday', 'Sunday, time for next week'],
+  ['noplan', 'Back after a break, no plan'],
+  ['fresh', 'Fresh plan, nothing done today'],
+];
+
+const pill = (on: boolean) => ({ background: on ? '#14140F' : '#FFFFFF', color: on ? '#EFEDE7' : '#14140F' });
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSituation, onClose }: {
+  weekday: number;
+  minutes: number;
+  overridden: boolean;
+  onClock: (weekday: number, minutes: number) => void;
+  onReal: () => void;
+  onSituation: (s: Situation) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Sheet label="Dev: try different moments" onClose={onClose} className="flex max-h-[calc(100%-24px)] flex-col rounded-t-[34px] bg-[#EFEDE7] px-5 pt-[22px]" style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
+      {(grab) => (
+        <>
+          <div {...grab} className="flex items-center gap-3">
+            <div className="min-w-0 flex-1 basis-0">
+              <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.7px]">Try different moments</h2>
+              <div className="mt-1 text-[13px] text-[#5A5A50]">Development only. {overridden ? `Clock set to ${WEEKDAYS_SHORT[weekday]} ${hhmm(minutes)}.` : 'Real clock.'}</div>
+            </div>
+            <CloseButton onClose={onClose} />
+          </div>
+          <div className="wp-scroll mt-3 min-h-0 overflow-y-auto">
+            <div className="text-[15px] font-bold">Day</div>
+            <div className="mt-2 grid grid-cols-7 gap-1">
+              {WEEKDAYS_SHORT.map((d, i) => (
+                <button key={d} type="button" aria-pressed={i === weekday} onClick={() => onClock(i, minutes)} className="h-11 rounded-[22px] border-0 text-[13px] font-bold" style={pill(i === weekday)}>{d}</button>
+              ))}
+            </div>
+            <div className="mt-4 text-[15px] font-bold">Time</div>
+            <div className="mt-2 grid grid-cols-2 gap-[7px]">
+              {TIMES.map(([m, label]) => (
+                <button key={m} type="button" aria-pressed={m === minutes} onClick={() => onClock(weekday, m)} className="h-12 rounded-[24px] border-0 text-[14px] font-bold" style={pill(m === minutes)}>{`${label} (${hhmm(m)})`}</button>
+              ))}
+            </div>
+            <label className="mt-2 flex h-12 items-center gap-3 text-[14px] font-semibold">
+              Exact time
+              <input type="time" value={hhmm(minutes)} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) onClock(weekday, h! * 60 + m!); }} className="h-11 rounded-[14px] border-0 bg-white px-3 text-[16px]" />
+            </label>
+            <button type="button" onClick={onReal} className="h-11 rounded-[22px] border-0 bg-white px-4 text-[14px] font-bold">Use the real clock</button>
+            <div className="mt-4 text-[15px] font-bold">What’s going on</div>
+            <div className="mt-2 flex flex-col gap-[7px]">
+              {SITUATIONS.map(([s, label]) => (
+                <button key={s} type="button" onClick={() => onSituation(s)} className="h-[50px] rounded-[25px] border-0 bg-white px-5 text-left text-[14px] font-bold text-[#14140F]">{label}</button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}

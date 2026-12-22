@@ -10,10 +10,12 @@ import { planSource } from '@/plan/source';
 import { useMounted } from '@/plan/use-mounted';
 import { appStore } from '@/store/app-store';
 import { planOf, type AppDoc } from '@/store/doc';
+import { sendToApp } from '@/home/order';
+import { recipeForList } from '@/recipes/use';
 import { useAppDoc } from '@/store/use-app-doc';
 import { buildGroceryList } from '../build-list';
 import { GROUPS } from '../catalog';
-import { fillable, inCart, isOn, qtyOf, rowModel, screenModel, type QuoteState, type StoreRef } from '../compare';
+import { fillable, inCart, isOn, qtyOf, rowModel, screenModel, storeSum, type QuoteState, type StoreRef } from '../compare';
 import { REFERENCE_LIST } from '../reference-list';
 import { shareRows } from '../share';
 import { initialState, reducer, type Action, type GroceryState } from '../state';
@@ -69,7 +71,13 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   const weekPlan = doc.week.plan;
   const never = doc.never;
   const plan = useMemo(() => planOf({ ...doc, week: { ...doc.week, plan: weekPlan }, never }) ?? emptyPlanFor(doc.week.week_of), [weekPlan, never]); // eslint-disable-line react-hooks/exhaustive-deps
-  const list = useMemo(() => (cfg.reference ? REFERENCE_LIST : buildGroceryList(plan, household)), [cfg.reference, plan]);
+  // Bought this week shows as "Already have it"; the household's own recipes replace the app's.
+  const bought = doc.week.order.bought;
+  const recipes = doc.recipes;
+  const list = useMemo(
+    () => (cfg.reference ? REFERENCE_LIST : buildGroceryList(plan, household, undefined, { bought, recipeFor: recipeForList(recipes, household) })),
+    [cfg.reference, plan, bought, recipes],
+  );
   const sig = sigOf(list);
   const providers = useMemo(() => createProviders(cfg, [...list.items, ...list.basics].map((i) => i.id)), [cfg, list]);
   const stores: StoreRef[] = useMemo(() => providers.map((p) => ({ id: p.id, name: p.name })), [providers]);
@@ -188,11 +196,12 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   const sheetOpen = s.sheet !== null;
   const rows = (id: string) => list.items.filter((i) => i.section === id).map((i) => rowModel(i, s.picks, stores, quotes, sel));
   const sample = providers.some((p) => p.sample);
+  const had = (id: string) => byId.get(id)?.have === true;
   const handlers = {
-    onToggle: (id: string) => dispatch({ type: 'toggle', id }),
+    onToggle: (id: string) => dispatch({ type: 'toggle', id, have: had(id) }),
     onMore: (id: string) => dispatch({ type: 'more', id }),
-    onLess: (id: string) => dispatch({ type: 'less', id }),
-    onPlus: (id: string) => dispatch({ type: 'plus', id }),
+    onLess: (id: string) => dispatch({ type: 'less', id, have: had(id) }),
+    onPlus: (id: string) => dispatch({ type: 'plus', id, have: had(id) }),
   };
   const notSold = selQuote?.status === 'ok' ? inCart(list, s.picks).filter((i) => selQuote.quote.prices[i.id] === undefined || selQuote.quote.unavailable.includes(i.id)) : [];
   // Items that ran out during this run are reported as "ran out", not as "not sold".
@@ -320,6 +329,15 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
             picks={s.picks}
             onCancel={() => dispatch({ type: 'closeSheet' })}
             onPay={() => {
+              // Sent to the app, not bought: Today asks whether the order went through.
+              const cart = s.cart!;
+              const added = cart.added.map((id) => byId.get(id)).filter((x) => x !== undefined);
+              if (!cfg.reference && added.length) {
+                const items = Object.fromEntries(added.map((i) => [i.id, i.packs * qtyOf(s.picks, i.id)]));
+                const missing = [...new Set([...cart.ranOut, ...notSold.map((i) => i.id)])];
+                const total = storeSum(selQuote.quote, added, s.picks).total;
+                appStore.update((d) => ({ ...d, week: { ...d.week, order: sendToApp(d.week.order, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString() }) } }));
+              }
               dispatch({ type: 'closeSheet' });
               dispatch({ type: 'toast', text: gt('toast.demo_pay', { store: shop }) });
             }}

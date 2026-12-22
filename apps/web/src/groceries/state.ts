@@ -37,10 +37,10 @@ export interface GroceryState {
 }
 
 export type Action =
-  | { type: 'toggle'; id: string }
+  | { type: 'toggle'; id: string; have?: boolean }
   | { type: 'more'; id: string }
-  | { type: 'less'; id: string }
-  | { type: 'plus'; id: string }
+  | { type: 'less'; id: string; have?: boolean }
+  | { type: 'plus'; id: string; have?: boolean }
   | { type: 'basic'; id: string }
   | { type: 'toLocal' }
   | { type: 'unlocal' }
@@ -74,6 +74,8 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
   const p = s.picks;
   switch (a.type) {
     case 'toggle':
+      // A bought item ("Already have it") is ticked again to buy more; others are unticked when had.
+      if (a.have) return picksWith(s, { again: p.again?.[a.id] ? without(p.again, a.id) : { ...(p.again ?? {}), [a.id]: true } });
       return picksWith(s, { off: p.off[a.id] ? without(p.off, a.id) : { ...p.off, [a.id]: true } });
     case 'more':
       return { ...s, open: s.open === a.id ? null : a.id };
@@ -81,9 +83,11 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
       const q = p.qty[a.id] ?? 1;
       // Below one, the item is unticked: the household has it.
       if (q > 1) return picksWith(s, { qty: q === 2 ? without(p.qty, a.id) : { ...p.qty, [a.id]: q - 1 } });
+      if (a.have) return { ...picksWith(s, { again: without(p.again ?? {}, a.id) }), open: null };
       return { ...picksWith(s, { off: { ...p.off, [a.id]: true } }), open: null };
     }
     case 'plus':
+      if (a.have) return picksWith(s, { qty: { ...p.qty, [a.id]: (p.qty[a.id] ?? 1) + 1 }, again: { ...(p.again ?? {}), [a.id]: true } });
       return picksWith(s, { qty: { ...p.qty, [a.id]: (p.qty[a.id] ?? 1) + 1 }, off: without(p.off, a.id) });
     case 'basic':
       return picksWith(s, { basics: p.basics[a.id] ? without(p.basics, a.id) : { ...p.basics, [a.id]: true } });

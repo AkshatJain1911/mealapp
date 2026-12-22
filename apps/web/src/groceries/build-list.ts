@@ -9,7 +9,7 @@
  * whole packs.
  */
 import { buildCatalogue, cookingFor, seasonOf, type Catalogue, type Day, type Household, type MealSlot, type PortionSize } from '@mealapp/core';
-import { accompaniments, bases, dishes, ingredients, priceSeeds, type Ingredient } from '@mealapp/data';
+import { accompaniments, bases, dishes, ingredients, priceSeeds, type Dish, type DishIngredient, type Ingredient } from '@mealapp/data';
 import { NUMBER_WORDS, gt } from '@/i18n/groceries';
 import { MONTHS_SHORT, WEEKDAYS_EN } from '@/i18n/plan';
 import { planSource } from '@/plan/source';
@@ -135,17 +135,30 @@ const DATASET_ORDER = new Map([...ingredients, ...PLACEHOLDER_INGREDIENTS].map((
 const GROUP_RANK = new Map<string, number>(GROUPS.map((g, k) => [g.id, k]));
 const rankOf = (id: string) => CATALOG_ORDER.get(id) ?? 1000 + (DATASET_ORDER.get(id) ?? 0);
 
-export function buildGroceryList(plan: PlanState, household: { members: readonly PortionSize[] }, cat: Catalogue = CATALOGUE): GroceryList {
+export interface ListOptions {
+  /**
+   * Packs already bought this week, by ingredient (the order status's `bought`). Bought packs are
+   * taken off what the plan needs: an item fully covered is `have`; one the plan now needs more of
+   * (a swap, a recipe) keeps only the packs still to buy.
+   */
+  bought?: Readonly<Record<string, number>>;
+  /** Overrides a dish's ingredients for the household (their own recipe, scaled), per adult serving. */
+  recipeFor?: (dishId: string) => DishIngredient[] | null;
+}
+
+export function buildGroceryList(plan: PlanState, household: { members: readonly PortionSize[] }, cat: Catalogue = CATALOGUE, opts: ListOptions = {}): GroceryList {
+  if (opts.recipeFor) cat = withRecipes(cat, plan, opts.recipeFor);
   const h = householdOf(household.members);
   const days = plan.week.days;
   const dayNames = days.map((d) => weekday(d.date));
-  const totals = new Map<string, { qty: number; uses: Use[] }>();
+  const totals = new Map<string, { qty: number; uses: Use[]; meals: Set<string> }>();
   const usedPlaceholders = new Set<string>();
 
   const add = (id: string, qty: number, use: Use) => {
-    const t = totals.get(id) ?? { qty: 0, uses: [] };
+    const t = totals.get(id) ?? { qty: 0, uses: [], meals: new Set<string>() };
     t.qty += qty;
     t.uses.push(use);
+    use.slots.forEach((s) => t.meals.add(`${use.day}:${s}`));
     totals.set(id, t);
   };
 
@@ -168,11 +181,15 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
   const items: GroceryItem[] = [];
   const basics: GroceryItem[] = [];
   const usedPlaceholderIngredients: string[] = [];
-  for (const [id, { qty, uses }] of totals) {
+  for (const [id, { qty: planned, uses, meals }] of totals) {
     const ing = cat.ingredients.get(id);
     const price = cat.prices.get(id);
-    if (!ing || qty <= 0) continue;
+    if (!ing || planned <= 0) continue;
     const packSize = price?.pack_size ?? ing.typical_pack_size;
+    // What is already bought this week comes off what the plan needs.
+    const boughtQty = (opts.bought?.[id] ?? 0) * packSize;
+    const have = boughtQty > 0 && planned - boughtQty <= 1e-9;
+    const qty = have ? planned : planned - boughtQty;
     const packs = Math.max(1, Math.ceil(qty / packSize - 1e-9)); // float dust must not buy an extra pack
     const d = displayOf(ing);
     const labels = packLabels(d.style, packs, packSize, ing.base_unit);
@@ -184,6 +201,8 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
       note: noteFor(qty, packs, packSize, ing, plan.week.week_of, d.keeps),
       seed_pack_paise: price?.pack_price_paise ?? null,
       placeholder: PLACEHOLDER_ING_IDS.has(id),
+      meals: [...meals],
+      ...(have ? { have: true } : {}),
     };
     (d.section === 'basic' ? basics : items).push(item);
   }
@@ -198,4 +217,23 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     basics,
     placeholders: { dishes: [...usedPlaceholders].sort(), ingredients: usedPlaceholderIngredients.sort() },
   };
+}
+
+/** The catalogue with some dishes' ingredients replaced (the household's own recipes). */
+function withRecipes(cat: Catalogue, plan: PlanState, recipeFor: NonNullable<ListOptions['recipeFor']>): Catalogue {
+  const ids = new Set<string>();
+  for (const d of plan.week.days) for (const m of Object.values(d.meals)) {
+    if (!m) continue;
+    if (m.shape === 'thali') ids.add(m.dal_id).add(m.sabzi_id);
+    else if (m.shape !== 'leftovers') ids.add(m.dish_id);
+  }
+  let changed: Map<string, Dish> | null = null;
+  for (const id of ids) {
+    const own = recipeFor(id);
+    const base = cat.dishes.get(id);
+    if (!own || !base) continue;
+    changed ??= new Map(cat.dishes);
+    changed.set(id, { ...base, ingredients: own });
+  }
+  return changed ? { ...cat, dishes: changed } : cat;
 }

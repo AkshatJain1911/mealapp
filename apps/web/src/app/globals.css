@@ -220,6 +220,60 @@
   }
 }
 
+/* Today (design/home-reference.html). Transform and opacity only. */
+@keyframes hm-in {
+  from {
+    transform: translateY(10px);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes hm-in2 {
+  from {
+    transform: translateY(10px);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes hm-scan {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(400px);
+  }
+}
+
+@layer components {
+  .hm-a {
+    animation: hm-in 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .hm-b {
+    animation: hm-in2 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  .hm-scan {
+    animation: hm-scan 1600ms ease-in-out infinite alternate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hm-a,
+    .hm-b,
+    .hm-scan {
+      animation: none;
+    }
+  }
+}
+
 /* Indian scripts: letter-spacing pulls joined letters apart or together, and tight lines clip the marks
    above and below. Outside any layer, so it wins over the utility classes used for Latin text. */
 :is(:lang(hi), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(kn), :lang(gu)) {

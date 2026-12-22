@@ -110,7 +110,7 @@ const en = {
   'cart.not_on': 'Not on {store}',
   'cart.ran_out': 'Ran out just now', // new
 
-  'toast.demo_pay': 'This is a demo. Nothing was ordered. The real app opens your {store} cart, and you pay there.', // the design said "In the real app, this opens your … cart."
+  'toast.demo_pay': 'This is a demo. Nothing was ordered. The real app opens your {store} cart, and you pay there. Today will ask if it went through.', // the design said "In the real app, this opens your … cart."
   'toast.retry': 'Checking {store} again',
 
   'uses.every_meal': 'almost every meal',

@@ -38,7 +38,7 @@ export interface StoreRef {
 
 export const qtyOf = (p: Picks, id: string): number => p.qty[id] ?? 1;
 export const isOn = (p: Picks, item: GroceryItem): boolean =>
-  item.section === 'basic' ? p.basics[item.id] === true : p.off[item.id] !== true;
+  item.have ? p.again?.[item.id] === true : item.section === 'basic' ? p.basics[item.id] === true : p.off[item.id] !== true;
 
 /** What goes in the cart: ticked items (veg and fruit not, when they go to the sabziwala), and ticked basics. */
 export function inCart(list: GroceryList, p: Picks): GroceryItem[] {

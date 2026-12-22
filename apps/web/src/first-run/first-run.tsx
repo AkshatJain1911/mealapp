@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m, useR
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSetupDone } from '@/app/onboarding/draft-store';
+import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
@@ -28,15 +29,19 @@ const ALL: BowlFill = [true, true, true];
 const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 
 /**
- * The household questions live at /onboarding, between the name screen and home (the week plan, /plan).
- * That page comes back here with ?at=name (its back arrow) or ?at=home (finished), and both skip the splash.
+ * The household questions live at /onboarding, between the name screen and home. That page comes back
+ * here with ?at=name (its back arrow) or ?at=home (finished), and both skip the splash. Finishing
+ * onboarding goes to the week plan (/plan) once, to see the week; after that the app opens on Today.
  */
 const SETUP_URL = '/onboarding';
+/** The splash plays once per page load: coming back to Today from the bottom bar goes straight in. */
+let splashShown = false;
 function entryPhase(p: FirstRunProfile): Phase {
   const at = new URLSearchParams(window.location.search).get('at');
   if (!p.completed) return 'splash';
   if (at === 'name') return 'name';
-  return at === 'home' && isSetupDone() ? 'home' : 'splash';
+  if (isSetupDone() && (at === 'home' || splashShown)) return 'home';
+  return 'splash';
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -51,7 +56,7 @@ export function FirstRun() {
   );
 }
 
-/** Done with first run: the week plan. Restarting onboarding is a dev-only button on /plan. */
+/** Just finished onboarding: the week plan. Restarting onboarding is a dev-only button on /plan. */
 const DONE_ROUTE = '/plan';
 
 function Flow() {
@@ -61,6 +66,8 @@ function Flow() {
   const [quick, setQuick] = useState(false);
   const [profile, setProfile] = useState<FirstRunProfile>(EMPTY_PROFILE);
   const [filled, setFilled] = useState(0);
+  /** Onboarding just finished (?at=home): show the week once instead of Today. */
+  const [toPlan, setToPlan] = useState(false);
   const timers = useRef<number[]>([]);
   useVisualViewportVars();
 
@@ -72,6 +79,7 @@ function Flow() {
     const p = loadProfile();
     setProfile(p);
     const entry = entryPhase(p);
+    setToPlan(new URLSearchParams(window.location.search).get('at') === 'home');
     setQuick(p.completed);
     setFilled(entry === 'name' ? 1 : p.completed ? (isSetupDone() ? 3 : 2) : 0);
     setPhase(entry);
@@ -97,8 +105,12 @@ function Flow() {
   }, [router]);
 
   useEffect(() => {
-    if (phase === 'home') router.replace(DONE_ROUTE);
-  }, [phase, router]);
+    if (phase !== 'home') return;
+    splashShown = true;
+    // Next keeps this route mounted: on the next visit the layout effect above runs again and, with
+    // no ?at=home in the URL, clears toPlan, so Today shows.
+    if (toPlan) router.replace(DONE_ROUTE);
+  }, [phase, toPlan, router]);
 
   // Browser chrome follows the screen: mint while the splash is up.
   useEffect(() => {
@@ -114,6 +126,9 @@ function Flow() {
     setFilled((n) => Math.max(n, 1));
     setPhase('features');
   };
+  // Today, with its bottom bar (never during the splash or onboarding).
+  if (phase === 'home' && !toPlan) return <HomeScreen />;
+
   const continueFromName = () => {
     const done: FirstRunProfile = { ...profile, name: profile.name.trim(), completed: true };
     saveProfile(done);

@@ -63,7 +63,7 @@ const B: readonly Row[] = [
 const item = (r: Row): GroceryItem => ({
   id: `ref:${r[0]}`, name: r[1], name_hi: r[2], section: r[3], icon: r[9], tint: tintOf(r[3]), unit: 'g',
   need: 1, pack_size: 1, packs: 1, pack_label: r[4], pack_label_hi: r[5], uses: r[7], note: r[8],
-  seed_pack_paise: null, placeholder: false,
+  seed_pack_paise: null, placeholder: false, meals: [],
 });
 
 /** Reference prices by item id, for the mock stores in reference mode. */

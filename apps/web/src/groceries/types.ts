@@ -28,6 +28,10 @@ export interface GroceryItem {
   seed_pack_paise: number | null;
   /** The ingredient is a placeholder (not in packages/data yet). */
   placeholder: boolean;
+  /** Meals that use it, as `${day}:${slot}` (a carried-forward sabzi lists lunch and dinner). */
+  meals: string[];
+  /** Already bought this week, enough for what the plan needs now: shown as "Already have it". */
+  have?: boolean;
 }
 
 export interface GroceryList {
