@@ -8,6 +8,7 @@ import {
 } from '@mealapp/core';
 import { savedLanguage } from '@/first-run/storage';
 import { LanguageContext, useI18n } from '@/i18n/use-i18n';
+import { goBack, startSetup } from '@/nav/nav';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
 import { Summary } from './summary';
@@ -23,9 +24,13 @@ function screenFor(requested: string | null, d: OnboardingDraft): Screen {
   return step && canVisitStep(d, step) ? step : (nextOnboardingStep(d) ?? 'done');
 }
 
-// Each step is a history entry, so Android's back button walks back through the questions.
+/**
+ * Each step is a history entry, so Android's back button walks back through the questions. Opened
+ * from the plan (?from=plan, to change an answer) it stays one entry: Back returns to the plan.
+ */
+const fromPlan = () => new URLSearchParams(window.location.search).get('from') === 'plan';
 const go = (screen: Screen, how: 'pushState' | 'replaceState' = 'pushState', editing = false) =>
-  window.history[how](null, '', `?step=${screen}${editing ? '&edit=1' : ''}`);
+  window.history[fromPlan() ? 'replaceState' : how](null, '', `?step=${screen}${editing ? '&edit=1' : ''}${fromPlan() ? '&from=plan' : ''}`);
 
 export function OnboardingShell({ children }: { children?: React.ReactNode }) {
   const { lang } = useI18n();
@@ -64,8 +69,9 @@ function Questions() {
     return (
       <OnboardingShell>
         <div ref={main}>
-          <TopBar total={TOTAL} onBack={() => go('slots', 'replaceState')} />
-          <Summary draft={draft} onEdit={(step) => go(step, 'pushState', true)} onContinue={() => router.push('/?at=home')} />
+          <TopBar total={TOTAL} onBack={() => (fromPlan() ? goBack(router, '/plan') : go('slots', 'replaceState'))} />
+          {/* First time: the week's setup starts at the plan. From the plan: back to it. */}
+          <Summary draft={draft} onEdit={(step) => go(step, 'pushState', true)} onContinue={() => (fromPlan() ? goBack(router, '/plan') : startSetup(router))} />
         </div>
       </OnboardingShell>
     );

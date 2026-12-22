@@ -5,7 +5,7 @@ import type { PlanState } from '@/plan/types';
 import { NO_ORDER, emptyWeek, type Order } from '@/store/doc';
 import { choicesFor, haveFrom, haveWithoutPlan, tonightChoices } from './choices';
 import { appSteps, catalogueIngredients, fitsMood, spoils } from './dishes';
-import { keepNote, mealView, missedFact, nextMeal, pickTask, restTiles, tomorrowText, type TaskFacts } from './model';
+import { keepNote, mealView, missedFact, nextMeal, pickTask, restTiles, tomorrowShort, doorsText, type TaskFacts } from './model';
 import { confirmBought, haveEverything, notYet, sendToApp } from './order';
 import { PLACEHOLDER_STEPS } from './steps/placeholder-steps';
 import { REFERENCE_STEPS } from './steps/reference-steps';
@@ -77,9 +77,17 @@ describe('the meal card', () => {
   });
 
   it('tomorrow: lunch during the day, breakfast after dinner, nothing on Sunday', () => {
-    expect(tomorrowText(week, WED, false)).toBe('Paneer bhurji and phulka for lunch');
-    expect(tomorrowText(week, WED, true)).toBe('Rava upma for breakfast');
-    expect(tomorrowText(week, SUN, false)).toBeNull();
+    expect(tomorrowShort(week, WED, false)).toBe('paneer bhurji');
+    expect(tomorrowShort(week, WED, true)).toBe('rava upma');
+    expect(tomorrowShort(week, SUN, false)).toBeNull();
+  });
+
+  it('the Your week and Groceries cards: tomorrow, and what is left to get', () => {
+    expect(doorsText(week, WED, false, 32, 0)).toEqual({ week: 'Tomorrow: paneer bhurji', shop: '32 items to get' });
+    expect(doorsText(week, WED, true, 1, 0)).toEqual({ week: 'Tomorrow: rava upma', shop: '1 item to get' });
+    expect(doorsText(week, WED, false, 0, 0).shop).toBe('All bought');
+    // A new pick's items come first; Sunday has no tomorrow.
+    expect(doorsText(week, SUN, false, 0, 2)).toEqual({ week: 'See or change it', shop: '2 items to get' });
   });
 });
 

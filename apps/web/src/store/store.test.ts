@@ -242,3 +242,62 @@ describe('planning from today', () => {
     expect(planFromToday(fresh, 2, 22 * 60).week.days[2]!.meals).toEqual({});
   });
 });
+
+describe('setup step (week.setup)', () => {
+  const saved = (doc: unknown) => {
+    const ls = new FakeStorage();
+    ls.setItem(DOC_KEY, JSON.stringify(doc));
+    return ls;
+  };
+  /** A v2 document saved before the setup step existed. */
+  const legacy = (plan: boolean) => {
+    const d = emptyDoc(THIS_MONDAY);
+    const { setup: _, ...week } = { ...d.week, plan: plan ? freshFor(THIS_MONDAY) : null };
+    void _;
+    return { ...d, week };
+  };
+
+  it('a first-time household starts at the plan', () => {
+    expect(storeOn(new FakeStorage()).getDoc().week.setup).toBe('plan');
+  });
+
+  it('people who already have a saved plan count as finished', () => {
+    const doc = storeOn(saved(legacy(true))).getDoc();
+    expect(doc.week.setup).toBe('done');
+    expect(doc.week.plan).not.toBeNull();
+  });
+
+  it('a saved document with no plan and no step: not started (home offers to plan)', () => {
+    expect(storeOn(saved(legacy(false))).getDoc().week.setup).toBeNull();
+  });
+
+  it('a v1 plan counts as finished too', () => {
+    const ls = new FakeStorage();
+    ls.setItem(V1_PLAN_KEY, v1Data().planJson);
+    expect(storeOn(ls).getDoc().week.setup).toBe('done');
+  });
+
+  it('the step is saved and read back, so closing the app halfway loses nothing', () => {
+    const ls = new FakeStorage();
+    const a = storeOn(ls);
+    a.update((d) => withPlan(d, freshFor(THIS_MONDAY)));
+    a.update((d) => ({ ...d, week: { ...d.week, setup: 'groceries' } }));
+    expect(storeOn(ls).getDoc().week.setup).toBe('groceries');
+  });
+
+  it('a new week straight after the last starts setup again, at the new plan; after a break nothing is started', () => {
+    const last = { ...withPlan(emptyDoc('2026-12-14'), freshFor('2026-12-14')) };
+    last.week = { ...last.week, setup: 'done' };
+    const next = storeOn(saved(last)).getDoc();
+    expect(next.week.setup).toBe('plan');
+    expect(next.week.plan).not.toBeNull();
+    const later = storeOn(saved(last), '2026-12-28').getDoc();
+    expect(later.week.setup).toBeNull();
+    expect(later.week.plan).toBeNull();
+  });
+
+  it('a bad step value falls back by whether there is a plan', () => {
+    const d = withPlan(emptyDoc(THIS_MONDAY), freshFor(THIS_MONDAY));
+    expect(storeOn(saved({ ...d, week: { ...d.week, setup: 'sideways' } })).getDoc().week.setup).toBe('done');
+  });
+});

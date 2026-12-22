@@ -3,6 +3,7 @@ import {
   Inter, Noto_Sans_Bengali, Noto_Sans_Devanagari, Noto_Sans_Gujarati, Noto_Sans_Kannada, Noto_Sans_Tamil, Noto_Sans_Telugu,
 } from 'next/font/google';
 import { t } from '@/i18n';
+import { BackGuard } from '@/nav/back-guard';
 import './globals.css';
 
 const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
@@ -27,7 +28,10 @@ export const viewport: Viewport = { themeColor: '#efede7', viewportFit: 'cover',
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={`${fontVars} antialiased`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        <BackGuard />
+      </body>
     </html>
   );
 }

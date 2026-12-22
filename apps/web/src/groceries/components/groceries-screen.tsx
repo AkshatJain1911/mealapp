@@ -1,10 +1,13 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gt } from '@/i18n/groceries';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
-import { BottomBar } from '@/nav/bottom-bar';
+import { BackArrow } from '@/nav/back-arrow';
+import { PLAN_SETUP, inSetup } from '@/nav/flow';
+import { finishSetup, goBack, markStep, setFlash, tagSetupUrl } from '@/nav/nav';
 import { emptyPlanFor } from '@/plan/from-today';
 import { planSource } from '@/plan/source';
 import { useMounted } from '@/plan/use-mounted';
@@ -15,7 +18,7 @@ import { recipeForList } from '@/recipes/use';
 import { useAppDoc } from '@/store/use-app-doc';
 import { buildGroceryList } from '../build-list';
 import { GROUPS } from '../catalog';
-import { fillable, inCart, isOn, qtyOf, rowModel, screenModel, storeSum, type QuoteState, type StoreRef } from '../compare';
+import { allBought, fillable, inCart, isOn, qtyOf, rowModel, screenModel, storeSum, type QuoteState, type StoreRef } from '../compare';
 import { REFERENCE_LIST } from '../reference-list';
 import { shareRows } from '../share';
 import { initialState, reducer, type Action, type GroceryState } from '../state';
@@ -65,8 +68,19 @@ function Groceries() {
 /**
  * The list follows the shared plan; ticks, quantities and the chosen app are saved in the shared
  * store, so Today sees them too. `?list=reference` (the design's list) neither reads nor writes them.
+ *
+ * Two versions (nav/flow.ts). During setup: back to the plan, and "I'll order later" under the order
+ * button; ordering or "later" finishes setup and opens home. After setup, opened from home: back to
+ * home; only what is still needed is priced and ordered, and when everything is bought it says so.
  */
 function GroceriesBody({ doc }: { doc: AppDoc }) {
+  const router = useRouter();
+  const setup = inSetup(doc);
+  // On each visit (Next re-runs effects when it shows this route again).
+  useEffect(() => {
+    tagSetupUrl(setup);
+    if (setup) markStep('groceries');
+  }, [setup]);
   const [cfg] = useState<GroceryConfig>(() => groceryConfig(window.location.search));
   const weekPlan = doc.week.plan;
   const never = doc.never;
@@ -138,6 +152,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
   const budget = household.budget_per_person_weekly_paise * household.members.length;
   const model = screenModel({ list, picks: s.picks, stores, quotes, selected: s.store, budget_paise: budget, firstLoadDone: s.firstLoadDone });
+  // After setup, with every item bought (and nothing ticked again): no prices, no order button.
+  const done = !setup && !cfg.reference && allBought(list, s.picks);
   const sel = model.sel;
   const shop = stores.find((x) => x.id === sel)!.name;
   const selQuote = quotes.get(sel);
@@ -216,10 +232,13 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
       <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
         <div className={`gr-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className="px-5 pt-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[15px] font-semibold text-[#5A5A50]">{gt('title', { range: list.label })}</div>
-                {sample && <div className="mt-px text-[11px] font-semibold text-[#8A887C]">{gt('sample')}</div>}
+            <div className="flex items-center justify-between gap-2">
+              {setup
+                ? <BackArrow label={gt('back')} onClick={() => goBack(router, PLAN_SETUP)} />
+                : <BackArrow label={gt('back.home')} onClick={() => goBack(router, '/')} />}
+              <div className="min-w-0 text-center">
+                <div className="text-[15px] font-bold">{gt('title', { range: list.label })}</div>
+                {sample && !done && <div className="mt-px text-[11px] font-semibold text-[#8A887C]">{gt('sample')}</div>}
               </div>
               <button
                 type="button"
@@ -232,17 +251,19 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
                 </svg>
               </button>
             </div>
-            <h1 className="mt-2 mb-0 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{model.head}</h1>
-            <p className="mt-[6px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{model.sub}</p>
+            <h1 className="mt-4 mb-0 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{done ? gt('head.all_bought') : model.head}</h1>
+            <p className="mt-[6px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{done ? gt('sub.all_bought') : model.sub}</p>
           </div>
 
-          <StorePicker cards={model.cards} onPick={(store) => dispatch({ type: 'pick', store })} onRetry={(id) => retry(id)} />
+          {done ? <div className="h-4" /> : <StorePicker cards={model.cards} onPick={(store) => dispatch({ type: 'pick', store })} onRetry={(id) => retry(id)} />}
 
-          <div className="px-5 pb-7">
-            <div className="flex items-center justify-between gap-[10px] px-[2px] pt-[2px] text-[13px] font-medium text-[#5A5A50]">
-              <span>{gt('untick')}</span>
-              <span>{model.eta}</span>
-            </div>
+          <div className="px-5" style={{ paddingBottom: done ? 'calc(28px + env(safe-area-inset-bottom))' : 28 }}>
+            {!done && (
+              <div className="flex items-center justify-between gap-[10px] px-[2px] pt-[2px] text-[13px] font-medium text-[#5A5A50]">
+                <span>{gt('untick')}</span>
+                <span>{model.eta}</span>
+              </div>
+            )}
 
             {GROUPS.map((g) => {
               const r = rows(g.id);
@@ -271,7 +292,12 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
           </div>
         </div>
 
-        <div className="box-border flex h-20 shrink-0 items-center justify-between gap-[10px] rounded-t-[30px] bg-white pt-3 pr-[14px] pb-[10px] pl-5">
+        {!done && (
+        <div
+          className="box-border shrink-0 rounded-t-[30px] bg-white pt-[14px] pr-[14px] pl-5"
+          style={{ paddingBottom: `calc(${setup ? 10 : 22}px + env(safe-area-inset-bottom))` }}
+        >
+        <div className="flex items-center justify-between gap-[10px]">
           <div className="min-w-0">
             <div className="text-[21px] leading-[1.2] font-extrabold tracking-[-0.8px]">
               {model.me ? <Money paise={model.total} /> : '₹—'}
@@ -292,16 +318,26 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
             type="button"
             onClick={onOrder}
             disabled={!model.canOrder}
-            className="gr-t h-[54px] shrink-0 rounded-[27px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-[#EFEDE7]"
+            className="gr-t h-[60px] shrink-0 rounded-[30px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-[#EFEDE7]"
             style={{ background: model.canOrder ? '#14140F' : '#8A887C' }}
           >
             {model.orderText}
           </button>
         </div>
-        <BottomBar active="groceries" joined />
+        {setup && !cfg.reference && (
+          <button
+            type="button"
+            onClick={() => finishSetup(router)}
+            className="mt-1 mr-[6px] flex h-11 w-[calc(100%-6px)] items-center justify-center border-0 bg-transparent text-[15px] font-bold text-[#14140F]"
+          >
+            {gt('later')}
+          </button>
+        )}
+        </div>
+        )}
       </div>
 
-      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: 'calc(168px + env(safe-area-inset-bottom))' }}>
+      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 134}px + env(safe-area-inset-bottom))` }}>
         {s.toast && (
           <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-[#14140F] px-5 py-2 text-[14px] leading-[1.35] font-semibold text-[#EFEDE7]">
             {s.toast.text}
@@ -329,17 +365,29 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
             picks={s.picks}
             onCancel={() => dispatch({ type: 'closeSheet' })}
             onPay={() => {
-              // Sent to the app, not bought: Today asks whether the order went through.
+              // Sent to the app, not bought: home asks whether the order went through.
               const cart = s.cart!;
               const added = cart.added.map((id) => byId.get(id)).filter((x) => x !== undefined);
-              if (!cfg.reference && added.length) {
+              const send = (d: AppDoc): AppDoc => {
+                if (!added.length) return d;
                 const items = Object.fromEntries(added.map((i) => [i.id, i.packs * qtyOf(s.picks, i.id)]));
                 const missing = [...new Set([...cart.ranOut, ...notSold.map((i) => i.id)])];
                 const total = storeSum(selQuote.quote, added, s.picks).total;
-                appStore.update((d) => ({ ...d, week: { ...d.week, order: sendToApp(d.week.order, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString() }) } }));
-              }
+                return { ...d, week: { ...d.week, order: sendToApp(d.week.order, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString() }) } };
+              };
               dispatch({ type: 'closeSheet' });
-              dispatch({ type: 'toast', text: gt('toast.demo_pay', { store: shop }) });
+              if (cfg.reference) {
+                dispatch({ type: 'toast', text: gt('toast.demo_pay', { store: shop }) });
+                return;
+              }
+              // The demo note is shown on home, which opens next.
+              setFlash(gt('toast.demo_pay', { store: shop }));
+              if (setup) {
+                finishSetup(router, send);
+              } else {
+                appStore.update(send);
+                goBack(router, '/');
+              }
             }}
           />
         )}

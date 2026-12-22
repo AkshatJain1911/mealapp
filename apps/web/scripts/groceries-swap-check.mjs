@@ -1,5 +1,5 @@
 // End-to-end check that the grocery list follows the plan, using the installed Chrome.
-// Opens /plan, goes to /groceries, goes Back, swaps Monday's aloo methi for gajar matar, and checks
+// Opens /plan (setup), goes to /groceries, goes back with the arrow, swaps Monday's aloo methi for gajar matar, and checks
 // that /groceries changed (methi gone, more carrots) and that the plan kept the swap.
 // Usage: node scripts/groceries-swap-check.mjs [baseUrl]   (dev server on :3001 by default)
 import { chromium } from 'playwright-core';
@@ -33,22 +33,23 @@ try {
   await page.getByRole('heading', { level: 1 }).waitFor();
 
   await page.getByRole('link', { name: /See groceries/ }).click();
-  await page.waitForURL('**/groceries');
+  await page.waitForURL('**/groceries**');
   const before = await rows(page);
   console.log(`before: ${before.length} rows`);
   const methi = before.find((r) => /^Methi\d/.test(r));
   const carrotsBefore = before.find((r) => /^Carrots\d/.test(r));
   if (!methi) fail('the default week should need methi (aloo methi on Monday)');
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Week' }).click();
-  await page.waitForURL('**/plan');
+  // During setup the groceries' back arrow returns to the plan.
+  await page.getByRole('button', { name: 'Back to your week' }).click();
+  await page.waitForURL('**/plan**');
   await page.getByRole('button', { name: 'Aloo methi', exact: true }).click();
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: /^Gajar matar/ }).click();
   await page.getByRole('button', { name: 'Gajar matar', exact: true }).waitFor();
 
   await page.getByRole('link', { name: /See groceries/ }).click();
-  await page.waitForURL('**/groceries');
+  await page.waitForURL('**/groceries**');
   const after = await rows(page);
   console.log(`after: ${after.length} rows`);
   const carrotsAfter = after.find((r) => /^Carrots\d/.test(r));
@@ -58,9 +59,9 @@ try {
   const changed = after.filter((r) => !before.includes(r)).concat(before.filter((r) => !after.includes(r)).map((r) => `gone: ${r}`));
   console.log(`changed:\n  ${changed.join('\n  ')}`);
 
-  // The Week tab returns to the plan with the swap still there.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Week' }).click();
-  await page.waitForURL('**/plan');
+  // Back to the plan, with the swap still there.
+  await page.getByRole('button', { name: 'Back to your week' }).click();
+  await page.waitForURL('**/plan**');
   if (!(await page.getByRole('button', { name: 'Gajar matar', exact: true }).isVisible())) fail('the plan lost the swap');
 
   // A fresh load of /groceries reads the saved plan too.

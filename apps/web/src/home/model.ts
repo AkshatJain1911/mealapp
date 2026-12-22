@@ -3,7 +3,7 @@
  */
 import type { MealSlot } from '@mealapp/core';
 import { MEAL_TIMES } from '@/clock/meal-times';
-import { ht } from '@/i18n/home';
+import { ht, itemsText } from '@/i18n/home';
 import { WEEKDAYS_EN } from '@/i18n/plan';
 import { MOCK_COSTS } from '@/plan/mock-data';
 import { skipKey } from '@/plan/keys';
@@ -128,16 +128,25 @@ export function restTiles(p: PlanState, day: number, shown: MealSlot | null, now
   });
 }
 
-/** "Paneer bhurji and phulka for lunch", or tomorrow's breakfast after dinner. Null on the last day. */
-export function tomorrowText(p: PlanState, day: number, night: boolean): string | null {
+/** For the "Your week" card: tomorrow's main food, short ("rava upma" at night, else the lunch dishes). */
+export function tomorrowShort(p: PlanState, day: number, night: boolean): string | null {
   const t = day + 1;
   if (t >= p.week.days.length) return null;
   const d = src.dayDishes(p, t);
-  if (night && d.breakfast && !p.skipped[skipKey(t, 'breakfast')]) return ht('tomorrow.breakfast', { food: d.breakfast.name });
-  if (!(d.dal || d.sabzi) || p.skipped[skipKey(t, 'lunch')]) return d.breakfast ? ht('tomorrow.breakfast', { food: d.breakfast.name }) : null;
-  const names = [d.dal?.name, d.sabzi?.name].filter((x): x is string => !!x).map((n, i) => (i ? lower(n) : n));
-  const food = names.length === 2 ? `${names[0]}, ${names[1]} and ${d.base?.name ?? 'phulka'}` : `${names[0]} and ${d.base?.name ?? 'phulka'}`;
-  return ht('tomorrow.lunch', { food });
+  const breakfast = d.breakfast && !p.skipped[skipKey(t, 'breakfast')] ? lower(d.breakfast.name) : null;
+  if (night && breakfast) return breakfast;
+  if (!(d.dal || d.sabzi) || p.skipped[skipKey(t, 'lunch')]) return breakfast;
+  return [d.dal?.name, d.sabzi?.name].filter((x): x is string => !!x).map(lower).join(' and ');
+}
+
+/** The two cards at the bottom of home. `toGet`: items still to buy (or that a new pick needs). */
+export function doorsText(p: PlanState, day: number, night: boolean, toGet: number, needs: number): { week: string; shop: string } {
+  const food = tomorrowShort(p, day, night);
+  const n = needs || toGet;
+  return {
+    week: food ? ht('doors.tomorrow', { food }) : ht('doors.see'),
+    shop: n ? ht('doors.to_get', { n: itemsText(n) }) : ht('doors.all_bought'),
+  };
 }
 
 // ─── Tasks: at most one, by priority ────────────────────────────────────────────────────────────

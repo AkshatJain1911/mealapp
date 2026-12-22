@@ -39,11 +39,12 @@ try {
     localStorage.setItem('mealapp.onboarding.v1', d);
     localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 2, minutes: 19 * 60 }));
   }, [PROFILE, DRAFT]);
-  // A first-time user lands on /plan, which makes the week.
+  // A first-time user lands on /plan, which makes the week; then setup is done ("I'll order later").
   await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { level: 1 }).waitFor();
+  await page.getByRole('link', { name: /See groceries/ }).click();
+  await page.getByRole('button', { name: 'I’ll order later' }).click();
   await page.goto(base, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('navigation', { name: 'Main' }).waitFor();
+  await page.getByRole('link', { name: /^Your week/ }).waitFor();
   await page.waitForTimeout(400);
   if (await page.getByRole('button', { name: 'We ate it' }).count()) await page.getByRole('button', { name: 'We ate it' }).click();
 
@@ -143,7 +144,7 @@ try {
   await page.getByRole('button', { name: 'Close' }).last().click();
 
   // /plan: the swap sheet's recipe button
-  await page.getByRole('link', { name: 'Week' }).click();
+  await page.getByRole('link', { name: /^Your week/ }).click();
   await page.waitForURL('**/plan');
   await page.getByRole('button').filter({ hasText: /khichdi/i }).first().click();
   await page.getByRole('button', { name: 'My recipe' }).waitFor();

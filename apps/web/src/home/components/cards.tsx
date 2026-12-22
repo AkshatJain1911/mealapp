@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { ht } from '@/i18n/home';
+import { notePush } from '@/nav/nav';
 import type { PlateOf } from '../plate';
 import { Plate } from './plate';
 
-/** A task button: a link (to Groceries or Week) or an action. */
+/** A task button: a link (opened on top of home, with a back arrow to it) or an action. */
 export interface TaskButton {
   label: string;
   href?: string;
@@ -26,7 +27,8 @@ const pillBtn = 'flex h-[46px] items-center rounded-[23px] border-0 text-[15px] 
 
 function TaskBtn({ b, yes }: { b: TaskButton; yes: boolean }) {
   const cls = `${pillBtn} ${yes ? 'bg-[#B8E0A8] px-5 text-[#14140F]' : 'bg-[#3A3A31] px-[18px] text-[#EFEDE7]'}`;
-  if (b.href) return <Link href={b.href} className={cls} onClick={b.onClick}>{b.label}</Link>;
+  const href = b.href;
+  if (href) return <Link href={href} className={cls} onClick={() => { notePush(href); b.onClick?.(); }}>{b.label}</Link>;
   return <button type="button" onClick={b.onClick} className={cls}>{b.label}</button>;
 }
 
@@ -193,7 +195,7 @@ export function WeekCard({ tone, title, text, rows, go, alt, children }: {
         ))}
       </div>
       {go.href ? (
-        <Link href={go.href} className={goCls}>{go.label}</Link>
+        <Link href={go.href} className={goCls} onClick={() => notePush(go.href!)}>{go.label}</Link>
       ) : (
         <button type="button" onClick={go.onClick} className={goCls}>{go.label}</button>
       )}
@@ -227,17 +229,44 @@ export function Tiles({ tiles }: { tiles: TileModel[] }) {
   );
 }
 
-export function TomorrowRow({ text, href }: { text: string; href: string }) {
-  return (
-    <Link href={href} className="flex min-h-14 items-center justify-between gap-[10px] px-2 py-[6px] text-[#14140F] no-underline">
+const DoorArrow = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M5 12h13M12 5l7 7-7 7" stroke="#5A5A50" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const doorCls = 'box-border flex min-h-[112px] flex-col justify-between gap-[10px] rounded-[26px] bg-white px-4 py-[15px] text-[#14140F] no-underline';
+
+/** The way to Your week and Groceries, at the bottom of home, each with what's next there. */
+export function Doors({ week, shop }: { week: string; shop: string }) {
+  const door = (href: string, icon: ReactNode, title: string, text: string) => (
+    <Link href={href} onClick={() => notePush(href)} className={doorCls}>
+      <span className="flex items-center justify-between">{icon}<DoorArrow /></span>
       <span>
-        <span className="block text-[15px] font-bold">{ht('tomorrow')}</span>
-        <span className="mt-[2px] block text-[14px] text-[#5A5A50]">{text}</span>
+        <span className="block text-[16px] font-bold tracking-[-0.3px]">{title}</span>
+        <span className="mt-[2px] block text-[13px] leading-[1.35] text-[#5A5A50]">{text}</span>
       </span>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M5 12h13M12 5l7 7-7 7" stroke="#14140F" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
     </Link>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-[7px]">
+      {door(
+        '/plan',
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4" stroke="#14140F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>,
+        ht('doors.week'),
+        week,
+      )}
+      {door(
+        '/groceries',
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 8h14l1 12H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1" stroke="#14140F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>,
+        ht('doors.shop'),
+        shop,
+      )}
+    </div>
   );
 }
 

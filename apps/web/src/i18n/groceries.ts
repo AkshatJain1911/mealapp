@@ -6,6 +6,8 @@
 const en = {
   'title': 'Groceries for {range}',
   'back': 'Back to your week',
+  'back.home': 'Back to home',
+  'later': 'I’ll order later',
   'share_all': 'Send this list on WhatsApp',
   'sample': 'Sample prices', // not in the design: mock prices are labelled while in use
   'stores.label': 'Choose an app',
@@ -46,6 +48,7 @@ const en = {
   'head.has_more': '{store} has more of your list', // new: every app is missing something
   'head.cheaper': '{store} is {amount} cheaper',
   'head.empty': 'Nothing to buy',
+  'head.all_bought': 'You have everything', // new: opened from home after everything was bought
   'head.checking': 'Checking prices', // new
   'head.checking_one': 'Checking {store}', // new
   'head.failed_all': 'Couldn’t check prices', // new
@@ -61,6 +64,7 @@ const en = {
   'sub.lacks': '{store} doesn’t have {items}.',
   'sub.same_list': 'Same list, fees included.',
   'sub.empty': 'Tick anything you need and the prices will come back.',
+  'sub.all_bought': 'Everything on this week’s list is bought. Tick an item if you need more of it.', // new
   'sub.checking': 'Comparing {stores} for your list.', // new
   'sub.checking_solo': 'Looking up your list on {store}.', // new
   'sub.checking_one': 'This takes a few seconds.', // new
@@ -110,7 +114,7 @@ const en = {
   'cart.not_on': 'Not on {store}',
   'cart.ran_out': 'Ran out just now', // new
 
-  'toast.demo_pay': 'This is a demo. Nothing was ordered. The real app opens your {store} cart, and you pay there. Today will ask if it went through.', // the design said "In the real app, this opens your … cart."
+  'toast.demo_pay': 'This is a demo. Nothing was ordered. The real app opens your {store} cart, and you pay there.', // shown on home, under "Did your order go through?"; the design said "In the real app, this opens your … cart."
   'toast.retry': 'Checking {store} again',
 
   'uses.every_meal': 'almost every meal',

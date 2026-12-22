@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weekly plan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+@keyframes wp-in{from{transform:translateY(12px);opacity:.2}to{transform:none;opacity:1}}
+@keyframes wp-in2{from{transform:translateY(12px);opacity:.2}to{transform:none;opacity:1}}
+@keyframes wp-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes wp-fade{from{opacity:0}to{opacity:1}}
+.wp-a{animation:wp-in 300ms cubic-bezier(.2,.8,.3,1)}
+.wp-b{animation:wp-in2 300ms cubic-bezier(.2,.8,.3,1)}
+.wp-sheet{animation:wp-up 340ms cubic-bezier(.2,.85,.25,1)}
+.wp-dim{animation:wp-fade 200ms}
+.wp-scroll{scrollbar-width:none}
+.wp-scroll::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){.wp-a,.wp-b,.wp-sheet,.wp-dim{animation:none}}
+</style>
+</helmet>
+
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #EFEDE7; color: #14140F; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <div style="flex-shrink: 0; padding: 20px 20px 0">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 12px"><sc-if value="{{ fromHome }}" hint-placeholder-val="{{ false }}"><a href="Home.dc.html" aria-label="Back to home" style="width: 46px; height: 46px; flex-shrink: 0; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" stroke="#14140F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></sc-if><h1 style="margin: 0; font-size: {{ titleSize }}; font-weight: 800; letter-spacing: -1.1px; line-height: 1.2">{{ title }}</h1></div>
+      <div role="group" aria-label="View" style="display: flex; padding: 4px; border-radius: 24px; background: #DEDCD4">
+        <button type="button" onClick="{{ showDay }}" aria-pressed="{{ isDay }}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{ dayBg }}; color: #14140F; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">Day</button>
+        <button type="button" onClick="{{ showWeek }}" aria-pressed="{{ isWeek }}" style="height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: {{ weekBg }}; color: #14140F; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">Week</button>
+      </div>
+    </div>
+    <a href="Budget.dc.html" style="height: 44px; display: inline-flex; align-items: center; gap: 7px; color: #5A5A50; text-decoration: none; font-size: 14px; font-weight: 500">28 Dec to 3 Jan, 3 people, veg
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" stroke="#5A5A50" stroke-width="2.2" stroke-linejoin="round"></path></svg>
+    </a>
+  </div>
+
+  <sc-if value="{{ isDay }}" hint-placeholder-val="{{ true }}">
+  <div style="flex-shrink: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; padding: 2px 20px 14px">
+    <sc-for list="{{ strip }}" as="d" hint-placeholder-count="7">
+      <button type="button" onClick="{{ d.go }}" aria-label="{{ d.full }}" aria-pressed="{{ d.on }}" style="height: 68px; padding: 0; border: 0; border-radius: 22px; background: {{ d.bg }}; color: {{ d.fg }}; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+        <span style="font-size: 12px; font-weight: 600; color: {{ d.sub }}">{{ d.short }}</span>
+        <span style="font-size: 18px; font-weight: 800; letter-spacing: -0.4px; line-height: 1.2">{{ d.date }}</span>
+        <span style="display: flex; gap: 3px; margin-top: 2px">
+          <span style="width: 7px; height: 7px; border-radius: 50%; background: {{ d.c1 }}"></span>
+          <span style="width: 7px; height: 7px; border-radius: 50%; background: {{ d.c2 }}"></span>
+        </span>
+      </button>
+    </sc-for>
+  </div>
+  </sc-if>
+
+  <div class="wp-scroll" ref="{{ scroller }}" style="flex: 1 1 0; min-height: 0; overflow-y: auto">
+
+    <sc-if value="{{ isDay }}" hint-placeholder-val="{{ true }}">
+    <div class="{{ anim }}" style="padding: 4px 20px 28px; display: flex; flex-direction: column; gap: 10px">
+
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px">
+        <div>
+          <h2 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.7px; line-height: 1.2">{{ day.full }}</h2>
+          <div style="margin-top: 2px; font-size: 14px; font-weight: 500; color: #5A5A50">{{ day.theme }}, {{ day.mins }} min of cooking</div>
+        </div>
+        <div style="display: flex; gap: 8px">
+          <button type="button" onClick="{{ shuffle }}" aria-label="Shuffle this day" style="width: 46px; height: 46px; border: 0; border-radius: 50%; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.300 4-2.900M13.500 9.900c1-1.600 2.200-2.900 4-2.900H21M18 4l3 3-3 3M18 14l3 3-3 3" stroke="#14140F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </button>
+          <button type="button" onClick="{{ openCook }}" aria-label="Send this day to your cook" style="width: 46px; height: 46px; border: 0; border-radius: 50%; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" stroke="#14140F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <sc-if value="{{ day.soak }}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 24px; background: #14140F; color: #EFEDE7">
+        <div style="flex-grow: 1">
+          <div style="font-size: 15px; font-weight: 700">Soak {{ day.soak }} tonight</div>
+          <div style="margin-top: 2px; font-size: 13px; color: #BDBBB0">It&rsquo;s for tomorrow&rsquo;s lunch</div>
+        </div>
+        <button type="button" onClick="{{ remind }}" aria-pressed="{{ reminded }}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #B8E0A8; color: #14140F; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">{{ remindText }}</button>
+      </div>
+      </sc-if>
+
+      <sc-for list="{{ before }}" as="m" hint-placeholder-count="1">
+      <button type="button" onClick="{{ m.open }}" style="width: 100%; box-sizing: border-box; padding: 12px 14px 12px 12px; border: 0; border-radius: 26px; background: #FFFFFF; color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px">
+        <span aria-hidden="true" style="position: relative; width: 60px; height: 60px; flex-shrink: 0; border-radius: 50%; background: {{ m.plateBg }}; overflow: hidden"><sc-for list="{{ m.plate }}" as="c" hint-placeholder-count="2"><span style="position: absolute; box-sizing: border-box; border-radius: 50%; left: {{ c.l }}; top: {{ c.t }}; width: {{ c.d }}; height: {{ c.d }}; background: {{ c.bg }}; border: {{ c.bd }}"></span></sc-for></span>
+        <span style="flex: 1 1 0; min-width: 0">
+          <span style="display: block; font-size: 13px; font-weight: 600; color: #5A5A50">{{ m.slot }}</span>
+          <span style="display: block; margin-top: 1px; font-size: 17px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.25">{{ m.name }}</span>
+          <span style="display: block; margin-top: 2px; font-size: 13px; color: #5A5A50">{{ m.meta }}</span>
+        </span>
+        <span style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; background: #EFEDE7; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" stroke="#14140F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+      </button>
+      </sc-for>
+
+      <sc-if value="{{ lunch.cooking }}" hint-placeholder-val="{{ true }}">
+      <div style="padding: 18px 16px 18px 20px; border-radius: 30px; background: {{ day.color }}">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <div style="flex: 1 1 0; min-width: 0">
+            <div style="font-size: 13px; font-weight: 600; color: #3F3F36">Lunch, {{ lunch.mins }} min</div>
+            <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px">
+              <sc-for list="{{ lunch.items }}" as="i" hint-placeholder-count="2">
+              <button type="button" onClick="{{ i.open }}" style="min-height: 52px; margin-left: -8px; padding: 6px 8px; border: 0; border-radius: 18px; background: rgba(255,255,255,0.55); color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px">
+                <span aria-hidden="true" style="width: 14px; height: 14px; flex-shrink: 0; box-sizing: border-box; border: 2px solid #FFFFFF; border-radius: 50%; background: {{ i.color }}"></span>
+                <span style="flex: 1 1 0; min-width: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.2">{{ i.name }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink: 0"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" stroke="#14140F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </button>
+              </sc-for>
+            </div>
+            <div style="margin-top: 10px; font-size: 13px; line-height: 1.4; color: #3F3F36">{{ lunch.sides }}</div>
+          </div>
+          <div aria-hidden="true" style="position: relative; width: 148px; height: 148px; flex-shrink: 0; border-radius: 50%; background: #14140F">
+            <div style="position: absolute; inset: 6px; border: 2px solid #3A3A31; border-radius: 50%"></div>
+            <sc-for list="{{ lunch.plate }}" as="c" hint-placeholder-count="5"><div style="position: absolute; box-sizing: border-box; border-radius: 50%; left: {{ c.l }}; top: {{ c.t }}; width: {{ c.d }}; height: {{ c.d }}; background: {{ c.bg }}; border: {{ c.bd }}"></div></sc-for>
+          </div>
+        </div>
+      </div>
+      </sc-if>
+
+      <sc-for list="{{ after }}" as="m" hint-placeholder-count="2">
+      <button type="button" onClick="{{ m.open }}" style="width: 100%; box-sizing: border-box; padding: 12px 14px 12px 12px; border: 0; border-radius: 26px; background: #FFFFFF; color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 14px">
+        <span aria-hidden="true" style="position: relative; width: 60px; height: 60px; flex-shrink: 0; border-radius: 50%; background: {{ m.plateBg }}; overflow: hidden"><sc-for list="{{ m.plate }}" as="c" hint-placeholder-count="2"><span style="position: absolute; box-sizing: border-box; border-radius: 50%; left: {{ c.l }}; top: {{ c.t }}; width: {{ c.d }}; height: {{ c.d }}; background: {{ c.bg }}; border: {{ c.bd }}"></span></sc-for></span>
+        <span style="flex: 1 1 0; min-width: 0">
+          <span style="display: block; font-size: 13px; font-weight: 600; color: #5A5A50">{{ m.slot }}</span>
+          <span style="display: block; margin-top: 1px; font-size: 17px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.25">{{ m.name }}</span>
+          <span style="display: block; margin-top: 2px; font-size: 13px; color: #5A5A50">{{ m.meta }}</span>
+        </span>
+        <span style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 50%; background: #EFEDE7; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" stroke="#14140F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+      </button>
+      </sc-for>
+
+      <sc-if value="{{ nextDay }}" hint-placeholder-val="{{ true }}">
+      <button type="button" onClick="{{ goNext }}" style="width: 100%; min-height: 56px; padding: 8px 6px; border: 0; background: transparent; color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 10px">
+        <span style="flex: 1 1 0; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 700">Next, {{ nextDay }}</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #5A5A50">{{ nextFood }}</span></span>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" stroke="#14140F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </button>
+      </sc-if>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ isWeek }}" hint-placeholder-val="{{ false }}">
+    <div style="padding: 2px 20px 14px; display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{ week }}" as="d" hint-placeholder-count="7">
+      <button type="button" onClick="{{ d.go }}" style="width: 100%; box-sizing: border-box; min-height: 74px; padding: 5px 14px 5px 8px; border: 0; border-radius: 26px; background: {{ d.color }}; color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 13px">
+        <span aria-hidden="true" style="position: relative; width: 58px; height: 58px; flex-shrink: 0; border-radius: 50%; background: #14140F"><sc-for list="{{ d.plate }}" as="c" hint-placeholder-count="4"><span style="position: absolute; box-sizing: border-box; border-radius: 50%; left: {{ c.l }}; top: {{ c.t }}; width: {{ c.d }}; height: {{ c.d }}; background: {{ c.bg }}; border: {{ c.bd }}"></span></sc-for></span>
+        <span style="flex: 1 1 0; min-width: 0">
+          <span style="display: block; font-size: 13px; font-weight: 600; color: #3F3F36">{{ d.full }}</span>
+          <span style="display: block; margin-top: 1px; font-size: 16px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.25">{{ d.lunch }}</span>
+          <span style="display: block; margin-top: 3px; font-size: 13px; line-height: 1.3; color: #3F3F36">{{ d.dinner }}</span>
+        </span>
+      </button>
+      </sc-for>
+    </div>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{ setup }}" hint-placeholder-val="{{ true }}">
+  <div style="flex-shrink: 0; box-sizing: border-box; height: 96px; padding: 14px 16px 22px 22px; border-radius: 30px 30px 0 0; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+    <div>
+      <div style="font-size: 20px; font-weight: 800; letter-spacing: -0.7px; line-height: 1.2">About &#8377;{{ total }}</div>
+      <div style="margin-top: 2px; font-size: 13px; font-weight: 500; color: #2C5233">{{ under }}</div>
+    </div>
+    <a href="Groceries.dc.html" style="height: 58px; padding: 0 22px; border-radius: 29px; background: #14140F; color: #EFEDE7; text-decoration: none; display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 700">See groceries
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7" stroke="#EFEDE7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </a>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+  <div role="status" class="wp-a" style="position: absolute; left: 16px; right: 16px; bottom: {{ toastY }}; box-sizing: border-box; min-height: 60px; padding: 8px 8px 8px 20px; border-radius: 26px; background: #14140F; color: #EFEDE7; display: flex; align-items: center; gap: 12px">
+    <span style="flex: 1 1 0; font-size: 14px; font-weight: 600; line-height: 1.35">{{ toast }}</span>
+    <sc-if value="{{ canUndo }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ undo }}" style="height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #3A3A31; color: #B8E0A8; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">Undo</button></sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ swap.open }}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0">
+    <button type="button" class="wp-dim" onClick="{{ close }}" aria-label="Close" style="position: absolute; inset: 0; width: 100%; border: 0; background: rgba(20,20,15,0.55); cursor: pointer"></button>
+    <div class="wp-sheet" role="dialog" aria-modal="true" aria-label="{{ swap.title }}" style="position: absolute; left: 0; right: 0; bottom: 0; height: 690px; box-sizing: border-box; padding: 22px 0 0; border-radius: 34px 34px 0 0; background: #EFEDE7; display: flex; flex-direction: column">
+      <div style="padding: 0 16px 0 22px; display: flex; align-items: flex-start; gap: 12px">
+        <div style="flex: 1 1 0; min-width: 0">
+          <h2 style="margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.9px; line-height: 1.15">{{ swap.title }}</h2>
+          <p style="margin: 5px 0 0; font-size: 14px; line-height: 1.4; color: #5A5A50">{{ swap.note }}</p>
+        </div>
+        <button type="button" onClick="{{ close }}" aria-label="Close" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#14140F" stroke-width="2.4" stroke-linecap="round"></path></svg></button>
+      </div>
+
+      <div class="wp-scroll" role="group" aria-label="Show me" style="flex-shrink: 0; display: flex; gap: 7px; overflow-x: auto; padding: 16px 22px 12px">
+        <sc-for list="{{ swap.filters }}" as="f" hint-placeholder-count="5">
+        <button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="height: 44px; flex-shrink: 0; padding: 0 16px; border: 0; border-radius: 22px; background: {{ f.bg }}; color: {{ f.fg }}; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">{{ f.label }}</button>
+        </sc-for>
+      </div>
+
+      <div class="wp-scroll" style="flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 16px">
+        <div style="display: flex; flex-direction: column; gap: 7px; padding-bottom: 12px">
+          <sc-for list="{{ swap.options }}" as="o" hint-placeholder-count="5">
+          <button type="button" onClick="{{ o.pick }}" style="width: 100%; box-sizing: border-box; min-height: 76px; padding: 9px 16px 9px 10px; border: 0; border-radius: 24px; background: #FFFFFF; color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 13px">
+            <span aria-hidden="true" style="position: relative; width: 56px; height: 56px; flex-shrink: 0; border-radius: 50%; background: #14140F; overflow: hidden"><sc-for list="{{ o.plate }}" as="c" hint-placeholder-count="2"><span style="position: absolute; box-sizing: border-box; border-radius: 50%; left: {{ c.l }}; top: {{ c.t }}; width: {{ c.d }}; height: {{ c.d }}; background: {{ c.bg }}; border: {{ c.bd }}"></span></sc-for></span>
+            <span style="flex: 1 1 0; min-width: 0">
+              <span style="display: block; font-size: 17px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.25">{{ o.name }}</span>
+              <span style="display: block; margin-top: 2px; font-size: 13px; color: #5A5A50">{{ o.meta }}</span>
+            </span>
+            <span style="flex-shrink: 0; font-size: 14px; font-weight: 700; color: {{ o.dc }}">{{ o.delta }}</span>
+          </button>
+          </sc-for>
+          <sc-if value="{{ swap.empty }}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 20px 6px; font-size: 15px; line-height: 1.5; color: #5A5A50">Nothing fits that here. Try another filter, or clear the search.</p>
+          </sc-if>
+        </div>
+      </div>
+
+      <div style="flex-shrink: 0; padding: 12px 16px 20px; background: #FFFFFF; border-radius: 28px 28px 0 0">
+        <label for="wp-q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Search dishes</label>
+        <input id="wp-q" type="search" placeholder="Craving something? Search dishes" value="{{ swap.q }}" onChange="{{ search }}" style="width: 100%; height: 50px; box-sizing: border-box; padding: 0 20px; border: 0; border-radius: 25px; background: #EFEDE7; color: #14140F; font-family: inherit; font-size: 16px; font-weight: 500">
+        <div style="display: flex; gap: 8px; margin-top: 8px">
+          <button type="button" onClick="{{ skip }}" style="flex: 1 1 0; height: 48px; padding: 0 6px; border: 2px solid #DEDCD4; border-radius: 24px; background: transparent; color: #14140F; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">{{ swap.skipText }}</button>
+          <button type="button" onClick="{{ never }}" style="flex: 1 1 0; height: 48px; padding: 0 6px; border: 2px solid #DEDCD4; border-radius: 24px; background: transparent; color: #14140F; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">Never suggest this</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ cookOpen }}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0">
+    <button type="button" class="wp-dim" onClick="{{ close }}" aria-label="Close" style="position: absolute; inset: 0; width: 100%; border: 0; background: rgba(20,20,15,0.55); cursor: pointer"></button>
+    <div class="wp-sheet" role="dialog" aria-modal="true" aria-label="Send to your cook" style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 22px 20px 24px; border-radius: 34px 34px 0 0; background: #EFEDE7">
+      <div style="display: flex; align-items: flex-start; gap: 12px">
+        <div style="flex: 1 1 0">
+          <h2 style="margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.9px; line-height: 1.15">Send {{ day.full }} to your cook</h2>
+          <p style="margin: 5px 0 0; font-size: 14px; line-height: 1.4; color: #5A5A50">They get this on WhatsApp, in Hindi.</p>
+        </div>
+        <button type="button" onClick="{{ close }}" aria-label="Close" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#14140F" stroke-width="2.4" stroke-linecap="round"></path></svg></button>
+      </div>
+      <div lang="hi" style="margin-top: 18px; padding: 20px; border-radius: 28px; background: #FFFFFF">
+        <div style="font-size: 22px; font-weight: 700; line-height: 1.35">{{ cook.day }}</div>
+        <div style="font-size: 15px; line-height: 1.5; color: #5A5A50">3 लोगों के लिए</div>
+        <div style="display: flex; flex-direction: column; gap: 13px; margin-top: 16px">
+          <sc-for list="{{ cook.rows }}" as="r" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; gap: 13px">
+            <span aria-hidden="true" style="position: relative; width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; background: #14140F; overflow: hidden"><sc-for list="{{ r.plate }}" as="c" hint-placeholder-count="2"><span style="position: absolute; box-sizing: border-box; border-radius: 50%; left: {{ c.l }}; top: {{ c.t }}; width: {{ c.d }}; height: {{ c.d }}; background: {{ c.bg }}; border: {{ c.bd }}"></span></sc-for></span>
+            <div style="min-width: 0">
+              <div style="font-size: 14px; line-height: 1.4; color: #5A5A50">{{ r.slot }}</div>
+              <div style="font-size: 18px; font-weight: 700; line-height: 1.4">{{ r.food }}</div>
+            </div>
+          </div>
+          </sc-for>
+        </div>
+        <sc-if value="{{ cook.note }}" hint-placeholder-val="{{ true }}">
+        <div style="margin-top: 16px; padding: 12px 16px; border-radius: 18px; background: #DCF0D2; font-size: 15px; font-weight: 600; line-height: 1.5; color: #16301A">{{ cook.note }}</div>
+        </sc-if>
+      </div>
+      <button type="button" onClick="{{ send }}" style="width: 100%; height: 60px; margin-top: 14px; border: 0; border-radius: 30px; background: #14140F; color: #EFEDE7; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">Send on WhatsApp</button>
+    </div>
+  </div>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["day","week","swap","swapped","soak","cook","edit"],"default":"day"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // id: name, Hindi, kind, hands-on minutes, cost for 3, colour, fleck, shape, tags (l light, p protein, s season, n paneer), served with
+    const D = {
+      gobhiP: ['Gobhi paratha', 'गोभी पराठा', 'b', 25, 62, '#E2B878', '#B98544', 'bread', 's', 'dahi', 'दही'],
+      moongC: ['Moong dal chilla', 'मूंग दाल चीला', 'b', 20, 54, '#D9C35C', '#6E9B4A', 'flat', 'lp', 'hari chutney', 'हरी चटनी'],
+      poha: ['Kanda poha', 'कांदा पोहा', 'b', 15, 42, '#F0CE4E', '#5F9444', 'bowl', 'l', '', ''],
+      upma: ['Rava upma', 'रवा उपमा', 'b', 15, 40, '#F1E2B8', '#C9583A', 'bowl', 'l', '', ''],
+      besanC: ['Besan chilla', 'बेसन चीला', 'b', 15, 44, '#E3AE3F', '#6E9B4A', 'flat', 'p', 'hari chutney', 'हरी चटनी'],
+      poori: ['Poori sabzi', 'पूरी सब्ज़ी', 'b', 35, 74, '#E0A050', '#C27F33', 'bread', '', 'aloo sabzi', 'आलू सब्ज़ी'],
+      alooP: ['Aloo paratha', 'आलू पराठा', 'b', 30, 58, '#DDB171', '#A97A3E', 'bread', '', 'dahi', 'दही'],
+      methiP: ['Methi paratha', 'मेथी पराठा', 'b', 25, 56, '#C9B565', '#4F7F3A', 'bread', 's', 'dahi', 'दही'],
+      idli: ['Idli', 'इडली', 'b', 20, 60, '#F6F2E6', '#E4DDC8', 'bread', 'l', 'sambar', 'सांभर'],
+      breadU: ['Bread upma', 'ब्रेड उपमा', 'b', 12, 46, '#D79A55', '#5F9444', 'bowl', '', '', ''],
+      uttapam: ['Onion uttapam', 'प्याज़ उत्तपम', 'b', 20, 58, '#F0DDB0', '#B8524E', 'flat', 'l', 'chutney', 'चटनी'],
+
+      dalP: ['Dal paratha', 'दाल पराठा', 'b', 25, 56, '#DDB65E', '#A97A3E', 'bread', 'p', 'dahi', 'दही'],
+      sproutP: ['Sprouts poha', 'अंकुरित पोहा', 'b', 15, 50, '#E3D06A', '#6E9B4A', 'bowl', 'lp', '', ''],
+
+      toor: ['Dal tadka', 'दाल तड़का', 'dal', 15, 46, '#EDB72F', '#B23B22', 'bowl', 'p', '', ''],
+      masoor: ['Masoor dal', 'मसूर दाल', 'dal', 15, 42, '#E08A3C', '#6E9B4A', 'bowl', 'p', '', ''],
+      kadhi: ['Kadhi pakora', 'कढ़ी पकौड़ा', 'dal', 30, 52, '#F2D360', '#A8682C', 'bowl', '', '', ''],
+      rajma: ['Rajma', 'राजमा', 'dal', 25, 64, '#8E3B2A', '#C9694E', 'bowl', 'p', '', ''],
+      moong: ['Moong dal', 'मूंग दाल', 'dal', 12, 44, '#F0D568', '#5F9444', 'bowl', 'lp', '', ''],
+      chana: ['Lauki chana dal', 'लौकी चना दाल', 'dal', 20, 50, '#E7C24A', '#A9CF8E', 'bowl', 'lp', '', ''],
+      urad: ['Urad dal', 'उड़द दाल', 'dal', 15, 50, '#E9DDBE', '#B23B22', 'bowl', 'p', '', ''],
+      kala: ['Kala chana', 'काला चना', 'dal', 25, 56, '#7A4A2E', '#B07A4C', 'bowl', 'p', '', ''],
+      lobia: ['Lobia', 'लोबिया', 'dal', 20, 54, '#C08A55', '#F1E2B8', 'bowl', 'p', '', ''],
+
+      alooMethi: ['Aloo methi', 'आलू मेथी', 'dry', 20, 44, '#5E8C3E', '#EBC966', 'bowl', 's', '', ''],
+      alooGobi: ['Aloo gobi', 'आलू गोभी', 'dry', 20, 46, '#EBC25A', '#FBF3DD', 'bowl', 's', '', ''],
+      patta: ['Patta gobhi matar', 'पत्ता गोभी मटर', 'dry', 15, 38, '#CFE0A0', '#5F9444', 'bowl', 'ls', '', ''],
+      bhurji: ['Paneer bhurji', 'पनीर भुर्जी', 'dry', 15, 108, '#F5E3B4', '#D9643F', 'bowl', 'pn', '', ''],
+      gajar: ['Gajar matar', 'गाजर मटर', 'dry', 18, 42, '#EE8238', '#6E9B4A', 'bowl', 'ls', '', ''],
+      jeera: ['Jeera aloo', 'जीरा आलू', 'dry', 12, 32, '#EFCB63', '#7A4A2E', 'bowl', '', '', ''],
+      beans: ['Beans aloo', 'बीन्स आलू', 'dry', 18, 44, '#7FA850', '#EFCB63', 'bowl', 'l', '', ''],
+      shimla: ['Aloo shimla mirch', 'आलू शिमला मिर्च', 'dry', 15, 46, '#6FA24A', '#EFCB63', 'bowl', '', '', ''],
+      mooli: ['Mooli ki sabzi', 'मूली की सब्ज़ी', 'dry', 15, 30, '#E9E6CC', '#5E8C3E', 'bowl', 'ls', '', ''],
+
+      soya: ['Soya curry', 'सोया करी', 'gravy', 20, 52, '#B9573A', '#E2B878', 'bowl', 'p', '', ''],
+      saag: ['Sarson ka saag', 'सरसों का साग', 'gravy', 35, 72, '#3F6B2E', '#F6EFD2', 'bowl', 's', '', ''],
+      matar: ['Aloo matar', 'आलू मटर', 'gravy', 18, 46, '#D9683C', '#7FA850', 'bowl', 's', '', ''],
+      dum: ['Dum aloo', 'दम आलू', 'gravy', 25, 50, '#C4502E', '#EFCB63', 'bowl', '', '', ''],
+      mixed: ['Mixed veg', 'मिक्स वेज', 'gravy', 20, 56, '#DD8A45', '#6E9B4A', 'bowl', 'ls', '', ''],
+      palakP: ['Palak paneer', 'पालक पनीर', 'gravy', 25, 118, '#4A7A35', '#FBF7EA', 'bowl', 'spn', '', ''],
+      matarP: ['Matar paneer', 'मटर पनीर', 'gravy', 22, 116, '#D0603A', '#FBF7EA', 'bowl', 'pn', '', ''],
+
+      khichdi: ['Moong dal khichdi', 'मूंग दाल खिचड़ी', 'd', 12, 54, '#EFD27A', '#6E9B4A', 'bowl', 'lp', 'papad and ghee', 'पापड़, घी'],
+      sattu: ['Sattu paratha', 'सत्तू पराठा', 'd', 30, 58, '#D5AC6E', '#8A6030', 'bread', 'p', 'dahi', 'दही'],
+      hakka: ['Veg hakka noodles', 'वेज नूडल्स', 'd', 25, 82, '#DDA64E', '#D9643F', 'bowl', '', '', ''],
+      left: ['Leftovers night', 'बचा हुआ खाना', 'd', 5, 0, '#B9573A', '#EFCB63', 'three', 'l', 'fresh phulka', 'ताज़ा फुल्का'],
+      pulao: ['Veg pulao', 'वेज पुलाव', 'd', 18, 62, '#F2E6BE', '#EE8238', 'bowl', '', 'raita', 'रायता'],
+      dosa: ['Masala dosa', 'मसाला डोसा', 'd', 30, 78, '#DFA64F', '#B97A2F', 'flat', '', 'chutney', 'चटनी'],
+      pav: ['Pav bhaji', 'पाव भाजी', 'd', 30, 92, '#C94F2B', '#EFCB63', 'bowl', '', 'butter pav', 'बटर पाव'],
+      soup: ['Tomato soup and toast', 'टमाटर सूप, टोस्ट', 'd', 15, 56, '#D8432B', '#F6EFD2', 'bowl', 'l', '', ''],
+      cheeseT: ['Veg grilled sandwich', 'वेज सैंडविच', 'd', 12, 70, '#DDB171', '#5F9444', 'flat', '', 'hari chutney', 'हरी चटनी'],
+
+      palakK: ['Palak khichdi', 'पालक खिचड़ी', 'd', 15, 58, '#8FA84E', '#F0D568', 'bowl', 'lps', 'dahi', 'दही'],
+      soyaP: ['Soya pulao', 'सोया पुलाव', 'd', 20, 64, '#E8CF98', '#9A5A34', 'bowl', 'p', 'raita', 'रायता'],
+
+      makhana: ['Chai and makhana', 'चाय, मखाना', 's', 8, 48, '#F6EFDC', '#C99B5A', 'bowl', 'l', '', ''],
+      peanut: ['Peanut chaat', 'मूंगफली चाट', 's', 8, 34, '#C98A4C', '#D8432B', 'bowl', 'p', '', ''],
+      chaas: ['Masala chaas', 'मसाला छाछ', 's', 4, 26, '#FAF7EC', '#6E9B4A', 'bowl', 'l', '', ''],
+      chivda: ['Poha chivda', 'पोहा चिवड़ा', 's', 2, 30, '#EFCB63', '#A8682C', 'bowl', '', '', ''],
+      fruit: ['Guava and orange', 'अमरूद, संतरा', 's', 4, 60, '#EE9A3A', '#A9CF8E', 'bowl', 'ls', '', ''],
+      roast: ['Roasted chana', 'भुना चना', 's', 1, 22, '#B98B52', '#7A4A2E', 'bowl', 'p', '', ''],
+      sprouts: ['Sprouts chaat', 'अंकुरित चाट', 's', 8, 36, '#A9B85C', '#D8432B', 'bowl', 'lp', '', ''],
+      corn: ['Masala corn', 'मसाला भुट्टा', 's', 8, 44, '#F2C93A', '#D8432B', 'bowl', 'l', '', ''],
+      khakhra: ['Khakhra and chai', 'खाखरा, चाय', 's', 6, 38, '#D9A860', '#8A6030', 'flat', 'l', '', ''],
+      gajak: ['Til gajak and chai', 'तिल गजक, चाय', 's', 5, 50, '#D8AE6A', '#F6EFDC', 'flat', 's', '', ''],
+      chanaC: ['Kala chana chaat', 'काला चना चाट', 's', 10, 36, '#7A4A2E', '#D8432B', 'bowl', 'p', '', ''],
+      shakar: ['Shakarkandi chaat', 'शकरकंदी चाट', 's', 10, 40, '#E07B39', '#5F9444', 'bowl', 'ls', '', '']
+    };
+    this.dish = {};
+    Object.keys(D).forEach((k) => {
+      const d = D[k];
+      this.dish[k] = { id: k, name: d[0], hi: d[1], kind: d[2], mins: d[3], cost: d[4] * 2, color: d[5], fleck: d[6], shape: d[7], tags: d[8], side: d[9], sideHi: d[10] };
+    });
+    this.days = [
+      ['Monday', 'Mon', 28, 'Dal-chawal day', '#B8E0A8', 'सोमवार'],
+      ['Tuesday', 'Tue', 29, 'Protein day', '#C5D9F2', 'मंगलवार'],
+      ['Wednesday', 'Wed', 30, 'One-pot night', '#FAD2BC', 'बुधवार'],
+      ['Thursday', 'Thu', 31, 'Paratha night', '#DCD2F0', 'गुरुवार'],
+      ['Friday', 'Fri', 1, 'Fun night', '#F6E2A0', 'शुक्रवार'],
+      ['Saturday', 'Sat', 2, 'Weekend special', '#B8E0A8', 'शनिवार'],
+      ['Sunday', 'Sun', 3, 'Weekend special', '#C5D9F2', 'रविवार']
+    ];
+    // dinner 'carry' means the lunch sabzi, eaten again with fresh phulka
+    const plan = [
+      { b: 'gobhiP', dal: 'toor', sab: 'alooMethi', s: 'makhana', d: 'carry' },
+      { b: 'moongC', dal: 'masoor', sab: 'soya', s: 'peanut', d: 'carry' },
+      { b: 'poha', dal: '', sab: 'alooGobi', s: 'chaas', d: 'khichdi' },
+      { b: 'upma', dal: '', sab: 'bhurji', s: 'roast', d: 'sattu' },
+      { b: 'besanC', dal: 'kadhi', sab: '', s: 'chivda', d: 'hakka' },
+      { b: 'poori', dal: 'rajma', sab: 'patta', s: 'fruit', d: 'carry' },
+      { b: 'alooP', dal: '', sab: 'saag', s: 'sprouts', d: 'left' }
+    ];
+    this.home = props.view === 'edit';
+    const v = this.home ? 'day' : props.view || 'day';
+    this.fixed = v !== 'day';
+    this.state = { plan: plan, picks: {}, skip: {}, never: {}, day: v === 'soak' ? 4 : 0, mode: v === 'week' ? 'week' : 'day', swap: v === 'swap' ? { day: 0, slot: 'sab' } : null, filter: 'all', q: '', cook: v === 'cook', toast: '', undo: null, tick: 0, reminded: false, spins: 0 };
+    if (v === 'swapped') {
+      const p2 = plan.map((x) => ({ ...x }));
+      p2[0].sab = 'gajar';
+      this.state.plan = p2;
+      this.state.picks = { '0sab': true };
+      this.state.undo = { plan: plan, picks: {}, skip: {}, never: {} };
+      this.state.toast = 'Changed for lunch and dinner';
+    }
+  }
+  componentWillUnmount() { clearTimeout(this.timer); }
+
+  say(patch) {
+    clearTimeout(this.timer);
+    this.setState({ ...patch, tick: this.state.tick + 1 });
+    if (patch.toast) this.timer = setTimeout(() => this.setState({ toast: '', undo: null }), 6500);
+  }
+  snap() { const s = this.state; return { plan: s.plan, picks: s.picks, skip: s.skip, never: s.never }; }
+  base(p) {
+    if (p.dal) return { name: 'rice', hi: 'चावल', cost: 36, rice: true };
+    if (p.sab === 'saag') return { name: 'makki di roti', hi: 'मक्की की रोटी', cost: 60, color: '#EBB93C', fleck: '#C08A20' };
+    return { name: 'phulka', hi: 'फुल्का', cost: 32, color: '#E9CF9F', fleck: '#B58A52' };
+  }
+  total(plan, skip) {
+    let t = 640; // milk, dahi and fruit for the week
+    plan.forEach((p, i) => {
+      const D = this.dish;
+      const sab = p.sab ? D[p.sab].cost : 0;
+      if (!skip[i + 'b']) t += D[p.b].cost;
+      if (!skip[i + 'l']) t += (p.dal ? D[p.dal].cost : 0) + sab + this.base(p).cost + 28;
+      if (!skip[i + 's']) t += D[p.s].cost;
+      if (!skip[i + 'd']) t += p.d === 'carry' ? sab + 32 : D[p.d].cost;
+    });
+    return t;
+  }
+  food(c, f) {
+    return 'radial-gradient(circle at 32% 34%, ' + f + ' 0 9%, transparent 10%), radial-gradient(circle at 67% 40%, ' + f + ' 0 7%, transparent 8%), radial-gradient(circle at 45% 70%, ' + f + ' 0 8%, transparent 9%), radial-gradient(circle at 72% 70%, ' + f + ' 0 5%, transparent 6%), ' + c;
+  }
+  disc(size, x, y, r, bg, ring) {
+    const u = size / 100;
+    return { l: ((x - r) * u) + 'px', t: ((y - r) * u) + 'px', d: (2 * r * u) + 'px', bg: bg, bd: ring ? Math.max(2, ring * u) + 'px solid #F6F3EA' : '0px solid transparent' };
+  }
+  thali(p, size) {
+    const D = this.dish, b = this.base(p), out = [];
+    const two = p.dal && p.sab;
+    if (p.dal) out.push(this.disc(size, two ? 33 : 50, two ? 31 : 28, two ? 16 : 18, this.food(D[p.dal].color, D[p.dal].fleck), 2.6));
+    if (p.sab) out.push(this.disc(size, two ? 67 : 50, two ? 31 : 28, two ? 16 : 18, this.food(D[p.sab].color, D[p.sab].fleck), 2.6));
+    if (b.rice) out.push(this.disc(size, 38, 67, 19, this.food('#FBF9F1', '#E6E1D0'), 0));
+    else { out.push(this.disc(size, 34, 66, 18, this.food(b.color, b.fleck), 0)); out.push(this.disc(size, 42, 69, 18, this.food(b.color, b.fleck), 1)); }
+    out.push(this.disc(size, 77, 58, 10, '#FFFFFF', 2.4));
+    out.push(this.disc(size, 64, 79, 5.5, '#E4553A', 0));
+    out.push(this.disc(size, 72, 76, 5, '#A9CF8E', 0));
+    return out;
+  }
+  mini(k, size, sab) {
+    if (k === 'carry') {
+      const s = this.dish[sab];
+      return [this.disc(size, 40, 58, 27, this.food('#E9CF9F', '#B58A52'), 0), this.disc(size, 65, 37, 21, this.food(s.color, s.fleck), 3)];
+    }
+    const d = this.dish[k], f = this.food(d.color, d.fleck);
+    if (d.shape === 'bread') return [this.disc(size, 41, 46, 28, f, 0), this.disc(size, 50, 54, 28, f, 1.6), this.disc(size, 74, 73, 13, d.side === 'dahi' ? '#FFFFFF' : '#E09A3A', 2.4)];
+    if (d.shape === 'flat') return [this.disc(size, 46, 53, 34, f, 0), this.disc(size, 74, 27, 13, '#6FA24A', 2.4)];
+    if (d.shape === 'three') return [this.disc(size, 50, 30, 17, '#EDB72F', 2.6), this.disc(size, 32, 62, 17, '#5E8C3E', 2.6), this.disc(size, 68, 62, 17, '#B9573A', 2.6)];
+    return [this.disc(size, 50, 50, 34, f, 3.4)];
+  }
+  used() {
+    const u = {};
+    this.state.plan.forEach((p) => Object.keys(p).forEach((s) => { u[p[s]] = true; }));
+    return u;
+  }
+  kindFor(day, slot) {
+    const cur = this.state.plan[day][slot];
+    if (slot === 'd') return 'd';
+    return this.dish[cur].kind;
+  }
+  choices(day, slot) {
+    const s = this.state, u = this.used(), cur = s.plan[day][slot], kind = this.kindFor(day, slot);
+    const paneerElsewhere = s.plan.some((p, i) => p.sab && !(i === day && slot === 'sab') && this.dish[p.sab].tags.includes('n'));
+    return Object.values(this.dish).filter((d) => {
+      const rightKind = d.kind === kind || (slot === 'sab' && !s.plan[day].dal && (d.kind === 'dry' || d.kind === 'gravy'));
+      return rightKind && d.id !== cur && !u[d.id] && !s.never[d.id] && !(paneerElsewhere && d.tags.includes('n'));
+    });
+  }
+  put(day, slot, id) {
+    return this.state.plan.map((p, i) => i === day ? { ...p, [slot]: id } : p);
+  }
+
+  renderVals() {
+    const s = this.state, D = this.dish, i = s.day, p = s.plan[i], info = this.days[i], b = this.base(p);
+    const rupee = (n) => Math.round(n).toLocaleString('en-IN');
+    const total = this.total(s.plan, s.skip), left = 5400 - total;
+    const go = (n) => { if (this.el) this.el.scrollTop = 0; this.setState({ day: n, mode: 'day', tick: s.tick + 1, toast: '', undo: null }); };
+    const open = (slot) => () => this.setState({ swap: { day: i, slot: slot }, filter: 'all', q: '', toast: '', undo: null });
+    const back = (slot) => () => { const k = { ...s.skip }; delete k[i + slot]; this.say({ skip: k, undo: this.snap(), toast: 'Added back.' }); };
+    const sabName = p.sab ? D[p.sab].name : '';
+    const mine = (slot) => s.picks[i + slot] ? 'Your pick, ' : '';
+    const low = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+
+    const row = (slot, label) => {
+      if (s.skip[i + slot]) return { slot: label, name: 'Not cooking', meta: 'Tap to add it back', plate: [], plateBg: '#DEDCD4', open: back(slot) };
+      if (slot === 'd' && p.d === 'carry') return { slot: label, name: sabName, meta: (s.skip[i + 'l'] ? 'Cooked fresh' : 'From lunch') + ', with hot phulka', plate: this.mini('carry', 60, p.sab), plateBg: '#14140F', open: open('d') };
+      const d = D[p[slot]];
+      const m = d.mins + ' min' + (d.side ? ', with ' + d.side : '');
+      return { slot: label, name: d.name, meta: s.picks[i + slot] ? 'Your pick, ' + m : m, plate: this.mini(d.id, 60), plateBg: '#14140F', open: open(slot) };
+    };
+    const lunchSkipped = !!s.skip[i + 'l'];
+    const before = [row('b', 'Breakfast')];
+    if (lunchSkipped) before.push({ slot: 'Lunch', name: 'Not cooking', meta: 'Tap to add it back', plate: [], plateBg: '#DEDCD4', open: back('l') });
+    const items = ['dal', 'sab'].filter((x) => p[x]).map((x) => ({ name: D[p[x]].name, color: D[p[x]].color, open: open(x) }));
+    const lunchMins = (p.dal ? D[p.dal].mins : 0) + (p.sab ? D[p.sab].mins : 0) + (b.rice ? 5 : 15);
+    const mins = (lunchSkipped ? 0 : lunchMins) + (s.skip[i + 'b'] ? 0 : D[p.b].mins) + (s.skip[i + 's'] ? 0 : D[p.s].mins) + (s.skip[i + 'd'] ? 0 : p.d === 'carry' ? 12 : D[p.d].mins);
+    const lunchText = (q, n) => {
+      if (s.skip[n + 'l']) return 'Lunch out';
+      const parts = [q.dal && D[q.dal].name, q.sab && D[q.sab].name, this.base(q).name].filter(Boolean);
+      return parts.map((t, k) => k ? low(t) : t).join(', ');
+    };
+    const dinnerText = (q, n) => s.skip[n + 'd'] ? 'Dinner out' : q.d === 'carry' ? 'Dinner: ' + low(D[q.sab].name) + ' again, phulka' : 'Dinner: ' + low(D[q.d].name);
+
+    const tomorrow = s.plan[i + 1];
+    const soakable = { rajma: 'the rajma', kala: 'the kala chana', lobia: 'the lobia' };
+    const soak = tomorrow && !s.skip[(i + 1) + 'l'] && soakable[tomorrow.dal] ? soakable[tomorrow.dal] : '';
+
+    // swap sheet
+    let swap = { open: false, title: '', note: '', filters: [], options: [], q: '', skipText: '', empty: false };
+    if (s.swap) {
+      const sd = s.swap.day, sl = s.swap.slot, sp = s.plan[sd], key = sp[sl];
+      const cur = key === 'carry' ? { ...D[sp.sab], mins: 12 } : D[key];
+      const meal = { b: 'breakfast', dal: 'lunch', sab: 'lunch', s: 'snack', d: 'dinner' }[sl];
+      const feeds = sl === 'sab' && sp.d === 'carry' && !s.skip[sd + 'd'];
+      let ops = this.choices(sd, sl).map((d) => {
+        const diff = this.total(this.put(sd, sl, d.id), s.skip) - total;
+        return { d: d, diff: diff };
+      });
+      const f = s.filter, all = ops;
+      const has = { all: true, quick: all.some((o) => o.d.mins < cur.mins), light: all.some((o) => o.d.tags.includes('l')), protein: all.some((o) => o.d.tags.includes('p')), cheap: all.some((o) => o.diff < 0) };
+      if (f === 'quick') ops = ops.filter((o) => o.d.mins < cur.mins).sort((x, y) => x.d.mins - y.d.mins);
+      else if (f === 'light') ops = ops.filter((o) => o.d.tags.includes('l'));
+      else if (f === 'protein') ops = ops.filter((o) => o.d.tags.includes('p'));
+      else if (f === 'cheap') ops = ops.filter((o) => o.diff < 0).sort((x, y) => x.diff - y.diff);
+      else ops = ops.slice().sort((x, y) => (y.d.tags.includes('s') ? 1 : 0) - (x.d.tags.includes('s') ? 1 : 0));
+      const q = s.q.trim().toLowerCase();
+      if (q) ops = ops.filter((o) => o.d.name.toLowerCase().includes(q));
+      const tag = (d) => d.tags.includes('s') ? 'in season' : d.tags.includes('p') ? 'high protein' : d.tags.includes('l') ? 'light' : '';
+      swap = {
+        open: true,
+        title: 'Swap ' + low(cur.name),
+        note: feeds ? this.days[sd][0] + ' lunch. Tonight’s dinner uses it too, so both will change.' : this.days[sd][0] + ' ' + meal + '. These all fit with the rest of your week.',
+        filters: [['all', 'Best fit'], ['quick', 'Quicker'], ['light', 'Lighter'], ['protein', 'High protein'], ['cheap', 'Cheaper']].filter((x) => has[x[0]] || x[0] === f).map((x) => ({ label: x[1], on: x[0] === f, bg: x[0] === f ? '#14140F' : '#FFFFFF', fg: x[0] === f ? '#EFEDE7' : '#14140F', pick: () => this.setState({ filter: x[0] }) })),
+        options: ops.map((o) => ({
+          name: o.d.name,
+          meta: o.d.mins + ' min' + (tag(o.d) ? ', ' + tag(o.d) : ''),
+          plate: this.mini(o.d.id, 56),
+          delta: o.diff === 0 ? 'Same' : (o.diff < 0 ? '−₹' : '+₹') + Math.abs(o.diff),
+          dc: o.diff < 0 ? '#2C5233' : '#5A5A50',
+          pick: () => this.say({ undo: this.snap(), plan: this.put(sd, sl, o.d.id), picks: { ...s.picks, [sd + sl]: true }, swap: null, toast: feeds ? 'Changed for lunch and dinner' : o.d.name + ' it is' })
+        })),
+        empty: ops.length === 0,
+        q: s.q,
+        skipText: 'Not cooking ' + meal
+      };
+    }
+
+    const cookRows = [];
+    const addRow = (slot, label, food, plate) => { if (!s.skip[i + slot]) cookRows.push({ slot: label, food: food, plate: plate }); };
+    const withSide = (d) => d.hi + (d.sideHi ? ', ' + d.sideHi : '');
+    addRow('b', 'नाश्ता', withSide(D[p.b]), this.mini(p.b, 48));
+    addRow('l', 'दोपहर का खाना', [p.dal && D[p.dal].hi, p.sab && D[p.sab].hi, b.hi].filter(Boolean).join(', '), this.thali(p, 48));
+    addRow('s', 'शाम', withSide(D[p.s]), this.mini(p.s, 48));
+    addRow('d', 'रात का खाना', p.d === 'carry' ? D[p.sab].hi + ', फुल्का' : withSide(D[p.d]), this.mini(p.d, 48, p.sab));
+
+    return {
+      setup: !this.home, fromHome: this.home, title: this.home ? 'Your week' : 'Akshat’s week', titleSize: this.home ? '25px' : '28px', toastY: this.home ? '24px' : '106px',
+      scroller: (el) => { this.el = el; },
+      isDay: s.mode === 'day', isWeek: s.mode === 'week',
+      dayBg: s.mode === 'day' ? '#FFFFFF' : 'transparent', weekBg: s.mode === 'week' ? '#FFFFFF' : 'transparent',
+      showDay: () => this.setState({ mode: 'day' }),
+      showWeek: () => { if (this.el) this.el.scrollTop = 0; this.setState({ mode: 'week', toast: '', undo: null }); },
+      anim: s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b',
+      strip: this.days.map((d, n) => {
+        const on = n === i, q = s.plan[n];
+        return { full: d[0], short: d[1], date: d[2], on: on, bg: on ? '#14140F' : 'transparent', fg: on ? '#EFEDE7' : '#14140F', sub: on ? '#BDBBB0' : '#5A5A50', c1: D[q.dal || q.sab].color, c2: q.dal && q.sab ? D[q.sab].color : q.d === 'carry' ? D[q.sab].color : D[q.d].color, go: () => go(n) };
+      }),
+      day: { full: info[0], theme: info[3], mins: mins, color: info[4], soak: soak },
+      reminded: s.reminded, remindText: s.reminded ? 'Reminder set' : 'Remind me',
+      remind: () => this.setState({ reminded: !s.reminded }),
+      before: before,
+      after: [row('s', 'Evening snack'), row('d', 'Dinner')],
+      lunch: { cooking: !lunchSkipped, mins: lunchMins, items: items, sides: 'With ' + b.name + (p.dal === 'kadhi' ? ', papad and salad' : ', dahi and salad'), plate: this.thali(p, 148) },
+      nextDay: i < 6 ? this.days[i + 1][0] : '',
+      nextFood: i < 6 ? lunchText(s.plan[i + 1], i + 1) : '',
+      goNext: () => go(i + 1),
+      week: this.days.map((d, n) => ({ full: d[0], color: d[4], plate: this.thali(s.plan[n], 58), lunch: lunchText(s.plan[n], n), dinner: dinnerText(s.plan[n], n), go: () => go(n) })),
+      total: rupee(total),
+      under: left >= 0 ? '₹' + rupee(left) + ' under budget' : '₹' + rupee(-left) + ' over budget',
+      toast: s.toast, canUndo: !!s.undo,
+      undo: () => { clearTimeout(this.timer); this.setState({ ...s.undo, undo: null, toast: '', tick: s.tick + 1 }); },
+      shuffle: () => {
+        const np = { ...p }, seen = this.used(), turn = s.spins + 1;
+        ['b', 'dal', 'sab', 's', 'd'].forEach((slot) => {
+          if (!p[slot] || p[slot] === 'carry' || s.picks[i + slot] || s.skip[i + (slot === 'dal' || slot === 'sab' ? 'l' : slot)]) return;
+          const c = this.choices(i, slot).filter((d) => !seen[d.id]);
+          if (c.length) { const d = c[(turn * 3 + slot.length) % c.length]; np[slot] = d.id; seen[d.id] = true; }
+        });
+        const kept = Object.keys(s.picks).some((k) => k.charAt(0) === String(i));
+        this.say({ undo: this.snap(), plan: s.plan.map((x, n) => n === i ? np : x), spins: turn, toast: kept ? 'New ' + info[0] + '. Kept the dishes you picked.' : 'New ' + info[0] + '.' });
+      },
+      swap: swap,
+      search: (e) => this.setState({ q: e.target.value }),
+      close: () => this.setState({ swap: null, cook: false }),
+      skip: () => {
+        const sl = s.swap.slot, m = sl === 'dal' || sl === 'sab' ? 'l' : sl;
+        this.say({ undo: this.snap(), skip: { ...s.skip, [s.swap.day + m]: true }, swap: null, toast: 'Taken off. Groceries will match.' });
+      },
+      never: () => {
+        const sd = s.swap.day, sl = s.swap.slot, key = s.plan[sd][sl], id = key === 'carry' ? s.plan[sd].sab : key, at = key === 'carry' ? 'sab' : sl;
+        const c = this.choices(sd, at);
+        this.say({ undo: this.snap(), never: { ...s.never, [id]: true }, plan: c.length ? this.put(sd, at, c[0].id) : s.plan, swap: null, toast: 'No more ' + low(D[id].name) + '.' + (c.length ? ' Swapped in ' + low(c[0].name) + '.' : '') });
+      },
+      cookOpen: s.cook,
+      openCook: () => this.setState({ cook: true, toast: '', undo: null }),
+      send: () => this.say({ cook: false, undo: null, toast: 'In the real app, this opens WhatsApp.' }),
+      cook: { day: info[5], rows: cookRows, note: p.d === 'carry' && !lunchSkipped && !s.skip[i + 'd'] ? D[p.sab].hi + ' दोपहर और रात, दोनों के लिए बनाएं।' : '' }
+    };
+  }
+}
+</script>
+</body>
+</html>

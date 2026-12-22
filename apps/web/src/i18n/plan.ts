@@ -5,6 +5,7 @@
 const en = {
   'title.named': '{name}’s week',
   'title.anon': 'Your week',
+  'back.home': 'Back to home',
   'view.label': 'View',
   'view.day': 'Day',
   'view.week': 'Week',

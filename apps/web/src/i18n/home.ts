@@ -32,9 +32,12 @@ const en = {
   'meal.mood': 'Not feeling this?',
   'meal.leftovers_side': 'what’s left from the week',
 
-  'tomorrow': 'Tomorrow',
-  'tomorrow.lunch': '{food} for lunch',
-  'tomorrow.breakfast': '{food} for breakfast',
+  'doors.week': 'Your week',
+  'doors.shop': 'Groceries',
+  'doors.tomorrow': 'Tomorrow: {food}',
+  'doors.see': 'See or change it',
+  'doors.to_get': '{n} to get',
+  'doors.all_bought': 'All bought',
 
   // Tasks
   'task.need.title': 'Get {n} for {dish}',
@@ -153,7 +156,7 @@ const en = {
   'next.title': 'Next week',
   'next.placeholder': 'Placeholder',
   'next.line': 'You can change it from Monday.',
-  'next.close': 'Close',
+  'next.back': 'Back to home',
 
   // Recipe sheet
   'rec.which_dish': 'Which dish',

@@ -52,6 +52,13 @@ export interface Need {
   cost_paise: number;
 }
 
+/**
+ * Where this week's setup is: the plan (`/plan`), the groceries (`/groceries`), or done. Done after
+ * "Open … to pay" or "I'll order later". Null: not started, because there is no plan this week (back
+ * after a break): Today offers to plan, and that starts setup.
+ */
+export type SetupStep = 'plan' | 'groceries' | 'done';
+
 export interface WeekDoc {
   week_of: string;
   /** Null: no plan this week yet. */
@@ -74,6 +81,8 @@ export interface WeekDoc {
   need: Need | null;
   /** "Just help me with tonight", with no plan: one dinner. */
   tonight: { day: number; dish_id: string } | null;
+  /** Kept last, so a document saved before this field existed serialises in the same key order. */
+  setup: SetupStep | null;
 }
 
 export interface AppDoc {
@@ -87,14 +96,26 @@ export interface AppDoc {
 
 export const NO_ORDER: Order = { status: 'none', sent: null, bought: {}, missing: [] };
 
-export function emptyWeek(weekOf: string): WeekDoc {
+export function emptyWeek(weekOf: string, setup: SetupStep | null = null): WeekDoc {
   return {
     week_of: weekOf, plan: null, picks: NO_PICKS, store: null, order: NO_ORDER,
-    cooked: {}, started: {}, out: {}, asked: {}, rated: {}, soaked: {}, need: null, tonight: null,
+    cooked: {}, started: {}, out: {}, asked: {}, rated: {}, soaked: {}, need: null, tonight: null, setup,
   };
 }
 
-export const emptyDoc = (weekOf: string): AppDoc => ({ v: 2, week: emptyWeek(weekOf), never: {}, ratings: {}, recipes: {} });
+/** A first-time household: setup starts at the plan. */
+export const emptyDoc = (weekOf: string): AppDoc => ({ v: 2, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {} });
+
+const SETUP_STEPS: readonly (SetupStep | null)[] = ['plan', 'groceries', 'done', null];
+
+/**
+ * The saved setup step. A document from before setup was saved has none: a household with a plan
+ * has finished setup; without one, nothing is started.
+ */
+export function setupOf(week: { setup?: unknown; plan?: unknown }): SetupStep | null {
+  if (week.setup === undefined) return week.plan ? 'done' : null;
+  return SETUP_STEPS.includes(week.setup as SetupStep | null) ? (week.setup as SetupStep | null) : week.plan ? 'done' : null;
+}
 
 /** The plan as screens use it: the "never" list is the document's, kept across weeks. */
 export function planOf(doc: AppDoc): PlanState | null {
@@ -169,7 +190,7 @@ function validWeek(v: unknown, weekOf: string, freshFor: FreshFor): v is WeekDoc
   const tonight = w.tonight;
   return validPicks(w.picks) && (w.store === null || typeof w.store === 'string') && validOrder(w.order) &&
     isFlags(w.cooked) && isFlags(w.started) && isFlags(w.out) && isFlags(w.asked) && isRatings(w.rated) && isFlags(w.soaked) &&
-    validNeed(w.need) &&
+    validNeed(w.need) && SETUP_STEPS.includes(setupOf(w)) &&
     (tonight === null || (obj(tonight) && Number.isInteger(tonight.day) && typeof tonight.dish_id === 'string' && !!src.dish(tonight.dish_id)));
 }
 
@@ -207,8 +228,9 @@ export function parseDoc(json: string | null, weekOf: string, freshFor: FreshFor
     const prevWeek = typeof week.week_of === 'string' ? week.week_of : '';
     return { kind: 'rolled', doc: rollover(make(emptyWeek(prevWeek)), weekOf, freshFor, prevWeek, week.plan != null) };
   }
-  if (!validWeek(week, weekOf, freshFor)) return { kind: 'rolled', doc: make({ ...emptyWeek(weekOf), plan: freshPlan(weekOf, freshFor, raw.never as Record<string, true>) }) };
-  return { kind: 'ok', doc: make(week) };
+  // A week that no longer checks out gets a fresh plan. It had a saved plan, so setup counts as done.
+  if (!validWeek(week, weekOf, freshFor)) return { kind: 'rolled', doc: make({ ...emptyWeek(weekOf, 'done'), plan: freshPlan(weekOf, freshFor, raw.never as Record<string, true>) }) };
+  return { kind: 'ok', doc: make({ ...week, setup: setupOf(week) }) };
 }
 
 /** A fresh week's plan, with this household's "never" dishes swapped for their best-fit alternative. */
@@ -228,11 +250,12 @@ export function freshPlan(weekOf: string, freshFor: FreshFor, never: Record<stri
 
 /**
  * A new week. Straight after last week (the user was here on Sunday) the new week is planned, as the
- * Sunday preview promised. After a break there is no plan: Today offers to plan from today.
+ * Sunday preview promised, and setup starts again at that plan. After a break there is no plan and
+ * setup isn't started: Today offers to plan from today.
  */
 export function rollover(doc: AppDoc, weekOf: string, freshFor: FreshFor, prevWeekOf: string, hadPlan: boolean): AppDoc {
   const consecutive = hadPlan && addDays(prevWeekOf, 7) === weekOf;
-  return { ...doc, week: { ...emptyWeek(weekOf), plan: consecutive ? freshPlan(weekOf, freshFor, doc.never) : null } };
+  return { ...doc, week: { ...emptyWeek(weekOf, consecutive ? 'plan' : null), plan: consecutive ? freshPlan(weekOf, freshFor, doc.never) : null } };
 }
 
 const addDays = (iso: string, n: number): string => {
@@ -274,6 +297,8 @@ export function migrateV1(planJson: string | null, groceriesJson: string | null,
     } else {
       doc.week.plan = fresh;
     }
+    // A household that had saved a plan has finished setup.
+    doc.week.setup = 'done';
   }
   if (groceriesJson !== null) {
     try {

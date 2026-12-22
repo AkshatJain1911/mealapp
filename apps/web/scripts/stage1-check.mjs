@@ -1,5 +1,6 @@
-// Stage 1 check: v1 → v2 migration in a real browser, the bottom bar on /plan and /groceries, the week
-// fitting without scrolling, and a swap on /plan reaching /groceries, across a reload.
+// Stage 1 check: v1 → v2 migration in a real browser (a migrated household has finished setup, so
+// /plan is "Your week" with a back arrow to home), the week fitting without scrolling, and a swap on
+// /plan reaching /groceries, across a reload.
 // Usage: node scripts/stage1-check.mjs [outDir] [baseUrl]   (dev server on :3001)
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -51,6 +52,7 @@ try {
   await page.evaluate(([p, plan, gro]) => {
     localStorage.clear();
     localStorage.setItem('mealapp.first-run.v1', p);
+    localStorage.setItem('mealapp.onboarding.v1', JSON.stringify({ goals: ['budget'], members: ['large', 'medium', 'medium'], budget_per_person_weekly_paise: 180000, diet: 'veg', slots: ['breakfast', 'lunch', 'snack', 'dinner'] }));
     localStorage.setItem('mealapp.plan.v1', plan);
     localStorage.setItem('mealapp.groceries.v1', gro);
     // Monday 10:00, so /plan opens on Monday as in the design.
@@ -72,14 +74,11 @@ try {
   check(await page.getByRole('button', { name: 'Gajar matar', exact: true }).isVisible(), 'Monday shows gajar matar');
   await page.screenshot({ path: join(out, 'plan-day.png') });
 
-  // ─── Bottom bar ───
-  const nav = page.getByRole('navigation', { name: 'Main' });
-  check(await nav.getByRole('link', { name: 'Week' }).getAttribute('aria-current') === 'page', 'Week tab is current on /plan');
-  const barBg = await nav.getByRole('link', { name: 'Week' }).evaluate((el) => getComputedStyle(el).backgroundColor);
-  check(barBg === 'rgb(184, 224, 168)', `active tab is #B8E0A8 (${barBg})`);
-  const totalBottom = await page.getByRole('link', { name: 'See groceries' }).evaluate((el) => el.getBoundingClientRect().bottom);
-  const navTop = await nav.evaluate((el) => el.getBoundingClientRect().top);
-  check(totalBottom <= navTop, 'total bar sits above the bottom bar');
+  // ─── Finished setup: Your week, no bar ───
+  check(await page.getByRole('navigation', { name: 'Main' }).count() === 0, 'no bottom bar');
+  check(await page.getByRole('heading', { name: 'Your week' }).isVisible(), 'a migrated plan counts as finished setup: "Your week"');
+  check(await page.getByRole('button', { name: 'Back to home' }).isVisible(), 'back arrow to home');
+  check(await page.getByRole('link', { name: /See groceries/ }).count() === 0, 'no total bar after setup');
 
   // ─── Week fits at 390×844 ───
   await page.getByRole('button', { name: 'Week', exact: true }).click();
@@ -91,7 +90,7 @@ try {
   check(fits && fits.sh <= fits.ch + 1, `all seven days fit without scrolling (${fits?.sh} ≤ ${fits?.ch})`);
   await page.screenshot({ path: join(out, 'plan-week.png') });
 
-  // ─── Swap on /plan, see it on /groceries, toast above the bars ───
+  // ─── Swap on /plan, see it on /groceries, toast near the bottom ───
   await page.getByRole('button', { name: 'Day', exact: true }).click();
   await page.getByRole('button', { name: 'Gajar matar', exact: true }).click();
   await page.waitForTimeout(500);
@@ -100,16 +99,16 @@ try {
   const toast = page.getByRole('status').filter({ hasText: 'Changed for lunch and dinner' });
   check(await toast.isVisible(), 'toast after swap');
   const toastBottom = await toast.locator('div').first().evaluate((el) => el.getBoundingClientRect().bottom);
-  const totalTop = await page.getByRole('link', { name: 'See groceries' }).evaluate((el) => el.closest('div').getBoundingClientRect().top);
-  check(toastBottom <= totalTop, 'toast sits above the total bar');
+  check(Math.abs(toastBottom - (844 - 24)) <= 1, `toast sits 24 px above the bottom, where the bar was (${toastBottom})`);
   await page.screenshot({ path: join(out, 'plan-toast.png') });
 
-  await nav.getByRole('link', { name: 'Groceries' }).click();
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await page.getByRole('link', { name: /^Groceries/ }).click();
   await page.waitForURL('**/groceries');
   await page.getByText('Mooli', { exact: false }).first().waitFor({ timeout: 10000 });
   check(await page.getByText(/^Mooli/).first().isVisible(), '/groceries lists mooli after the swap');
-  check(await page.getByRole('link', { name: /back/i }).count() === 0, 'no back arrow on /groceries');
-  check(await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Groceries' }).getAttribute('aria-current') === 'page', 'Groceries tab is current');
+  check(await page.getByRole('button', { name: 'Back to home' }).isVisible(), 'back arrow to home on /groceries');
+  check(await page.getByRole('button', { name: 'I’ll order later' }).count() === 0, 'no "I’ll order later" after setup');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: join(out, 'groceries.png') });
 
@@ -122,7 +121,8 @@ try {
   await page.reload({ waitUntil: 'networkidle' });
   await page.getByText(/^Mooli/).first().waitFor({ timeout: 10000 });
   check(true, 'mooli still on the list after reload');
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Week' }).click();
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await page.getByRole('link', { name: /^Your week/ }).click();
   await page.waitForURL('**/plan');
   await page.getByRole('heading', { level: 1 }).waitFor();
   check(await page.getByRole('button', { name: 'Mooli ki sabzi', exact: true }).first().isVisible(), '/plan still shows the swap after reload');

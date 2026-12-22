@@ -10,7 +10,9 @@ import { useMoment } from '@/clock/use-moment';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
-import { BottomBar } from '@/nav/bottom-bar';
+import { BackArrow } from '@/nav/back-arrow';
+import { ONBOARDING_FROM_PLAN, inSetup } from '@/nav/flow';
+import { goBack, markStep, notePush, openGroceriesStep, tagSetupUrl, takeResumeGroceries } from '@/nav/nav';
 import { appStore, type UndoToken } from '@/store/app-store';
 import { freshPlan, planOf, withPlan } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
@@ -60,11 +62,29 @@ function Screen() {
 /**
  * The plan comes from the shared store (Today, Week and Groceries all read and write it). With no plan
  * this week (a first-time user, or back after a break), it is planned from today.
+ *
+ * Two versions (nav/flow.ts): during setup, "{name}'s week" with the total and "See groceries" and no
+ * back arrow; after setup, opened from home, "Your week" with a back arrow and no total. Every change
+ * is saved as it is made, in both.
  */
 function Plan() {
   const doc = useAppDoc();
   const moment = useMoment();
+  const router = useRouter();
   const plan = doc ? planOf(doc) : null;
+  const setup = doc ? inSetup(doc) : true;
+
+  // On each visit (Next keeps this route mounted, and re-runs effects when it is shown again).
+  useEffect(() => {
+    if (!setup) {
+      tagSetupUrl(false);
+      return;
+    }
+    tagSetupUrl(true);
+    if (takeResumeGroceries()) openGroceriesStep(router);
+    else markStep('plan');
+  }, [setup, router]);
+
   useEffect(() => {
     if (!moment) return;
     appStore.update((d) => {
@@ -75,10 +95,10 @@ function Plan() {
   }, [plan === null, moment]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!plan || !moment) return null;
   const today = plan.week.days.findIndex((d) => d.date === moment.iso);
-  return <PlanBody plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} />;
+  return <PlanBody plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
 }
 
-function PlanBody({ plan, today, recipes }: { plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>> }) {
+function PlanBody({ plan, today, recipes, setup }: { plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>>; setup: boolean }) {
   const router = useRouter();
   const [ui, setUi] = useState<UiState>(() => ({ ...initialUi(plan), day: dayFromUrl() ?? today }));
   const uiRef = useRef(ui);
@@ -190,9 +210,16 @@ function PlanBody({ plan, today, recipes }: { plan: PlanState; today: number; re
       <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 px-5 pt-5">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 min-w-0 text-[28px] leading-[1.2] font-extrabold tracking-[-1.1px]">
-              {name ? pt('title.named', { name }) : pt('title.anon')}
-            </h1>
+            {setup ? (
+              <h1 className="m-0 min-w-0 text-[28px] leading-[1.2] font-extrabold tracking-[-1.1px]">
+                {name ? pt('title.named', { name }) : pt('title.anon')}
+              </h1>
+            ) : (
+              <div className="flex min-w-0 items-center gap-3">
+                <BackArrow label={pt('back.home')} onClick={() => goBack(router, '/')} />
+                <h1 className="m-0 min-w-0 text-[25px] leading-[1.2] font-extrabold tracking-[-1.1px] whitespace-nowrap max-[374px]:text-[22px] max-[374px]:tracking-[-0.9px]">{pt('title.anon')}</h1>
+              </div>
+            )}
             <div role="group" aria-label={pt('view.label')} className="flex shrink-0 rounded-[24px] bg-[#DEDCD4] p-1">
               {(['day', 'week'] as const).map((v) => {
                 const on = s.view === v;
@@ -211,7 +238,7 @@ function PlanBody({ plan, today, recipes }: { plan: PlanState; today: number; re
               })}
             </div>
           </div>
-          <Link href="/onboarding" className="inline-flex h-11 items-center gap-[7px] text-[14px] font-medium text-[#5A5A50] no-underline">
+          <Link href={ONBOARDING_FROM_PLAN} onClick={() => notePush(ONBOARDING_FROM_PLAN)} className="inline-flex h-11 items-center gap-[7px] text-[14px] font-medium text-[#5A5A50] no-underline">
             {subtitle(s.plan, household)}
             <PencilIcon />
           </Link>
@@ -239,13 +266,14 @@ function PlanBody({ plan, today, recipes }: { plan: PlanState; today: number; re
           ) : (
             <WeekView plan={s.plan} onGo={(day) => dispatch({ type: 'goDay', day })} />
           )}
+          {/* No bar below after setup: the content clears the home indicator itself. */}
+          {!setup && <div aria-hidden="true" style={{ height: 'env(safe-area-inset-bottom)' }} />}
         </div>
 
-        <TotalBar total={total} under={under} />
-        <BottomBar active="week" joined />
+        {setup && <TotalBar total={total} under={under} />}
       </div>
 
-      <UndoToast toast={toast} onUndo={() => dispatch({ type: 'undo' })} />
+      <UndoToast toast={toast} onUndo={() => dispatch({ type: 'undo' })} bottom={setup ? 106 : 24} />
 
       <AnimatePresence>
         {s.sheet?.type === 'swap' && (

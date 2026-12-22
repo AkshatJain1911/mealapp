@@ -1,14 +1,14 @@
 # apps/web: UI notes (branch `ui`)
 
-**Checkouts.** This work lives in `C:\Users\User\mealapp-ui`, a git worktree of `C:\Users\User\mealapp` (the main checkout, on `main`, used by another session; don't switch its branch). They share one `.git`. This worktree has its own `node_modules` (`npm install` at its root). The first-run work is merged into `main` (PR #4). The week plan is merged into `main` too. The groceries screen, Today, the bottom bar and my recipes are only on `origin/ui` until merged. CLAUDE.md belongs to the other session, so read it but don't edit it. `design/` at the worktree root holds design files: `weekplan-screens.png` (six target states), `groceries-screens.png` (nine), `home-screens.png` (13), `bottom-bar-screens.png`, and their sources `weekplan-reference(-v2).html`, `groceries-reference(-v2).html` and `home-reference.html` (a custom template format: read them, don't run them).
+**Checkouts.** This work lives in `C:\Users\User\mealapp-ui`, a git worktree of `C:\Users\User\mealapp` (the main checkout, on `main`, used by another session; don't switch its branch). They share one `.git`. This worktree has its own `node_modules` (`npm install` at its root). The first-run work is merged into `main` (PR #4). The week plan is merged into `main` too. The groceries screen, Today, the app flow and my recipes are only on `origin/ui` until merged. CLAUDE.md belongs to the other session, so read it but don't edit it. `design/` at the worktree root holds design files: `weekplan-screens.png` (six target states), `groceries-screens.png` (nine), `home-screens.png` (13), `flow-screens.png` (the app flow, eight states), and their sources (a custom template format: read them, don't run them). The **v3** sources (`home-reference-v3.html`, `weekplan-reference-v3.html`, `groceries-reference-v3.html`) replace every older version for sizes and wording. `bottom-bar-screens.png` is obsolete (the bar is gone).
 
-**Run it.** `cd apps/web && npx next dev -H 0.0.0.0 -p 3001` (port 3000 is the other session's server). On the iPhone, same Wi-Fi: `http://<PC LAN IP>:3001` (was `192.168.1.7`; check with `ipconfig`). `allowedDevOrigins` in `next.config.ts` allows `192.168.*.*` and `10.*.*.*`; without it the page never hydrates and sticks on the splash. Windows Firewall already allows Node inbound. Tests: `npm test` (vitest, `src/**/*.test.ts`). Browser checks (dev server up): `node scripts/stage1-check.mjs`, `node scripts/cross-page-check.mjs --recipe`, `node scripts/groceries-swap-check.mjs`; screenshots: `node scripts/home-screenshots.mjs <dir> [--small]`, `node scripts/recipe-screenshots.mjs <dir> [--small]`. Photo reading: copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY` (server only); without it the route returns the sample. Screenshots of the six plan states at 390×844 and 360×640: `node scripts/screenshots.mjs [outDir]` (playwright-core driving the installed Chrome; dev server must be up). Typecheck with `npm run typecheck` (runs `next typegen` first; plain `tsc` misses `LayoutProps`). Next 16 differs from training data: read `node_modules/next/dist/docs/` (see AGENTS.md).
+**Run it.** `cd apps/web && npx next dev -H 0.0.0.0 -p 3001` (port 3000 is the other session's server). On the iPhone, same Wi-Fi: `http://<PC LAN IP>:3001` (was `192.168.1.7`; check with `ipconfig`). `allowedDevOrigins` in `next.config.ts` allows `192.168.*.*` and `10.*.*.*`; without it the page never hydrates and sticks on the splash. Windows Firewall already allows Node inbound. Tests: `npm test` (vitest, `src/**/*.test.ts`). Browser checks (dev server up): `node scripts/stage1-check.mjs`, `node scripts/cross-page-check.mjs --recipe`, `node scripts/groceries-swap-check.mjs`; screenshots: `node scripts/home-screenshots.mjs <dir> [--small]`, `node scripts/recipe-screenshots.mjs <dir> [--small]`. Photo reading: copy `.env.example` to `.env.local` and set `ANTHROPIC_API_KEY` (server only); without it the route returns the sample. The app flow: `node scripts/flow-check.mjs [--only=name]` (every setup and back-button scenario, fresh storage each), `node scripts/flow-screenshots.mjs <dir> [base] [--small]` (the eight states of `flow-screens.png`), `node scripts/compare-flow.mjs <dir> [--save]` (mean pixel difference per state against the design, with side-by-side diffs). Screenshots of the six plan states at 390×844 and 360×640: `node scripts/screenshots.mjs [outDir]` (playwright-core driving the installed Chrome; dev server must be up). Typecheck with `npm run typecheck` (runs `next typegen` first; plain `tsc` misses `LayoutProps`). Next 16 differs from training data: read `node_modules/next/dist/docs/` (see AGENTS.md).
 
 ## First run
 
 **Files** (all under `src/`):
-- `app/page.tsx`: `/` is the first-run flow, then Today. After the name it goes to `/onboarding` (household questions, from main), whose summary returns to `/?at=home`, which goes to `/plan` (a first-time user sees their week first). After that the app always opens on Today (`/`). The plan's subtitle (✎) also links to `/onboarding`.
-- `first-run/first-run.tsx`: phases boot → splash → language → features → name → home. `home` renders Today, except straight after onboarding (`?at=home`), which replaces to `/plan`. The splash shows once per visit (module flag). Splash timeline; persistent header; bowl progress (Continue on language fills 1, Continue on name fills 2 and 3).
+- `app/page.tsx`: `/` is the first-run flow, then home. After the name it goes to `/onboarding` (household questions, from main), whose summary starts the week's setup at `/plan` (see Flow and navigation). The plan's subtitle (✎) opens `/onboarding?from=plan`, which returns to the plan.
+- `first-run/first-run.tsx`: phases boot → splash → language → features → name → home. `home` renders home, which sends an unfinished setup back to its step. The splash shows once per visit (module flag). Splash timeline; persistent header; bowl progress (Continue on language fills 1, Continue on name fills 2 and 3).
 - `first-run/thali.tsx`: logo SVG and its colours (`THALI`); props `filled`, `assemble` (splash build), `initialFilled`.
 - `first-run/screens.tsx`: Language, Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
 - `first-run/features/`: carousel (`features-screen.tsx`), HTML mocks of Cart, Spin and Savings (`mocks.tsx`), `phone-frame.tsx`.
@@ -47,7 +47,7 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
 - Send on WhatsApp opens wa.me; the reference only toasted.
 - "Never suggest" puts in the best-fit alternative; the reference took the first in catalogue order.
 - Shuffle keeps the leftovers night; the reference could shuffle it away.
-- The subtitle's ✎ goes to `/onboarding`; the reference linked a budget page that doesn't exist.
+- The subtitle's ✎ goes to `/onboarding?from=plan` (the answers, then back to the plan); the reference linked a budget page that doesn't exist.
 - Thali bowls scale out and back in on a swap (`Thali animate`, ~250 ms spring), not in the reference. `LunchCard` is keyed by day, so changing day doesn't bounce every bowl.
 - On a short screen (keyboard up, shell < 600 px), focusing search makes the swap sheet full height and hides its two action buttons. Blur restores them 250 ms late, so a tap on a result lands first.
 - Hit areas: the 41 px day buttons at 360 wide and the 40 px Day/Week toggles get pseudo-element extensions to 44 px+.
@@ -92,7 +92,7 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
 
 ## Groceries (`/groceries`)
 
-Ported from `design/groceries-reference.html` (the nine states are in `design/groceries-screens.png`). "See groceries" on `/plan` opens it. No back arrow: the bottom bar is the way back. On `ui`, no PR.
+Ported from `design/groceries-reference.html` (the nine states are in `design/groceries-screens.png`); header, bottom panel and toast from `groceries-reference-v3.html`. Opened by "See groceries" on `/plan` during setup, or from home after it (see Flow and navigation). On `ui`, no PR.
 
 **Files** (under `src/groceries/`)
 - `build-list.ts`: `buildGroceryList(plan, {members})`, pure. Per day it drops skipped meals and asks core's `cookingFor()` what is cooked (re-based recipes, the 90 g / 250 g batch floors, linear staples, sub-linear oil and masala, a base and the lunch sides per sitting, and a carried-forward sabzi as **one batch for both sittings**). It sums each ingredient over the week with its dishes, days and slots, then rounds up to whole packs. "About 2 kg left for next week" is shown only for monthly-cadence items and is worked out from pack minus need. Sorted by group, then the design's order.
@@ -112,7 +112,8 @@ Ported from `design/groceries-reference.html` (the nine states are in `design/gr
 **Where it departs from the reference** (each on purpose or asked for)
 - "Sample prices" under the title while mocks are in use (moves the title up ~8 px against the PNG).
 - Totals count to the new value; states the design lacks (loading, failed, all failed, ran out, empty, 1 and 2 apps) use new copy, marked in `i18n/groceries.ts`.
-- "Open Instamart to pay" toasts that it's a demo and marks the order "sent to app". Nothing is assumed ordered: Today asks whether it went through.
+- "Open Instamart to pay" marks the order "sent to app" and opens home, which asks whether it went through and shows that it was a demo. Nothing is assumed ordered.
+- Opened from home with everything bought (and nothing ticked again): "You have everything", no app cards, no order button, no bottom panel (new copy; the design has no such state). Ticking an item again brings them back for that item only.
 - Below 375 px the order button's padding drops to 16 px so "Save ₹X on …" stays on one line; the sabziwala card shows only the icons that fit whole.
 
 **Verification**
@@ -133,9 +134,42 @@ Ported from `design/groceries-reference.html` (the nine states are in `design/gr
 
 Out of scope so far (asked to be left for next). `/onboarding` saves members, budget, diet, veg days and slots in `mealapp.onboarding.v1`, but every screen still takes the household from `planSource.getWeekPlan()` (the mock: 3 people, veg, ₹1,800 a head). Wire the onboarding answers into the plan source (members → people and portions, diet and veg days → the pool, slots → which meals exist, budget → totals), then remove `MOCK_HOUSEHOLD`.
 
-## Bottom bar
+## Flow and navigation (`nav/`)
 
-`nav/bottom-bar.tsx`: Today (`/`), Week (`/plan`), Groceries (`/groceries`); active tab `#B8E0A8` with `aria-current="page"`. On /plan and /groceries it joins the total bar (one white panel); toasts sit above both; sheets cover it. Not shown during the splash or onboarding.
+There is no bottom bar (removed with its component). From `design/flow-screens.png` and the v3 references.
+
+**Setup**, once a week: onboarding (first time only) → `/plan` → `/groceries` → home.
+- `/plan` during setup: "{name}'s week", no back arrow, the total bar (96 px) with "See groceries".
+- `/groceries` during setup: back arrow to `/plan`, "I'll order later" under the order button.
+- Setup is done after "Open … to pay" (home then asks "Did your order go through?") or "I'll order later" (home shows "N items to get"). Both replace the page with home.
+- The step is saved in the shared store (`week.setup`: `plan` / `groceries` / `done`, or null when there is no plan). Until it is done, opening `/` goes back to that step; at the groceries step `/plan` goes underneath first, so the back arrow and Back both return to it. Swaps and ticks were already saved as made.
+- A household with a saved plan from before this (v2 without the field, or v1) counts as done.
+- A new week straight after the last starts setup again at the new plan, without onboarding. After a break there is no plan: home's "Plan the rest of this week" (or "Plan the rest of this week?" after "just tonight") starts the same path.
+
+**After setup** the app always opens on home.
+- Home ends with two cards, "Your week" ("Tomorrow: paneer bhurji", "Tomorrow: rava upma" after dinner, "See or change it" on Sunday) and "Groceries" ("N items to get", what a new pick needs first, else "All bought"). They replace the old "Tomorrow" row; hidden with no plan.
+- `/plan` from home: back arrow, "Your week" (25 px; 22 px below 375 px so it stays on one line beside the toggle), no total bar. Changes save as they are made, as before.
+- `/groceries` from home: back arrow to home, no "I'll order later", the panel's bottom padding 22 px. Only what is still needed is priced and ordered (bought packs come off, as before).
+- Sunday's "Look at next week" opens `/next-week` (`home/components/next-week-screen.tsx`, the former sheet's content, read only, PLACEHOLDER data) with a back arrow to home.
+- Toasts and safe areas moved into the bar's space: home toast 20 px from the bottom, Your week 24, the setup plan 106 (above the total bar), groceries 134 (24 when all bought); `env(safe-area-inset-bottom)` is now on the total bar, the groceries panel and the bottom of home, Your week and Next week.
+
+**Back button** (Android back, iPhone swipe-back) matches the arrows:
+- Pages with an arrow are pushed on top of their parent (`nav.push`, or `notePush` in a Link's onClick). The arrow (`goBack`) is a real history back when the page was pushed from that parent in this tab (remembered in sessionStorage `mealapp.nav.parents`, so it survives a reload); otherwise it replaces to the parent.
+- Forward through setup replaces. The browser still keeps the earlier entries (onboarding questions, setup pages), so `nav/back-guard.tsx` passes over the ones behind the user (`flow.ts isStale`): setup pages (tagged `?setup=1` in the URL) once setup is done, and the onboarding questions reached from another page once all are answered (unless opened from the plan). Its popstate listener is added at module load in the capture phase, so it runs before Next's router and stops it drawing the skipped page; it then calls `history.back()` again. Back from home therefore leaves the app, as on an app's home screen. With nothing before the entry it puts the right page back (`entryHref`) after 600 ms. A full page load onto such an entry (Back past a reload) is skipped the same way, behind a cover. Forward (iPhone swipe-forward) onto such an entry is also skipped.
+- The page's version (setup or not) comes from the store, never the URL; the tag only marks history.
+
+**Files**: `nav/flow.ts` (pure rules: `setupStep`, `inSetup`, `entryHref`, `isStale`; tested in `flow.test.ts`), `nav/nav.ts` (`push`, `goBack`, `startSetup`, `resumeSetup`, `finishSetup`, `markStep`, `tagSetupUrl`, and a one-shot message for home), `nav/back-guard.tsx` (in the root layout), `nav/back-arrow.tsx`.
+
+**Verification**
+- `npm test`: setup step saved, read back, migrated (old save with a plan → done; without → not started; v1 → done), rolled over (next week → plan; after a break → none); the flow rules; the two home cards' text; "all bought" and ordering only what is still needed.
+- `node scripts/flow-check.mjs`: 171 checks in Chrome at 390×844, all passing: the full setup path from the last onboarding question to paying; Back and the arrow at every step (plan step, groceries step, home after paying and after "later", Your week, Groceries, Next week, the answers from ✎); closing halfway at each step (a shuffle and an untick survive, `/` reopens the step, Back from a reopened groceries goes to the plan); "I'll order later"; an existing saved plan; a swap of Thursday's lunch in Your week showing on home's card; groceries before buying, after "I have everything" and with one item out of stock; a new week; no plan → setup again; Back past a reload.
+- `compare-flow.mjs` against `flow-screens.png` at 390×844, mean difference: plan day 2.0, plan week 1.9, setup groceries 4.0, home 1.9, Your week 1.9, groceries from home 4.0. The rest is content that already differed from the design: dates (21–27 Dec, not 28 Dec–3 Jan), sample prices, "44 items" and "(sample prices)" in the task (home not ordered: 15.4), khichdi 12 min, and Sunday's placeholder week with four tiles (31.5). Navigation elements (cards, arrows, bars, "I'll order later") line up. At 360×640 nothing clips; the groceries title wraps to two lines between its buttons.
+
+**Open**
+- Android Chrome skips history entries added without a user tap. Reopening at the groceries step adds `/groceries` on top of `/plan` by itself, so on a real Android phone Back from there may leave instead of going to the plan (the arrow still goes to the plan). Not reproducible in automated Chrome; untested on a phone.
+- iPhone swipe-back from home shows Safari's snapshot of the skipped setup page for a moment before leaving. Untested on a real iPhone.
+- Home's demo-payment note is a toast after a page change (`setFlash`); it is lost if the user reloads first.
+- "Opened from home" groceries shows the same "Untick what you already have" line; it doesn't count bought items separately.
 
 ## Today (`/`)
 
@@ -146,7 +180,7 @@ Ported from `design/home-reference.html` (13 states in `design/home-screens.png`
 - `home/model.ts`: next meal, greeting, the meal card, tiles, tomorrow, and the one task card (`pickTask` priority: did your order go through → out of stock → skipped meal → items needed → soak → not ordered).
 - `home/choices.ts`: "Not feeling this?": swap with another day (`plan/trade.ts`), cook from what's at home (only what's on this week's list or ticked as had; "Made with basics" when nothing is bought), something new (what's missing and its cost, added to the list), eating out. Moods filter all of them; every choice has Undo.
 - `home/order.ts`: order status (none / sent / bought). `home/cooking.ts`: cooking steps (app's, or the household's recipe). `home/steps/`: 16 dishes word for word from the design, 44 placeholder dishes (rajma, chole and kala chana soaked, then pressure cooked until completely soft).
-- `home/components/`: HomeScreen, cards, MoodSheet, CookingMode (one step at a time, wake lock, finishing marks the meal cooked), NextWeekSheet (read-only placeholder preview), DevPanel.
+- `home/components/`: HomeScreen, cards (incl. `Doors`, the two cards at the bottom), MoodSheet, CookingMode (one step at a time, wake lock, finishing marks the meal cooked), NextWeekScreen (`/next-week`, read-only placeholder preview), DevPanel.
 
 **Where it departs from the design**
 - The trade list shows only trades that keep the day rules: in the design's week that is Sattu paratha (Thu); Friday's noodles are left out by the rice rule.
@@ -192,11 +226,12 @@ There is no backend: everything lives in this browser, in **one store** shared b
 | `mealapp.onboarding.v1` | localStorage | `app/onboarding/draft-store.ts` | onboarding answers (not used by the plan yet) |
 | `mealapp.sunday.later` | localStorage | `home/components/home-screen.tsx` | the day "Remind me this evening" was tapped on Sunday |
 | `mealapp.dev.clock` | localStorage | `clock/clock.ts` | dev only: `{weekday, minutes}`; ignored in production |
+| `mealapp.nav.parents` | sessionStorage | `nav/nav.ts` | per tab: which page each pushed page was opened from, for the back arrows |
 | `mealapp.recipe.typed.<dish>` | sessionStorage | `recipes/components/recipe-sheet.tsx` | recipe text being typed, until saved |
 | `mealapp.plan.v1`, `mealapp.groceries.v1` | localStorage | `store/doc.ts` (`migrateV1`) | v1; read once, removed after a good migration |
 
 **`AppDoc`**
-- `week`: `WeekDoc` for the current IST week: `plan` (`PlanState` or null), grocery `picks` and `store`, `order` {status none / sent / bought, sent, bought packs, missing}, `cooked`, `started`, `out`, `asked`, `rated`, `soaked`, `need`, `tonight`.
+- `week`: `WeekDoc` for the current IST week: `plan` (`PlanState` or null), grocery `picks` and `store`, `order` {status none / sent / bought, sent, bought packs, missing}, `cooked`, `started`, `out`, `asked`, `rated`, `soaked`, `need`, `tonight`, `setup` (the setup step: `plan` / `groceries` / `done`, or null; kept last so old saves keep their key order; a save without it reads as done with a plan, null without).
 - `never`: dishes never to suggest (the same list /plan uses). `ratings`: "Loved it" / "It was okay", kept for the planner.
 - `recipes`: one `MyRecipe` per dish id {serves 1–12, ingredients, steps, on, saved_at}.
 

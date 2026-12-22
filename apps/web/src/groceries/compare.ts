@@ -45,6 +45,11 @@ export function inCart(list: GroceryList, p: Picks): GroceryItem[] {
   return list.items.filter((i) => isOn(p, i) && !(p.local && i.section === 'veg')).concat(list.basics.filter((b) => isOn(p, b)));
 }
 
+/** Every item on the list is bought this week, and nothing is ticked again or added from the basics. */
+export function allBought(list: GroceryList, p: Picks): boolean {
+  return list.items.length > 0 && list.items.every((i) => i.have) && inCart(list, p).length === 0;
+}
+
 export interface StoreSum {
   goods: number;
   fees: number;

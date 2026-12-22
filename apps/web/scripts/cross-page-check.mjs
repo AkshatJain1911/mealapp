@@ -25,7 +25,18 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(String(e)));
-  const nav = (name) => page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name, exact: true });
+  // There is no tab bar: home has a "Your week" and a "Groceries" card, and each page a back arrow to home.
+  const onHome = () => new URL(page.url()).pathname === '/';
+  const homeDoor = (name) => page.getByRole('link', { name: new RegExp(`^${name}`) });
+  const go = async (where) => {
+    if (!onHome()) {
+      await page.getByRole('button', { name: 'Back to home' }).click();
+      await page.waitForURL(`${base}/`);
+    }
+    if (where === 'Today') return homeDoor('Your week').waitFor();
+    await homeDoor(where === 'Week' ? 'Your week' : 'Groceries').click();
+    await page.waitForURL(where === 'Week' ? '**/plan**' : '**/groceries**');
+  };
   const rows = async () => {
     await page.getByRole('checkbox').first().waitFor();
     return page.getByRole('checkbox').evaluateAll((els) => els.map((e) => ({ text: (e.textContent ?? '').replace(/\s+/g, ' ').trim(), on: e.getAttribute('aria-checked') === 'true' })));
@@ -41,18 +52,18 @@ try {
   }, [PROFILE, DRAFT]);
 
   // A first-time user lands on /plan after onboarding; it plans the week from now (Wednesday dinner on).
+  // Setup: the plan, then the groceries, then "I'll order later" opens home.
   await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { level: 1 }).waitFor();
 
-  await nav('Groceries').click();
-  await page.waitForURL('**/groceries');
+  await page.getByRole('link', { name: /See groceries/ }).click();
+  await page.waitForURL('**/groceries**');
   const g0 = (await rows(page)).map((r) => r.text);
 
   // ─── 1. Swap on Today ───
-  await nav('Today').click();
+  await page.getByRole('button', { name: 'I’ll order later' }).click();
   await page.waitForURL(`${base}/`);
-  await nav('Today').waitFor();
-  check((await nav('Today').getAttribute('aria-current')) === 'page', 'Today tab is current on /');
+  await go('Today');
   if (await page.getByRole('button', { name: 'We ate it' }).count()) await page.getByRole('button', { name: 'We ate it' }).click();
   await page.getByRole('button', { name: 'Not feeling this?' }).click();
   const newRow = page.locator('section', { hasText: 'Something new' }).getByRole('button').first();
@@ -61,21 +72,18 @@ try {
   await page.waitForTimeout(300);
   check((await cardName()) === picked, `Today shows ${picked} for dinner`);
 
-  await nav('Week').click();
-  await page.waitForURL('**/plan');
+  await go('Week');
   await page.getByRole('heading', { level: 1 }).waitFor();
   check(await page.getByRole('button').filter({ hasText: picked }).first().isVisible(), `/plan shows ${picked} on Wednesday`);
 
-  await nav('Groceries').click();
-  await page.waitForURL('**/groceries');
+  await go('Groceries');
   const g1 = await rows(page);
   const before = g1.map((r) => r.text);
   const changed = before.filter((r) => !g0.includes(r)).concat(g0.filter((r) => !before.includes(r)));
   check(changed.length > 0, `/groceries changed after the swap on Today (${changed.join('; ')})`);
 
   // ─── 2. Swap on /plan ───
-  await nav('Week').click();
-  await page.waitForURL('**/plan');
+  await go('Week');
   await page.getByRole('button').filter({ hasText: picked }).first().click();
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
@@ -84,14 +92,12 @@ try {
   await option.click();
   await page.waitForTimeout(300);
   check(await page.getByRole('button').filter({ hasText: other }).first().isVisible(), `/plan now has ${other}`);
-  await nav('Today').click();
-  await page.waitForURL(`${base}/`);
+  await go('Today');
   await page.waitForTimeout(300);
   check((await cardName()) === other, `Today shows ${other} after the swap on /plan`);
 
   // ─── 3. Order status ───
-  await nav('Groceries').click();
-  await page.waitForURL('**/groceries');
+  await go('Groceries');
   await rows(page);
   const orderBtn = page.getByRole('button', { name: /^Order on / });
   await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^Order on /.test(b.textContent ?? '') && !b.disabled), null, { timeout: 15000 });
@@ -99,15 +105,15 @@ try {
   const pay = page.getByRole('button', { name: /^Open .* to pay$/ });
   await pay.waitFor({ timeout: 20000 });
   await pay.click();
-  await nav('Today').click();
+  // Paying returns home by itself.
   await page.waitForURL(`${base}/`);
+  await page.getByText('Did your order go through?').waitFor();
   check(await page.getByText('Did your order go through?').isVisible(), 'Today asks whether the order went through');
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await nav('Today').waitFor();
+  await homeDoor('Your week').waitFor();
   check(await page.getByText('Did your order go through?').isVisible(), '…and still asks after a reload (never assumed)');
   await page.getByRole('button', { name: 'Yes, it did' }).click();
-  await nav('Groceries').click();
-  await page.waitForURL('**/groceries');
+  await go('Groceries');
   const g2 = await rows(page);
   const have = g2.filter((r) => /Already have it/.test(r.text));
   // A saved recipe can need more of something than was bought: that row goes back to "buy".
@@ -116,8 +122,7 @@ try {
 
   // ─── 4. My recipe with an extra ingredient ───
   if (withRecipe) {
-    await nav('Today').click();
-    await page.waitForURL(`${base}/`);
+    await go('Today');
     await page.getByRole('button', { name: /^Recipe$/ }).click();
     await page.getByRole('button', { name: 'Type or paste' }).click();
     await page.getByRole('textbox').fill('For 3\n1 cup rice\n100 g mushrooms\n1 tsp jeera\nSalt to taste\n\n1. Fry the jeera and mushrooms.\n2. Add the rice and water. Cook for 3 whistles.');
@@ -126,15 +131,13 @@ try {
     await page.waitForTimeout(300);
     check(await page.getByRole('button', { name: 'My recipe' }).isVisible(), 'the meal card says My recipe');
     check(await page.getByText(/Mushrooms/).first().isVisible(), 'after the order, Today says the recipe needs mushrooms');
-    await nav('Groceries').click();
-    await page.waitForURL('**/groceries');
+    await go('Groceries');
     const g3 = await rows(page);
     haveBeforeReload = g3.filter((r) => /Already have it/.test(r.text)).length;
     const mush = g3.find((r) => /^Mushroom/i.test(r.text));
     check(!!mush && mush.on, `/groceries asks for mushrooms (${mush?.text ?? 'missing'})`);
     // The same recipe from the dish's swap sheet on /plan
-    await nav('Week').click();
-    await page.waitForURL('**/plan');
+    await go('Week');
     await page.getByRole('button').filter({ hasText: other }).first().click();
     await page.getByRole('button', { name: 'My recipe' }).click();
     check(await page.getByRole('switch', { name: /Use my recipe/ }).isVisible(), '/plan opens the saved recipe from the swap sheet');
@@ -144,7 +147,7 @@ try {
 
   // ─── 5. Reload keeps everything ───
   await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
-  await nav('Today').waitFor();
+  await homeDoor('Your week').waitFor();
   await page.waitForTimeout(300);
   check((await cardName()) === other, 'Today still shows the swapped dinner after a reload');
   check(!(await page.getByText('Did your order go through?').count()), 'the order answer is kept');

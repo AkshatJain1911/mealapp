@@ -30,9 +30,15 @@ try {
     localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 2, minutes: 19 * 60 }));
   }, [PROFILE, DRAFT]);
 
+  // Setup first: the plan, the groceries, "I'll order later". Then the app opens on home.
+  await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('link', { name: /See groceries/ }).click();
+  await page.getByRole('button', { name: 'I’ll order later' }).click();
+  await page.getByRole('link', { name: /^Your week/ }).waitFor();
+
   const home = async () => {
     await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('navigation', { name: 'Main' }).waitFor();
+    await page.getByRole('link', { name: /^Your week/ }).waitFor();
     await page.waitForTimeout(400);
   };
   const dev = async (...labels) => {
@@ -87,8 +93,10 @@ try {
   await dev('Fresh plan, nothing done today', 'Sunday, time for next week', 'Morning');
   await shot('08-sunday');
   await page.getByRole('button', { name: 'Look at next week' }).click();
+  await page.getByRole('heading', { name: 'Next week', exact: true }).waitFor();
   await shot('08b-next-week');
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Back to home' }).click();
+  await page.getByRole('button', { name: 'Dev: try different moments' }).waitFor();
 
   await dev('Wed', 'Evening', 'Back after a break, no plan');
   await shot('09-noplan');
