@@ -131,24 +131,3 @@ export function NameScreen({ lang, name, age, onName, onAge, onContinue }: {
     </Screen>
   );
 }
-
-export function HomeScreen({ lang, name, onRestart }: { lang: LanguageCode; name: string; onRestart: () => void }) {
-  const heading = useFocusOnMount<HTMLHeadingElement>();
-  return (
-    <Screen
-      footer={
-        <div className="flex justify-center">
-          <m.button type="button" whileTap={{ scale: 0.97 }} onClick={onRestart} className="h-11 rounded-full bg-card px-5 text-[14px] font-semibold text-ink">
-            {ft(lang, 'home.restart')}
-          </m.button>
-        </div>
-      }
-    >
-      <Heading ref={heading} className="mt-4 text-[clamp(2rem,10vw,2.5rem)] leading-[1.1]">
-        <span lang={lang}>{ft(lang, 'greeting')}</span>, {name}
-      </Heading>
-      {/* Placeholder until the week view exists. */}
-      <p className="mt-3 text-[15px] text-muted">{ft(lang, 'home.plan')}</p>
-    </Screen>
-  );
-}

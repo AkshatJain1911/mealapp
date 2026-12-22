@@ -22,8 +22,6 @@ export const en = {
   'features.spin.body': 'See the best things you can cook with the groceries you already have.',
   'features.save.title': 'Watch the savings add up',
   'features.save.body': 'A dinner cooked at home costs a fraction of ordering in. Plan to a budget and keep the difference.',
-  'home.plan': 'Your weekly plan goes here.',
-  'home.restart': 'Restart onboarding',
 } as const;
 
 export type FirstRunKey = keyof typeof en;
