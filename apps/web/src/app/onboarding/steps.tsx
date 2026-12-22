@@ -1,12 +1,8 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import {
-  WHEAT_CHECK_STATES, answerHomeState, answerWheatCheck, dietPreselection, parseHomeState,
-  type Cuisine, type Diet, type IndianState, type MealSlot, type OnboardingDraft, type OnboardingStepId, type PortionSize,
-} from '@mealapp/core';
+import type { Cuisine, Diet, MealSlot, OnboardingDraft, OnboardingStepId, PortionSize } from '@mealapp/core';
 import { formatPaise, people, t } from '@/i18n';
-import { ALL_STATES, STATE_NAMES } from '@/i18n/states';
 import { CUISINES, SLOTS } from './draft-store';
 import { Choice, Icon, Label, PrimaryButton } from './ui';
 
@@ -34,44 +30,54 @@ function StepForm({ title, body, valid = true, submitLabel, onSubmit, children }
 
 // ─── Household ──────────────────────────────────────────────────────────────────────────────────
 
-const SIZES: readonly PortionSize[] = ['large', 'medium', 'small'];
+const SIZES: readonly PortionSize[] = ['small', 'medium', 'large'];
 const MAX_PEOPLE = 12;
 
+/** How many people first; then one portion choice per person, starting at medium. */
 function MembersStep({ draft, onAnswer, submitLabel }: StepProps) {
   const [members, setMembers] = useState<PortionSize[]>(draft.members ?? []);
-  const change = (size: PortionSize, by: 1 | -1) =>
-    setMembers((m) => SIZES.flatMap((s) => Array<PortionSize>(m.filter((x) => x === s).length + (s === size ? by : 0)).fill(s)));
+  const setPortion = (person: number, size: PortionSize) => setMembers((m) => m.map((x, i) => (i === person ? size : x)));
 
   return (
     <StepForm title={t('members.title')} body={t('members.body')} valid={members.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, members })}>
-      <ul className="space-y-2.5">
-        {SIZES.map((size) => {
-          const n = members.filter((m) => m === size).length;
-          const label = t(`members.${size}`);
-          return (
-            <li key={size} className="flex items-center rounded-3xl bg-card py-3.5 pl-5 pr-3.5">
-              <span className="flex-1">
-                <span className="block font-semibold">{label}</span>
-                <span className="mt-0.5 block text-sm text-muted">{t(`members.${size}.hint`)}</span>
-              </span>
-              <button type="button" disabled={n === 0} onClick={() => change(size, -1)} aria-label={t('members.remove', { size: label })} className="grid size-11 place-items-center rounded-full bg-paper active:bg-track disabled:text-faint">
-                <Icon name="minus" className="size-5" />
-              </button>
-              <span aria-live="polite" className="w-10 text-center text-lg font-bold tabular-nums">{n}</span>
-              <button type="button" disabled={members.length >= MAX_PEOPLE} onClick={() => change(size, 1)} aria-label={t('members.add', { size: label })} className="grid size-11 place-items-center rounded-full bg-ink text-paper active:opacity-85 disabled:bg-track disabled:text-muted">
-                <Icon name="plus" className="size-5" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-4 flex items-center justify-between rounded-3xl bg-leaf p-5 text-leaf-ink">
-        <div>
-          <Label className="text-leaf-muted">{t('members.total')}</Label>
-          <p className="mt-1 text-2xl font-bold tracking-tight">{people(members.length)}</p>
+      <div className="flex items-center rounded-[1.75rem] bg-leaf p-6 text-leaf-ink">
+        <div className="flex-1" aria-live="polite">
+          <p className="text-[3.5rem] font-bold leading-none tracking-[-0.05em] tabular-nums">{members.length}</p>
+          <p className="mt-1.5 text-[0.9375rem] text-leaf-muted">{t(members.length === 1 ? 'members.unit.one' : 'members.unit.other')}</p>
         </div>
-        <Icon name="people" />
+        <div className="flex gap-2.5">
+          <button type="button" disabled={members.length <= 1} onClick={() => setMembers((m) => m.slice(0, -1))} aria-label={t('members.remove')} className="grid size-13 place-items-center rounded-full bg-card active:bg-paper disabled:bg-card/40 disabled:text-leaf-ink/40">
+            <Icon name="minus" />
+          </button>
+          <button type="button" disabled={members.length >= MAX_PEOPLE} onClick={() => setMembers((m) => [...m, 'medium'])} aria-label={t('members.add')} className="grid size-13 place-items-center rounded-full bg-leaf-ink text-leaf active:opacity-85 disabled:opacity-40">
+            <Icon name="plus" />
+          </button>
+        </div>
       </div>
+      {members.length > 0 && (
+        <section className="step-in mt-8">
+          <h2 className="text-lg font-bold tracking-tight">{t('members.portions')}</h2>
+          <p className="mt-1 text-sm leading-normal text-muted">{t('members.portions.hint')}</p>
+          <div className="mt-4 space-y-2.5">
+            {members.map((size, i) => (
+              <fieldset key={i} className="rounded-3xl bg-card py-2.5 pl-5 pr-2.5">
+                <legend className="sr-only">{t('members.person', { n: i + 1 })}</legend>
+                <div className="flex items-center justify-between gap-2">
+                  <span aria-hidden className="whitespace-nowrap text-[0.9375rem] font-semibold">{t('members.person', { n: i + 1 })}</span>
+                  <div className="grid w-50 shrink-0 grid-cols-3 rounded-2xl bg-paper">
+                    {SIZES.map((s) => (
+                      <label key={s} className="relative grid h-11 cursor-pointer place-items-center rounded-2xl text-[0.8125rem] font-semibold text-muted has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+                        <input type="radio" name={`portion-${i}`} checked={size === s} onChange={() => setPortion(i, s)} className="absolute inset-0 cursor-pointer opacity-0" />
+                        {t(`members.${s}`)}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </fieldset>
+            ))}
+          </div>
+        </section>
+      )}
     </StepForm>
   );
 }
@@ -125,70 +131,12 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
   );
 }
 
-// ─── Home state ─────────────────────────────────────────────────────────────────────────────────
-
-/** Matches part of a name, plus the short forms, old names and Devanagari core understands. */
-function matchingStates(query: string): IndianState[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return ALL_STATES;
-  const answer = parseHomeState(q);
-  return ALL_STATES.filter((s) => STATE_NAMES[s].toLowerCase().includes(q) || (answer.kind === 'state' && answer.state === s));
-}
-
-function HomeStateStep({ draft, onAnswer, submitLabel }: StepProps) {
-  const [state, setState] = useState(draft.home_state);
-  const [query, setQuery] = useState('');
-  const matches = matchingStates(query);
-
-  return (
-    <StepForm title={t('home_state.title')} body={t('home_state.body')} valid={state !== undefined} submitLabel={submitLabel}
-      onSubmit={() => { if (state) onAnswer(answerHomeState(draft, { kind: 'state', state })); }}>
-      <label className="flex h-13 items-center gap-3 rounded-full bg-card px-5 text-muted focus-within:outline-2 focus-within:outline-ink">
-        <Icon name="search" className="size-5 shrink-0" />
-        <input
-          type="search" value={query} onChange={(e) => setQuery(e.target.value)}
-          // Enter filters; it should not submit a state picked earlier and now out of sight.
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
-          placeholder={t('home_state.search')} aria-label={t('home_state.search')} autoComplete="off" enterKeyHint="search"
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-muted"
-        />
-      </label>
-      <fieldset className="mt-3 space-y-2">
-        <legend className="sr-only">{t('home_state.title')}</legend>
-        {matches.map((s) => (
-          <Choice key={s} type="radio" name="home_state" label={STATE_NAMES[s]} checked={state === s} onChange={() => setState(s)} />
-        ))}
-      </fieldset>
-      <p role="status" className="px-1 text-[0.9375rem] leading-normal text-muted">{matches.length === 0 && t('home_state.empty')}</p>
-    </StepForm>
-  );
-}
-
-function WheatCheckStep({ draft, onAnswer, submitLabel }: StepProps) {
-  const [choice, setChoice] = useState<IndianState | 'none' | undefined>(draft.wheat_check_done ? 'none' : undefined);
-  return (
-    <StepForm title={t('wheat.title')} body={t('wheat.body')} valid={choice !== undefined} submitLabel={submitLabel}
-      onSubmit={() => {
-        if (choice) onAnswer(answerWheatCheck(draft, choice === 'none' ? { kind: 'skip' } : { kind: 'state', state: choice }));
-      }}>
-      <fieldset className="space-y-2.5">
-        <legend className="sr-only">{t('wheat.title')}</legend>
-        {WHEAT_CHECK_STATES.map((s) => (
-          <Choice key={s} type="radio" name="wheat" label={STATE_NAMES[s]} checked={choice === s} onChange={() => setChoice(s)} />
-        ))}
-        <Choice type="radio" name="wheat" label={t('wheat.none')} checked={choice === 'none'} onChange={() => setChoice('none')} />
-      </fieldset>
-    </StepForm>
-  );
-}
-
 // ─── Diet, cuisines, meals ──────────────────────────────────────────────────────────────────────
 
 const DIETS: readonly Diet[] = ['veg', 'egg', 'nonveg'];
 
 function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
-  const suggested = draft.diet ? undefined : dietPreselection(draft);
-  const [diet, setDiet] = useState(draft.diet ?? suggested);
+  const [diet, setDiet] = useState(draft.diet);
   return (
     <StepForm title={t('diet.title')} body={t('diet.body')} valid={diet !== undefined} submitLabel={submitLabel}
       onSubmit={() => { if (diet) onAnswer({ ...draft, diet }); }}>
@@ -198,11 +146,6 @@ function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
           <Choice key={d} type="radio" name="diet" label={t(`diet.${d}`)} hint={t(`diet.${d}.hint`)} checked={diet === d} onChange={() => setDiet(d)} />
         ))}
       </fieldset>
-      {suggested && draft.home_state && (
-        <p className="mt-4 rounded-3xl bg-peach px-5 py-4 text-sm leading-normal text-peach-ink">
-          {t('diet.preselected', { state: STATE_NAMES[draft.home_state] })}
-        </p>
-      )}
     </StepForm>
   );
 }
@@ -249,8 +192,6 @@ function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
 export const STEPS: Readonly<Record<OnboardingStepId, (p: StepProps) => ReactNode>> = {
   members: MembersStep,
   budget: BudgetStep,
-  home_state: HomeStateStep,
-  home_state_wheat_check: WheatCheckStep,
   diet: DietStep,
   cuisines: CuisinesStep,
   slots: SlotsStep,

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
-  ONBOARDING_ORDER, answerHomeState, canVisitStep, nextOnboardingStep, stepAfter, stepBefore,
+  ONBOARDING_ORDER, canVisitStep, nextOnboardingStep, stepAfter, stepBefore,
   type OnboardingDraft, type OnboardingStepId,
 } from '@mealapp/core';
 import { t } from '@/i18n';
@@ -14,21 +14,12 @@ import { TopBar } from './ui';
 
 type Screen = OnboardingStepId | 'done';
 
-// The wheat check is a follow-up to the cuisines question, so it shares its number: always six steps.
-const NUMBERED = ONBOARDING_ORDER.filter((s) => s !== 'home_state_wheat_check');
-const numberOf = (s: OnboardingStepId) => NUMBERED.indexOf(s === 'home_state_wheat_check' ? 'cuisines' : s) + 1;
+const TOTAL = ONBOARDING_ORDER.length;
 
 /** The requested screen if the answers so far allow it, else the first unanswered question. */
 function screenFor(requested: string | null, d: OnboardingDraft): Screen {
   const step = ONBOARDING_ORDER.find((s) => s === requested);
   return step && canVisitStep(d, step) ? step : (nextOnboardingStep(d) ?? 'done');
-}
-
-/** What Skip saves, for the questions that have a sensible answer without the user. */
-function skipAnswer(step: OnboardingStepId, d: OnboardingDraft): OnboardingDraft | null {
-  if (step === 'budget') return { ...d, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE };
-  if (step === 'home_state') return answerHomeState(d, { kind: 'skip' });
-  return null;
 }
 
 // Each step is a history entry, so Android's back button walks back through the questions.
@@ -55,13 +46,13 @@ export function Onboarding() {
     shown.current = screen;
   }, [screen]);
 
-  if (!draft || !screen) return <OnboardingShell><TopBar step={1} total={NUMBERED.length} /></OnboardingShell>;
+  if (!draft || !screen) return <OnboardingShell><TopBar step={1} total={TOTAL} /></OnboardingShell>;
 
   if (screen === 'done') {
     return (
       <OnboardingShell>
         <div ref={main}>
-          <TopBar total={NUMBERED.length} onBack={() => go('slots', 'replaceState')} />
+          <TopBar total={TOTAL} onBack={() => go('slots', 'replaceState')} />
           <Summary draft={draft} onEdit={(step) => go(step, 'pushState', true)} />
         </div>
       </OnboardingShell>
@@ -71,20 +62,19 @@ export function Onboarding() {
   const editing = params.get('edit') === '1' && nextOnboardingStep(draft) === null;
   const answer = (d: OnboardingDraft) => {
     saveDraft(d);
-    // After an edit, return to the summary unless the change raised a new question.
-    go((editing ? nextOnboardingStep(d) : stepAfter(d, screen)) ?? 'done');
+    go((editing ? null : stepAfter(screen)) ?? 'done');
   };
-  const previous = editing ? 'done' : stepBefore(draft, screen);
-  const skipped = skipAnswer(screen, draft);
+  const previous = editing ? 'done' : stepBefore(screen);
   const Step = STEPS[screen];
 
   return (
     <OnboardingShell>
       <div ref={main} key={screen} className="flex flex-1 flex-col">
         <TopBar
-          step={numberOf(screen)} total={NUMBERED.length}
+          step={ONBOARDING_ORDER.indexOf(screen) + 1} total={TOTAL}
           onBack={previous ? () => go(previous, 'replaceState') : undefined}
-          onSkip={skipped && !editing ? () => answer(skipped) : undefined}
+          // Only the budget has a sensible answer without the user.
+          onSkip={screen === 'budget' && !editing ? () => answer({ ...draft, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE }) : undefined}
         />
         <div className="step-in flex flex-1 flex-col">
           <Step draft={draft} onAnswer={answer} submitLabel={t(editing ? 'nav.save' : screen === 'slots' ? 'nav.finish' : 'nav.continue')} />

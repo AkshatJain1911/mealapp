@@ -110,9 +110,9 @@ export type Household = HouseholdDiet & {
   /** Not asked at onboarding; derived from home_state, else cuisines, unless set. */
   food_region?: FoodRegion;
   /**
-   * Home state (where the household's food comes from, not the city they live in). Asked at onboarding as
-   * its own optional question (see onboarding.ts). Sets the cereal regime, non-veg frequency and the
-   * Punjab/Haryana/Rajasthan veg default; when skipped, the regime falls back to cuisines.
+   * Home state (where the household's food comes from, not the city they live in). Not asked at
+   * onboarding (see onboarding.ts), so normally unset. When set, it decides the cereal regime, the
+   * non-veg frequency and the strict dal rule; otherwise they fall back to cuisines.
    */
   home_state?: IndianState;
   /** Overrides DEFAULT_THEMES per weekday; null switches a day's theme off. */
