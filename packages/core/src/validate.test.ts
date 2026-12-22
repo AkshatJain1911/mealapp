@@ -183,8 +183,8 @@ describe('validateDay: one main session a day', () => {
       expect(validateDay(dalRotiLunch, { ...LD, home_state }, cat), home_state).toEqual([]);
     for (const home_state of ['delhi', 'uttar-pradesh'] as const)
       expect(codes(validateDay(dalRotiLunch, { ...LD, home_state }, cat)), home_state).toContain('dal_at_roti_lunch');
-    // No home state: follows the regime fallback, which reads North-only as UP/Delhi.
-    expect(codes(validateDay(dalRotiLunch, { ...LD, cuisines: ['north'] }, cat))).toContain('dal_at_roti_lunch');
+    // No home state: relaxed, North-only included. Strict is the minority rule even within the North.
+    expect(validateDay(dalRotiLunch, { ...LD, cuisines: ['north'] }, cat)).toEqual([]);
     expect(validateDay(dalRotiLunch, { ...LD, cuisines: ['south'] }, cat)).toEqual([]);
     expect(validateDay(dalRotiLunch, { ...LD, cuisines: [] }, cat)).toEqual([]);
   });

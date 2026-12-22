@@ -27,7 +27,7 @@ export const ASSUMPTIONS: readonly Assumption[] = [
   { id: 'thali-portions', basis: 'measured',
     text: 'Lunch is a thali (dal + sabzi on rice), which is how the measured portions were recorded, or sabzi with roti: dal is served at lunch only with rice. Dinner is lighter: the lunch sabzi carried forward, or one quick dish.' },
   { id: 'meal-structure-reasoned', basis: 'reasoned',
-    text: 'Themed days, 2–3 rice meals a week for wheat-only homes (5–6 for mixed), a cap of 3 rich dishes a week, and the weekend special and leftovers night come from real home meal plans, not survey data.' },
+    text: 'Themed days, 2–3 rice meals a week for wheat-only homes, 3–5 for mixed (5–6 in Delhi and UP, where dal is served at lunch only with rice), a cap of 3 rich dishes a week, and the weekend special and leftovers night come from real home meal plans, not survey data.' },
   { id: 'cook-time', basis: 'estimate',
     text: 'Daily cooking time adds up each dish\'s total time, including pressure-cooker and simmering time, so it overstates hands-on time. Lunch and dinner are capped at 120 minutes.' },
   { id: 'sides-and-snacks', basis: 'estimate',

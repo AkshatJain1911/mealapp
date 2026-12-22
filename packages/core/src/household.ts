@@ -54,31 +54,45 @@ export const cerealRegime = (h: Pick<Household, 'cuisines' | 'food_region' | 'ho
 const DAL_RICE_ONLY_AT_LUNCH_STATES: ReadonlySet<IndianState> = new Set<IndianState>(['delhi', 'uttar-pradesh']);
 
 /**
- * No dal at a lunch without rice: Delhi and UP households. Without a home state it follows the same
- * fallback as the cereal regime, which reads a North-only cuisine choice as UP/Delhi (mixed, with 5–6
- * rice meals a week to carry the dal); every other stateless household gets the relaxed rule.
+ * No dal at a lunch without rice: Delhi and UP households, and only when the home state says so. A
+ * stateless household gets the relaxed rule, North-only included: strict is the minority rule even
+ * within the North (Punjab, Haryana, Rajasthan, MP and the hill states are relaxed), and the failures
+ * are not symmetric. Strict applied to a Punjabi household all but removes its dal; relaxed applied to
+ * a Delhi one puts dal at the occasional roti lunch, unusual rather than wrong. Onboarding still asks
+ * for home state, which is how a Delhi or UP household gets the stricter, better-fitting plan.
  */
-export const dalNeedsRiceAtLunch = (h: Pick<Household, 'home_state' | 'cuisines'>): boolean =>
-  h.home_state !== undefined
-    ? DAL_RICE_ONLY_AT_LUNCH_STATES.has(h.home_state)
-    : h.cuisines.length > 0 && h.cuisines.every((c) => c === 'north');
+export const dalNeedsRiceAtLunch = (h: Pick<Household, 'home_state'>): boolean =>
+  h.home_state !== undefined && DAL_RICE_ONLY_AT_LUNCH_STATES.has(h.home_state);
 
 /** Rice-consuming meals allowed per day: unlimited when rice-led, one otherwise. */
 export const riceCapPerDay = (region: FoodRegion): number => (region === 'rice_led' ? Infinity : 1);
 
 /**
- * Rice meals a week, a weighting target rather than an exclusion. Wheat-only households (Punjab,
- * Haryana, Rajasthan) still eat rice two or three times a week (rajma-chawal, dal-chawal, a pulao).
- * Mixed households eat it most days: dal is served at lunch only with rice, so rice lunches carry the
- * week's dal. Six rice meals at 80 g is ~2.1 kg a month per adult, under UP's measured 3.41 kg.
- * Frequencies are reasoned from real household plans; the kilograms are HCES. Rice-led households
- * have no target; roti is weighted down there instead.
+ * Rice meals a week by cereal regime, a weighting target rather than an exclusion, and set from cereal
+ * data alone, never from dal mechanics. Wheat-only households (Punjab, Haryana, Rajasthan) still eat rice
+ * two or three times a week (rajma-chawal, dal-chawal, a pulao); mixed households three to five;
+ * rice-led households have no ceiling and roti is weighted down instead, which is their real diet.
+ * Frequencies are reasoned from real household plans; the regimes are HCES.
  */
 export const RICE_MEALS_PER_WEEK: Readonly<Record<FoodRegion, { min: number; max: number }>> = {
   wheat_led: { min: 2, max: 3 },
-  mixed: { min: 5, max: 6 },
+  mixed: { min: 3, max: 5 },
   rice_led: { min: 0, max: Infinity },
 };
+
+/**
+ * Delhi and UP (the strict dal rule): dal at lunch only on rice, so rice lunches carry the week's dal
+ * and the target is raised to 5–6. This is a workaround for the rule, not cereal data: six rice meals
+ * at 80 g is ~2.1 kg a month per adult, under UP's measured 3.41 kg but high for Delhi. See CLAUDE.md,
+ * open question on Delhi's rice. Every relaxed-rule household takes its regime's target.
+ */
+export const STRICT_DAL_RICE_MEALS_PER_WEEK = { min: 5, max: 6 } as const;
+
+/** The household's weekly rice target: its regime's, raised only for the strict dal rule. */
+export function riceMealsPerWeek(h: Pick<Household, 'cuisines' | 'food_region' | 'home_state'>): { min: number; max: number } {
+  const region = cerealRegime(h);
+  return dalNeedsRiceAtLunch(h) && region !== 'rice_led' ? STRICT_DAL_RICE_MEALS_PER_WEEK : RICE_MEALS_PER_WEEK[region];
+}
 
 // ─── Non-veg frequency by state (research: Pew, NFHS) ─────────────────────────────────────────
 

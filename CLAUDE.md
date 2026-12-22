@@ -228,9 +228,12 @@ Week      week_of (Monday, IST), days: Day[7]
   composition. Everywhere else dal with wheat is a regional signature: maa ki dal with roti in Punjab,
   dal-baati in Rajasthan, dal-bafla in MP, dal-roti beside dal-bhaat in Bihar, dal or kadhi with rotli
   and bhaat in Gujarat, varan or amti with poli in Maharashtra. In Delhi and UP a lunch thali is on rice
-  and a roti lunch is sabzi + phulka. Without a home state the rule follows the regime fallback: a
-  North-only cuisine choice reads as UP/Delhi (strict, and the 5–6 rice meals carry its dal); any other
-  stateless household is relaxed. It is lunch only: dal with roti at dinner is fine everywhere, and a
+  and a roti lunch is sabzi + phulka. It needs a stated home state: every stateless household is
+  relaxed, North-only included (Dec 2026). Strict is the minority rule even within the North (Punjab,
+  Haryana, Rajasthan, MP and the hill states are relaxed), and the failures are not symmetric: strict
+  on a Punjabi household nearly removes its dal; relaxed on a Delhi one puts dal at the odd roti lunch,
+  unusual rather than wrong. Home state stays an onboarding question, because a Delhi or UP answer
+  gets the better-fitting plan. It is lunch only: dal with roti at dinner is fine everywhere, and a
   dinner-main household still has roti thalis. The main meal is lunch, or dinner for a household that does not plan lunch. Only a theme
   that replaces the thali (the weekend special) puts another plate or a standalone in its place.
 - **Rice and roti never share a meal**, at the thali too. (The review that introduced the thali asked
@@ -407,7 +410,9 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   2 days a week, and the same dal never within two days of itself (dal tadka Monday, Thursday at the
   earliest); both relax together only when nothing else fits, and only for the meal that needs it. Dal makhani is an occasion dish, outside the rotation (special days only).
 - **Toor/arhar is the everyday dal** and is weighted highest at the thali; moong, masoor, chana,
-  kadhi and urad rotate underneath it. A dal not yet cooked this week gets a rotation bonus (toor only
+  kadhi and urad rotate underneath it. Kadhi (besan and curd) is a dal for every rule, the Monday
+  dal-chawal included. It goes only on rice, so in a wheat-led week, where toor rides on roti, a dal
+  that only goes on rice is weighted up at a rice thali: otherwise Punjab weeks never had kadhi-chawal. A dal not yet cooked this week gets a rotation bonus (toor only
   until its two sittings), so the week rotates dals rather than settling on the two that score best.
 - **Variety cap across all slots**: a pulse family (toor, moong, masoor, chana, urad, rajma, besan…) or
   a non-staple grain (poha, rava, vermicelli, sattu…) is in at most 2 sittings a week, breakfast and
@@ -420,13 +425,15 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   at a time (breakfast, the snack, the light meal, the main meal) before the whole day, so a thin
   breakfast pool never loosens the dal rotation at lunch; warnings name the relaxed slots.
 - **Sabzi**: never repeat a vegetable sabzi within 3 days; a 4-day cycle is the professional norm.
-- **Rice** is a weighting, never an exclusion. Wheat-only households eat rice 2–3 times a week
-  (rajma-chawal, dal-chawal, a pulao); mixed 5–6, because rice lunches carry the dal (six rice meals at
-  80 g is ~2.1 kg a month, under UP's measured 3.41 kg); rice-led has no target and weights roti down
+- **Rice** is a weighting, never an exclusion, and its weekly target comes from the cereal regime,
+  never from dal mechanics (Dec 2026): wheat-only 2–3 (rajma-chawal, dal-chawal, a pulao), mixed 3–5;
+  rice-led has no target (below). The one exception is Delhi and UP, the strict dal rule, raised to
+  5–6 so rice lunches carry the dal: a workaround for the rule, not cereal data (see open question 11); rice-led has no target and weights roti down
   instead. In mixed households rice at dinner is weighted down (unless it carries the theme) and a dal
   or legume at lunch up, so the day's one rice meal goes where the dal needs it.
-  Dal-chawal, the single most common Indian lunch, is guaranteed by the dal theme (below). In wheat-led
-  weeks rice meals are spread: rice the day after a rice day is weighted down, and once a wheat-led week reaches its
+  Dal-chawal, the single most common Indian lunch, is guaranteed by the dal theme (below). In 2–3 rice-meal
+  weeks (wheat-led) rice meals are spread: rice the day after a rice day is weighted
+  down, a dal lunch is pulled toward roti rather than rice, and once the week reaches its
   minimum, further rice that isn't the day's theme is weighted down too, which keeps the last rice
   meal for rajma-chawal at the weekend. Reasoned from real household plans, not measured.
 - **Heavy and light**: every dish has a `weight`. Heavy (rajma, chole, paneer gravies, soya, dal
@@ -605,7 +612,9 @@ Settled:
   phulka there); a dry
   sabzi at a rice lunch carries forward to the dinner rotis. Rajma and chole became `legume`, not `dal`,
   so the weekend specials needed no exemption. Mixed households moved to 5–6 rice meals to keep dal
-  near-daily; wheat-only stayed at 2–3.
+  near-daily; wheat-only stayed at 2–3. Later the same month the rule came to need a stated Delhi or UP home
+  state (stateless North is relaxed), and every relaxed household's rice target went back to its
+  regime: mixed 3–5, wheat-only 2–3. Only Delhi and UP keep 5–6.
 - **Budget** is a ceiling; the spend band is removed.
 - **Rice cap** is regional: unlimited when rice-led, one a day otherwise.
 - **Household composition** uses large/medium/small portions per member.
@@ -630,13 +639,23 @@ Open:
    founder-household rules (no rice at breakfast) as regional until shown otherwise. A Punjab week went
    from ~2 dal lunches to 6–7 with rice unchanged at 3, removing the contradiction with HCES (dal
    near-daily without raising the rice target); Gujarat now gets dal with rotli at lunch about once a
-   week.
+   week. Stateless North households now get dal at ~6 lunches with ~4.7 rice meals (was 4.9 and 6), and
+   kadhi-chawal in about 4 weeks in 10 (Punjab 7, from 0).
 10. **South veg and East veg pulses run just over 45 g** (South veg ~45–46, East veg ~47–50). The
    breakfast pools no longer force it; what remains is themed days, which the steer leaves alone:
    soya on protein day (lunch and its carried-forward dinner), bisi bele bath, and in East veg litti
    chokha as one of only two veg specials (with alur dom), plus khichdi on one-pot night. East veg also
    misses the paratha night in about half its weeks (sattu paratha is its only stuffed paratha). The fix
-   is more East veg specials and one-pots, not a weaker theme.
+   is more East veg specials and one-pots, not a weaker theme. North veg with no home state, on the
+   relaxed dal rule since Dec 2026 (dal at ~6 lunches), averages ~45.2 g in summer weeks with the snack
+   slot; the test allows it 1 g. The steer only acts once the week is at 45 g, so it lands on the line.
+11. **Delhi and UP eat rice 6 times a week**, high for the region's measured cereal mix. The strict
+   dal rule buys dal frequency with rice: dal at lunch must be on rice, so the 5–6 target carries it.
+   Logged, not fixed. A better fix may be letting a Delhi household's dal come at dinner with roti
+   (allowed there) rather than raising rice. Delhi weeks also raise `theme_unmet` about 4 times in 10.
+12. **West households run low on pulses** (~24 g/day against the measured 25–45 g, `pulse_below_measured`
+   and `repeat_cap_relaxed` every week, dal at ~3 lunches). Predates the regime-based rice target;
+   the West dal pool is likely too thin. Not yet investigated.
 6. **Theme weekdays, the 2–3 rice meals target, the heavy cap of 3 and the leftovers night** come
    from published home meal plans, not surveys. Treat them as defaults to test with users.
 7. **Cook time counts passive minutes.** `prep_mins` includes pressure-cooking and simmering, so the

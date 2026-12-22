@@ -26,9 +26,11 @@ export interface OnboardingDraft {
  * so a Punjab, Haryana or Rajasthan answer can pre-select vegetarian (defaultDietFor), and it sets the
  * cereal regime and non-veg frequency. Skipped, the regime falls back to the cuisine choice.
  *
- * The fallback can't tell a Punjabi household (wheat-only: 2–3 rice meals a week) from a UP one (mixed:
- * 5–6), so a household that skipped and then picks North or West cuisine, or no preference, gets one
- * yes/no follow-up naming the three wheat-only states. Asked once; "none of these" leaves it mixed.
+ * The fallback can't tell a Punjabi household (wheat-only) from a UP one (mixed), so a household that
+ * skipped and then picks North or West cuisine, or no preference, gets one yes/no follow-up naming the
+ * three wheat-only states. Asked once; "none of these" leaves it mixed. A stateless household gets the
+ * relaxed dal rule and its regime's rice target either way; only a Delhi or UP answer to the home-state
+ * question gets the stricter dal-on-rice lunch (and 5–6 rice meals), which is why it is always asked.
  */
 export function nextOnboardingStep(d: OnboardingDraft): OnboardingStepId | null {
   if (!d.members) return 'members';

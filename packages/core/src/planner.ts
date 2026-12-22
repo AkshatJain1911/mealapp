@@ -2,7 +2,7 @@ import { isPulseCourse, type Dish, type Kitchen } from '@mealapp/data';
 import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Theme, Week, Weekday } from './types';
 import { CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
 import {
-  RICE_MEALS_PER_WEEK, cerealRegime, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek,
+  RICE_MEALS_PER_WEEK, cerealRegime, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek, riceMealsPerWeek,
 } from './household';
 import { QUICK_DINNER_MINS, addDays, consumesRice, isCarriedForward, validateDay, validateWeek } from './validate';
 import {
@@ -95,6 +95,11 @@ const W = {
   pulseSpecial: 2.0,      // a weekend special built on a home pulse dish (rajma-chawal, chole), until one is planned
   signature: 4.0,        // the cuisine's signature special (rajma-chawal), until one special day has it
   everydayDal: 1.0,      // a toor dal at the thali
+  // A dal that only goes on rice (kadhi), at a rice thali in a 2–3 rice-meal week on the relaxed rule.
+  // There toor rides on roti any day, so a scarce rice lunch (Monday's dal-chawal included) is the
+  // rice-only dal's one chance. Kadhi-chawal is a North staple; without this Punjab weeks never had it.
+  // Mixed weeks (3–5 rice) reach kadhi through dalRotation alone; the bonus there put it in every week.
+  riceOnlyDal: 1.0,
   // A dal not yet cooked this week at the thali (toor until it has its two sittings, so it keeps its
   // share): rotate the variety under toor (moong, masoor, kadhi, chana with lauki) rather than settling
   // on whichever two score best. Without it kadhi-chawal, a
@@ -118,13 +123,15 @@ const W = {
   season: 0.8,           // × seasonFit: up in season, down out of it, never excluded
   kitchenFeatured: 0.5,  // the regional kitchen this day rotates to
   kitchenRepeat: -0.5,   // a kitchen served yesterday
+  // Weeks of 2–3 rice meals (wheat-led): rice once the weekly minimum is
+  // met, on a meal that isn't the day's theme. Keeps the last rice meal for rajma-chawal at the weekend
+  // rather than an ordinary Friday.
+  riceBeyondTarget: -0.8,
   region: {
-    // riceBeyondTarget: rice once the weekly minimum is met, on a meal that isn't the day's theme. Keeps a
-    // wheat-led household's last rice meal for rajma-chawal at the weekend rather than an ordinary Friday.
-    wheat_led: { riceDinner: -0.5, roti: 0, riceBeyondTarget: -0.8 },
+    wheat_led: { riceDinner: -0.5, roti: 0 },
     // Mixed: the day's one rice meal belongs at lunch, where it carries the dal.
-    mixed: { riceDinner: -1.0, roti: 0, riceBeyondTarget: 0 },
-    rice_led: { riceDinner: 0, roti: -1.5, riceBeyondTarget: 0 },
+    mixed: { riceDinner: -1.0, roti: 0 },
+    rice_led: { riceDinner: 0, roti: -1.5 },
   } satisfies Record<FoodRegion, Record<string, number>>,
 };
 
@@ -266,7 +273,9 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
   const region = cerealRegime(h);
   const strictDalLunch = dalNeedsRiceAtLunch(h);
   const rw = W.region[region];
-  const riceTarget = RICE_MEALS_PER_WEEK[region];
+  const riceTarget = riceMealsPerWeek(h);
+  /** A 2–3 rice-meal week (wheat-led): its rice is spread out and kept for the themes (dal-chawal, one-pot, rajma). */
+  const fewRice = riceTarget.max <= RICE_MEALS_PER_WEEK.wheat_led.max;
   const nonvegTarget = nonvegSittingsPerWeek(h);
   const paneerMin = pool.some(isPaneer) ? paneerSittingsMin(h) : 0;
   const pulseCache = new Map<string, number>();
@@ -359,10 +368,10 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       let score = (ds.length ? ds.reduce((s, d) => s + dishScore(d), 0) / ds.length : 0) + tilt * costTerm;
       const carriesTheme = theme !== null && tSlots.includes(meal.slot) && ds.length > 0 && themeMatches(theme, meal, ds, cat);
       const specialAtBreakfast = theme === 'special' && meal.slot === 'breakfast';
-      if (rice && riceShort === 0 && !carriesTheme) score += rw.riceBeyondTarget;
+      if (fewRice && rice && riceShort === 0 && !carriesTheme) score += W.riceBeyondTarget;
       // riceDinner steers ordinary rice away from dinner; the one-pot night's khichdi carries the theme.
       if (rice) score += (W.riceUrgency * riceShort) / (7 - di) + (meal.slot === 'dinner' && !carriesTheme ? rw.riceDinner : 0) +
-        (st.lastRiceDay === di - 1 && region === 'wheat_led' ? W.riceAfterRice : 0);
+        (st.lastRiceDay === di - 1 && fewRice ? W.riceAfterRice : 0);
       if (base?.kind === 'roti' && meal.slot !== 'breakfast') score += rw.roti;
       if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / (7 - di);
       if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / (7 - di);
@@ -370,8 +379,10 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (meal.shape === 'thali' && ds[0]!.course === 'dal' && (varieties(ds[0]!).includes(EVERYDAY_DAL)
         ? (st.varietySittings.get(EVERYDAY_DAL) ?? 0) < VARIETY_SITTINGS_PER_WEEK
         : !st.daysCooked.has(ds[0]!.id))) score += W.dalRotation;
-      // Wheat-led: only on roti (dal with roti is their lunch), never spending the 2–3 rice meals the themes need.
-      if (meal.slot === 'lunch' && (region !== 'wheat_led' || !rice) && ds.some((d) => isPulseCourse(d.course))) score += W.pulseAtLunch;
+      if (meal.shape === 'thali' && rice && fewRice && !strictDalLunch && ds[0]!.course === 'dal' &&
+        ds[0]!.bases.every((b) => b === 'rice') && !st.daysCooked.has(ds[0]!.id)) score += W.riceOnlyDal;
+      // A 2–3 rice-meal week: only on roti (dal with roti is their lunch), never spending the rice the themes need.
+      if (meal.slot === 'lunch' && (!fewRice || !rice) && ds.some((d) => isPulseCourse(d.course))) score += W.pulseAtLunch;
       if (ds.some(isFlatbread) && !carriesTheme) score += W.flatbreadRepeat * st.flatbreadMeals;
       if (meal.slot === 'breakfast') {
         const effortful = ds.reduce((m, d) => m + d.prep_mins, 0) + (base?.prep_mins ?? 0) >= EFFORTFUL_BREAKFAST_MINS;
