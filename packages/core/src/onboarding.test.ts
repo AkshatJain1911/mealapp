@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  answerHomeState, answerWheatCheck, dietPreselection, nextOnboardingStep, parseHomeState, regimeSource, type OnboardingDraft,
+  answerHomeState, answerWheatCheck, canVisitStep, dietPreselection, nextOnboardingStep, stepAfter, stepBefore, parseHomeState, regimeSource, type OnboardingDraft,
 } from './onboarding';
 import { cerealRegime } from './household';
 
@@ -61,5 +61,39 @@ describe('home state at onboarding', () => {
     expect(answerWheatCheck({ ...skipped, cuisines: ['north'] }, parseHomeState('Bihar')).home_state).toBeUndefined();
     // Never asked when the state was given.
     expect(nextOnboardingStep({ ...answerHomeState(upToState, parseHomeState('UP')), diet: 'veg', cuisines: ['north'] })).toBe('slots');
+  });
+});
+
+describe('moving between questions', () => {
+  const skippedNorth: OnboardingDraft = { ...answerHomeState(upToState, { kind: 'skip' }), diet: 'veg', cuisines: ['north'] };
+
+  it('steps forward and back through the asked order', () => {
+    expect(stepBefore({}, 'members')).toBeNull();
+    expect(stepAfter(upToState, 'members')).toBe('budget');
+    expect(stepBefore(upToState, 'home_state')).toBe('budget');
+    expect(stepAfter({ ...skippedNorth, home_state: 'bihar' }, 'cuisines')).toBe('slots');
+    expect(stepAfter(skippedNorth, 'slots')).toBeNull();
+  });
+
+  it('includes the wheat check only when it applies, and can step back to it once answered', () => {
+    expect(stepAfter(skippedNorth, 'cuisines')).toBe('home_state_wheat_check');
+    const none = answerWheatCheck(skippedNorth, { kind: 'skip' });
+    expect(nextOnboardingStep(none)).toBe('slots');
+    expect(stepBefore(none, 'slots')).toBe('home_state_wheat_check');
+    expect(stepBefore({ ...none, cuisines: ['south'] }, 'slots')).toBe('cuisines');
+  });
+
+  it('only shows a question once everything before it is answered', () => {
+    expect(canVisitStep({}, 'budget')).toBe(false);
+    expect(canVisitStep(upToState, 'members')).toBe(true);
+    expect(canVisitStep(upToState, 'home_state')).toBe(true);
+    expect(canVisitStep(upToState, 'diet')).toBe(false);
+    expect(canVisitStep({ ...skippedNorth, cuisines: ['south'] }, 'home_state_wheat_check')).toBe(false);
+  });
+
+  it('skipping on a second visit withdraws the earlier home state', () => {
+    const d = answerHomeState(answerHomeState(upToState, parseHomeState('Punjab')), { kind: 'skip' });
+    expect(d.home_state).toBeUndefined();
+    expect(d.home_state_skipped).toBe(true);
   });
 });
