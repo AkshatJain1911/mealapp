@@ -1,6 +1,5 @@
 import type { OnboardingDraft, OnboardingStepId } from '@mealapp/core';
 import { formatPaise, people, t } from '@/i18n';
-import { STATE_NAMES } from '@/i18n/states';
 import { Icon, Label } from './ui';
 
 export function Summary({ draft, onEdit }: { draft: OnboardingDraft; onEdit: (step: OnboardingStepId) => void }) {
@@ -9,9 +8,7 @@ export function Summary({ draft, onEdit }: { draft: OnboardingDraft; onEdit: (st
   const rows: { step: OnboardingStepId; label: string; value: string }[] = [
     { step: 'members', label: t('done.members'), value: people(size) },
     { step: 'budget', label: t('done.per_person'), value: formatPaise(perPerson) },
-    { step: 'home_state', label: t('done.home_state'), value: draft.home_state ? STATE_NAMES[draft.home_state] : t('done.home_state.none') },
     { step: 'diet', label: t('done.diet'), value: draft.diet ? t(`diet.${draft.diet}`) : '' },
-    { step: 'cuisines', label: t('done.cuisines'), value: draft.cuisines?.length ? draft.cuisines.map((c) => t(`cuisines.${c}`)).join(', ') : t('cuisines.all') },
     { step: 'slots', label: t('done.slots'), value: (draft.slots ?? []).map((s) => t(`slots.${s}`)).join(', ') },
   ];
   return (
