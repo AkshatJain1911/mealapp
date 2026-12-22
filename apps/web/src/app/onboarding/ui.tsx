@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { t } from '@/i18n';
+import { useI18n } from '@/i18n/use-i18n';
 
 const PATHS = {
   back: <path d="m14.5 6-6 6 6 6" />,
@@ -8,6 +8,7 @@ const PATHS = {
   check: <path d="m5.5 12.5 4.5 4.5 8.5-10" />,
   plus: <path d="M12 5.5v13M5.5 12h13" />,
   minus: <path d="M5.5 12h13" />,
+  cross: <path d="m6.5 6.5 11 11m0-11-11 11" />,
   people: <><circle cx="10" cy="8" r="3.5" /><circle cx="17.5" cy="9.5" r="2.5" /><path d="M4 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1" /></>,
 } satisfies Record<string, ReactNode>;
 
@@ -21,10 +22,11 @@ export function Icon({ name, className = 'size-6' }: { name: keyof typeof PATHS;
 
 /** The small spaced capitals used for labels throughout the design. */
 export function Label({ children, className = 'text-muted' }: { children: ReactNode; className?: string }) {
-  return <span className={`block text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${className}`}>{children}</span>;
+  return <span className={`small-label block text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${className}`}>{children}</span>;
 }
 
 export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: number; onBack?: (() => void) | undefined; onSkip?: (() => void) | undefined }) {
+  const { t } = useI18n();
   return (
     <header>
       <div className="grid h-11 grid-cols-[1fr_auto_1fr] items-center">

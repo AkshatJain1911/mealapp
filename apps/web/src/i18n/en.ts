@@ -12,6 +12,19 @@ export const en = {
   'nav.save': 'Save',
   'nav.step': 'Step {n} of {total}',
 
+  'goals.title': 'What would you like help with?',
+  'goals.body': 'Pick everything that fits.',
+  'goals.budget': 'Stay within a food budget',
+  'goals.budget.hint': 'Meals planned under a limit you set',
+  'goals.order_less': 'Order in less',
+  'goals.order_less.hint': 'Home cooking costs less than delivery',
+  'goals.decide': 'Know what to cook each day',
+  'goals.decide.hint': 'The whole week decided for you',
+  'goals.cook': 'Make it easier for my cook',
+  'goals.cook.hint': 'A clear plan to share with them',
+  'goals.groceries': 'Simplify grocery shopping',
+  'goals.groceries.hint': 'One list with the right quantities',
+
   'members.title': 'How many people are you cooking for?',
   'members.body': 'Count everyone who eats at home, you included.',
   'members.unit.one': 'person',
@@ -40,6 +53,25 @@ export const en = {
   'diet.egg.hint': 'No meat or fish',
   'diet.nonveg': 'Non-veg',
   'diet.nonveg.hint': 'Everything, meat and fish included',
+  'diet.days.nonveg': 'Which days do you not eat non-veg?',
+  'diet.days.egg': 'Which days do you not eat egg?',
+  'diet.days.hint': 'Tap the days you eat only veg. We’ll plan no meat, fish or egg on them. Skip this if there are none.',
+  'diet.days.all': 'That’s every day. Choose Veg above instead.',
+
+  'day.mon': 'Monday',
+  'day.mon.short': 'Mon',
+  'day.tue': 'Tuesday',
+  'day.tue.short': 'Tue',
+  'day.wed': 'Wednesday',
+  'day.wed.short': 'Wed',
+  'day.thu': 'Thursday',
+  'day.thu.short': 'Thu',
+  'day.fri': 'Friday',
+  'day.fri.short': 'Fri',
+  'day.sat': 'Saturday',
+  'day.sat.short': 'Sat',
+  'day.sun': 'Sunday',
+  'day.sun.short': 'Sun',
 
   'slots.title': 'Which meals should we plan?',
   'slots.body': 'Leave out the ones you eat elsewhere.',
@@ -56,11 +88,18 @@ export const en = {
   'done.body': 'This is what we’ll plan around. Tap anything to change it.',
   'done.budget': 'Your weekly budget',
   'done.budget.detail': '{amount} each, for {people}',
+  'done.goals': 'Help with',
+  'done.goals.none': 'Not set',
   'done.members': 'Cooking for',
   'done.per_person': 'Budget per person',
   'done.diet': 'Diet',
+  'done.diet.veg_days': 'Only veg on {days}',
   'done.slots': 'Meals',
+  'done.continue': 'Go to home',
   'done.saved': 'Your answers are saved on this phone only.',
 } as const;
 
 export type MessageKey = keyof typeof en;
+
+/** A full translation. The app name and page description are not translated. */
+export type Catalogue = Readonly<Record<Exclude<MessageKey, 'app.name' | 'app.description'>, string>>;

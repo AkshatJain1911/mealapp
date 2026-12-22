@@ -7,7 +7,7 @@ export interface FirstRunProfile {
   language: LanguageCode;
   name: string;
   age?: AgeRange;
-  /** Set when the last onboarding screen is done: returning users skip onboarding. */
+  /** Set when the name screen is done: returning users skip the intro. */
   completed: boolean;
 }
 
@@ -66,5 +66,16 @@ export function clearProfile(): void {
     storage()?.removeItem(KEY);
   } catch {
     // Nothing to clear.
+  }
+}
+
+/** The saved language, without touching anything else. */
+export function savedLanguage(): LanguageCode {
+  if (memory) return memory.language;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(KEY) ?? 'null') as { language?: unknown } | null;
+    return isLanguageCode(raw?.language) ? raw.language : 'en';
+  } catch {
+    return 'en';
   }
 }

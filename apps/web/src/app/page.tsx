@@ -1,6 +1,6 @@
 import { FirstRun } from '@/first-run/first-run';
 
-// First run: splash, language, name and age, then home. The household setup is still at /onboarding.
+// Splash, language, features and name; then the household questions at /onboarding; then back here for home.
 export default function Home() {
   return <FirstRun />;
 }

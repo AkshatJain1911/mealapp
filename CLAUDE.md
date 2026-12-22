@@ -294,12 +294,16 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   onboarding** (founder decision, Dec 2026: the question and its Punjab/Haryana/Rajasthan follow-up were
   removed). The planner still supports it, but every onboarded household uses the fallback, and with no cuisines
   either that is always `mixed`.
-- Onboarding asks four things, in order: members, budget, diet, slots (`core/onboarding.ts`).
+- Onboarding asks five things, in order: goals, members, budget, diet, slots (`core/onboarding.ts`).
+  Goals (`budget`, `order_less`, `decide`, `cook`, `groceries`; pick any, skippable) are stored only: the
+  planner does not read them yet.
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.
   **egg** = veg + egg. **nonveg** = everything.
 - `veg_days?: Weekday[]` only for egg/nonveg households. On a veg day both meat **and** egg are
   excluded, because Indian fasting days typically avoid both.
+  Asked inside the diet question (Dec 2026): picking egg or nonveg shows the seven days, none
+  marked, and the user marks the days they don't eat it (`veg_days`; not all seven, that is veg). `householdFromDraft` turns the answers into a `Household`.
 - Budget is entered per person. All maths runs on `per_person × size` (see decision 6).
 
 ### Not yet built (sketch only)
@@ -454,7 +458,8 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
 - **Non-veg** defaults to 1 sitting a week, set by state. Kerala, Goa, Assam, Bengal and the
   North-East get 2–3×. Punjab, Rajasthan and Haryana default the household to vegetarian outright
   (a pre-selection; the user's choice wins). Implemented, but it needs `home_state`, which onboarding no
-  longer asks. Without it, an
+  longer asks. With veg days set, the pull toward it counts only the days that can take it, and on the last
+  such day it beats the theme, so a household that eats meat only on Saturday gets it. Without `home_state`, an
   East-only cuisine choice reads as 2–3×; Kerala and Goa need `home_state`.
 - **Diet defaults**: North and Central households default to vegetarian; surface non-veg prominently
   in the South, East and North-East (Hindu vegetarianism is 71% in the North, 18% in the East).
@@ -676,8 +681,10 @@ Open:
 - **All seed prices labelled as estimates in the UI.** They are not live until a provider quote
   returns. Never show an estimated price as if it were real.
 - Dates and weeks in IST. Week starts Monday.
-- User-facing strings go through an i18n layer from day one. Launch copy is Hinglish; Tamil and
-  Telugu are planned.
+- User-facing strings go through an i18n layer from day one. The app is shown in the language picked in
+  the intro: English, Hindi, Tamil, Telugu, Bengali, Marathi, Kannada or Gujarati. A new string needs all
+  eight (typecheck enforces it for `apps/web/src/i18n/*.ts`; the intro's `first-run/` files fall back to
+  English). Translations are machine-written and need a native speaker's review before launch.
 - TypeScript strict. No `any` in `core`.
 - Tests on the budget solver and quantity scaling. Those are where silent wrongness hides.
 - Quantities come from measured consumption (see Consumption model), never from ICMR guidelines

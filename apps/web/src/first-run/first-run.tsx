@@ -2,6 +2,8 @@
 
 import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m, useReducedMotion } from 'framer-motion';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { clearDraft, isSetupDone } from '@/app/onboarding/draft-store';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
@@ -25,6 +27,18 @@ const HEADER_LOGO = 42;
 const ALL: BowlFill = [true, true, true];
 const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 
+/**
+ * The household questions live at /onboarding, between the name screen and home. That page comes back
+ * here with ?at=name (its back arrow) or ?at=home (finished), and both skip the splash.
+ */
+const SETUP_URL = '/onboarding';
+function entryPhase(p: FirstRunProfile): Phase {
+  const at = new URLSearchParams(window.location.search).get('at');
+  if (!p.completed) return 'splash';
+  if (at === 'name') return 'name';
+  return at === 'home' && isSetupDone() ? 'home' : 'splash';
+}
+
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export function FirstRun() {
@@ -33,7 +47,7 @@ export function FirstRun() {
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
-        <Flow key={run} onRestart={() => { clearProfile(); setRun((r) => r + 1); }} />
+        <Flow key={run} onRestart={() => { clearProfile(); clearDraft(); window.history.replaceState(null, '', '/'); setRun((r) => r + 1); }} />
       </MotionConfig>
     </LazyMotion>
   );
@@ -41,6 +55,7 @@ export function FirstRun() {
 
 function Flow({ onRestart }: { onRestart: () => void }) {
   const reduce = useReducedMotion() ?? false;
+  const router = useRouter();
   const [phase, setPhase] = useState<Phase>('boot');
   const [quick, setQuick] = useState(false);
   const [profile, setProfile] = useState<FirstRunProfile>(EMPTY_PROFILE);
@@ -55,12 +70,20 @@ function Flow({ onRestart }: { onRestart: () => void }) {
   useIsoLayoutEffect(() => {
     const p = loadProfile();
     setProfile(p);
+    const entry = entryPhase(p);
     setQuick(p.completed);
-    setFilled(p.completed ? 3 : 0);
-    setPhase('splash');
+    setFilled(entry === 'name' ? 1 : p.completed ? (isSetupDone() ? 3 : 2) : 0);
+    setPhase(entry);
   }, []);
 
-  const leaveSplash = useCallback(() => setPhase((ph) => (ph === 'splash' ? (profile.completed ? 'home' : 'language') : ph)), [profile.completed]);
+  // Someone who left partway through the household questions goes back to them.
+  const leaveSplash = useCallback(() => {
+    if (profile.completed && !isSetupDone()) router.replace(SETUP_URL);
+    else setPhase((ph) => (ph === 'splash' ? (profile.completed ? 'home' : 'language') : ph));
+  }, [profile.completed, router]);
+
+  // Fetched while the user types their name, so the next screen opens at once on a slow connection.
+  useEffect(() => { if (phase === 'name') router.prefetch(SETUP_URL); }, [phase, router]);
 
   useEffect(() => {
     if (phase !== 'splash') return;
@@ -87,12 +110,17 @@ function Flow({ onRestart }: { onRestart: () => void }) {
     saveProfile(done);
     setProfile(done);
     setFilled(2);
-    later(() => setFilled(3), 200);
-    later(() => setPhase('home'), 760);
+    if (isSetupDone()) {
+      later(() => setFilled(3), 200);
+      later(() => setPhase('home'), 760);
+    } else {
+      // Replace, not push: Back from the first question should leave the app, not bounce off this page.
+      later(() => router.replace(SETUP_URL), 320);
+    }
   };
 
   return (
-    <div className="fixed inset-x-0 top-0 bg-paper" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div lang={lang} className="fixed inset-x-0 top-0 bg-paper" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden">
         <LayoutGroup>
           {!onSplash && (
@@ -100,7 +128,6 @@ function Flow({ onRestart }: { onRestart: () => void }) {
               <AnimatePresence mode="wait" initial={false}>
                 {phase === 'features' || phase === 'name' ? (
                   <m.div key="back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-                    {/* TODO(i18n): translate. */}
                     <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
                   </m.div>
                 ) : (
