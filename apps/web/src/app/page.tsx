@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
+import { FirstRun } from '@/first-run/first-run';
 
-// Until the week screen exists, onboarding is the front door.
+// First run: splash, language, name and age, then home. The household setup is still at /onboarding.
 export default function Home() {
-  redirect('/onboarding');
+  return <FirstRun />;
 }
