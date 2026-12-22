@@ -4,13 +4,14 @@ import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m, useR
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
+import { FeaturesScreen } from './features/features-screen';
 import { HomeScreen, LanguageScreen, NameScreen } from './screens';
 import { EMPTY_PROFILE, clearProfile, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
 import { Thali, type BowlFill } from './thali';
 import { BackButton } from './ui';
 import { useVisualViewportVars } from './use-visual-viewport';
 
-type Phase = 'boot' | 'splash' | 'language' | 'name' | 'home';
+type Phase = 'boot' | 'splash' | 'language' | 'features' | 'name' | 'home';
 
 // Splash timeline (ms). The full build runs once; returning users get the assembled logo, briefly.
 const SPLASH_FULL_MS = 2800;
@@ -79,7 +80,7 @@ function Flow({ onRestart }: { onRestart: () => void }) {
   const continueFromLanguage = () => {
     saveProfile(profile);
     setFilled((n) => Math.max(n, 1));
-    setPhase('name');
+    setPhase('features');
   };
   const continueFromName = () => {
     const done: FirstRunProfile = { ...profile, name: profile.name.trim(), completed: true };
@@ -97,10 +98,10 @@ function Flow({ onRestart }: { onRestart: () => void }) {
           {!onSplash && (
             <header className="relative z-30 flex h-[68px] shrink-0 items-center justify-between px-5">
               <AnimatePresence mode="wait" initial={false}>
-                {phase === 'name' ? (
+                {phase === 'features' || phase === 'name' ? (
                   <m.div key="back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
                     {/* TODO(i18n): translate. */}
-                    <BackButton label={ft(lang, 'back')} onClick={() => setPhase('language')} />
+                    <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
                   </m.div>
                 ) : (
                   <m.span key="word" className="text-[17px] font-extrabold tracking-[-0.03em]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, delay: phase === 'home' ? 0 : 0.5 }}>
@@ -127,6 +128,7 @@ function Flow({ onRestart }: { onRestart: () => void }) {
               {phase === 'language' && (
                 <LanguageScreen key="language" lang={lang} onPick={(language) => update({ language })} onContinue={continueFromLanguage} delay={0.28} />
               )}
+              {phase === 'features' && <FeaturesScreen key="features" lang={lang} onContinue={() => setPhase('name')} />}
               {phase === 'name' && (
                 <NameScreen
                   key="name"
