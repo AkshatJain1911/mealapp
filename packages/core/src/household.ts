@@ -1,5 +1,6 @@
+import type { Dish, Kitchen } from '@mealapp/data';
 import type { Cuisine, Diet, FoodRegion, Household, IndianState, MealSlot, Theme } from './types';
-import { ALL_WEEKDAYS } from './types';
+import { ALL_WEEKDAYS, CUISINE_REGIONS } from './types';
 
 const SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 const THEMES: readonly Theme[] = ['dal', 'one_pot', 'protein', 'stuffed_paratha', 'fun', 'special'];
@@ -120,6 +121,46 @@ export function nonvegSittingsPerWeek(h: Pick<Household, 'diet' | 'home_state' |
     ? HIGH_NONVEG_STATES.has(h.home_state)
     : h.cuisines.length > 0 && h.cuisines.every((c) => c === 'east');
   return high ? { min: 2, max: 3 } : { min: 1, max: 1 };
+}
+
+// ─── Cuisine choice ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * What onboarding offers. Broad choices take a whole region; narrow ones take the region's dishes and
+ * favour one kitchen, so a Maharashtrian week leans Maharashtrian without running out of dishes.
+ */
+export type CuisineChoice = 'punjabi' | 'north_indian' | 'south_indian' | 'maharashtrian' | 'gujarati' | 'bengali';
+
+const CHOICES: Readonly<Record<CuisineChoice, { region: Cuisine; kitchens: readonly Kitchen[]; narrow: boolean }>> = {
+  north_indian: { region: 'north', kitchens: ['punjabi', 'up'], narrow: false },
+  punjabi: { region: 'north', kitchens: ['punjabi'], narrow: true },
+  south_indian: { region: 'south', kitchens: ['tamil', 'kerala', 'udupi', 'hyderabadi'], narrow: false },
+  maharashtrian: { region: 'west', kitchens: ['maharashtrian'], narrow: true },
+  gujarati: { region: 'west', kitchens: ['gujarati'], narrow: true },
+  bengali: { region: 'east', kitchens: ['bengali'], narrow: true },
+};
+export const CUISINE_CHOICES: readonly CuisineChoice[] = ['north_indian', 'punjabi', 'south_indian', 'maharashtrian', 'gujarati', 'bengali'];
+
+/** The regions and favoured kitchens for a set of choices. Nothing chosen = everything. */
+export function cuisinesFor(choices: readonly CuisineChoice[]): Pick<Household, 'cuisines' | 'kitchens'> {
+  const picked = choices.map((c) => CHOICES[c]);
+  const cuisines = CUISINES.filter((c) => picked.some((p) => p.region === c));
+  // Only broad choices: every kitchen of those regions is as welcome as the next, so none is favoured.
+  if (!picked.some((p) => p.narrow)) return { cuisines };
+  return { cuisines, kitchens: [...new Set(picked.flatMap((p) => p.kitchens))] };
+}
+
+/**
+ * 1 = from a kitchen the household favours, 0 = fits their choice, -1 = another kitchen of a region they
+ * chose, -2 = another region (never planned, but offered last in swaps).
+ */
+export type CuisineFit = -2 | -1 | 0 | 1;
+export function cuisineFit(d: Dish, h: Pick<Household, 'cuisines' | 'kitchens'>): CuisineFit {
+  if (h.cuisines.length === 0) return 0;
+  if (d.kitchen && h.kitchens?.includes(d.kitchen)) return 1;
+  if (d.regions.includes('pan_indian')) return 0;
+  if (!d.regions.some((r) => h.cuisines.some((c) => CUISINE_REGIONS[c].includes(r)))) return -2;
+  return d.kitchen && h.kitchens ? -1 : 0;
 }
 
 export type HouseholdViolation =

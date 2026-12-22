@@ -57,6 +57,21 @@ export const DISH_VISUALS: Readonly<Record<string, Visual>> = {
   'fruit-chaat': ['#EE9A3A', '#A9CF8E'], 'chana-sundal': ['#8A5A38', '#F6F2E6'], 'khaman-dhokla': ['#F2D044', '#5F9444'],
   'sprouts-chaat': ['#A9B85C', '#D8432B'], 'peanut-chaat': ['#C98A4C', '#D8432B'], 'bhel': ['#E0B868', '#D8432B'],
   'poha-chivda': ['#EFCB63', '#A8682C'], 'jhal-muri': ['#EBDCB4', '#A8321F'],
+  'masala-corn': ['#F6D145', '#D8432B'], 'banana-shake': ['#F8ECC2', '#E3B25F'], 'sweet-lassi': ['#FBF7EA', '#E6C48C'],
+  'aloo-chaat': ['#E3B04F', '#5F9444'], 'roasted-shakarkandi': ['#D9783F', '#7A3A24'], 'khakhra-chai': ['#DDB171', '#8A6030', 'flat'],
+  'kothimbir-vadi': ['#8FA04A', '#D9A84C'],
+  // Non-veg and egg
+  'kadai-chicken': ['#B5482A', '#6E9B4A'], 'keema-matar': ['#8E4A2E', '#7FA850'], 'mutton-curry': ['#7E3420', '#C98A4C'],
+  'chicken-pulao': ['#EBD9A0', '#A8682C'], 'kolhapuri-chicken': ['#A62B1C', '#E2B878'], 'prawn-masala': ['#D2592E', '#F4B79A'],
+  'goan-fish-curry': ['#DE7A33', '#F6EFD2'], 'fish-fry': ['#C9762F', '#8A3A1E'], 'shorshe-maach': ['#E0BC3A', '#6E9B4A'],
+  'egg-curry': ['#C4552D', '#FBF7EA'], 'kerala-egg-roast': ['#9C4326', '#FBF7EA'], 'egg-paratha': ['#E0B25C', '#F4D35E', 'bread'],
+  'boiled-eggs-toast': ['#FBF7EA', '#F4C430'],
+  // Maharashtrian, Gujarati, Bengali
+  'varan': ['#F2CF52', '#F6EFD2'], 'pithla': ['#E9BE3C', '#5F9444'], 'matki-usal': ['#A8683A', '#5F9444'], 'bharli-vangi': ['#6E3F36', '#C98A4C'],
+  'bhendi-bhaji': ['#6B9A42', '#E2B878'], 'thalipeeth': ['#C98F4A', '#5F9444', 'flat'], 'masale-bhat': ['#DDA44A', '#6E9B4A'],
+  'gujarati-kadhi': ['#FAF0C8', '#5F9444'], 'bateta-shaak': ['#D8703A', '#EFCB63'], 'undhiyu': ['#7C8F3A', '#D9783F'],
+  'bhaja-moong-dal': ['#E3B848', '#7FA850'], 'aloo-posto': ['#EFE2B8', '#C9A65A'], 'shukto': ['#E9E3C6', '#6E9B4A'],
+  'chhanar-dalna': ['#D07B36', '#FBF7EA'], 'bhuni-khichuri': ['#E6B948', '#6E9B4A'],
 };
 
 export const visualFor = (id: string): Visual => DISH_VISUALS[id] ?? DEFAULT;

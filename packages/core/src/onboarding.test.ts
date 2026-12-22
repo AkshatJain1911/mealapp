@@ -3,7 +3,7 @@ import { accompaniments, bases, dishes, ingredients, priceSeeds } from '@mealapp
 import {
   ONBOARDING_ORDER, canVisitStep, householdFromDraft, nextOnboardingStep, regimeSource, stepAfter, stepBefore, type OnboardingDraft,
 } from './onboarding';
-import { cerealRegime, validateHousehold } from './household';
+import { CUISINE_CHOICES, cerealRegime, cuisineFit, validateHousehold, type CuisineChoice } from './household';
 import { planWeek } from './planner';
 import { ALL_WEEKDAYS, buildCatalogue, mealDishIds, weekdayOf, type Weekday } from './types';
 
@@ -11,8 +11,8 @@ const upToBudget: OnboardingDraft = { goals: ['budget'], members: ['large', 'med
 const complete: OnboardingDraft = { ...upToBudget, diet: 'veg', slots: ['lunch', 'dinner'] };
 
 describe('onboarding', () => {
-  it('asks five questions in order, never the home state or cuisines', () => {
-    expect(ONBOARDING_ORDER).toEqual(['goals', 'members', 'budget', 'diet', 'slots']);
+  it('asks six questions in order, never the home state', () => {
+    expect(ONBOARDING_ORDER).toEqual(['goals', 'members', 'budget', 'diet', 'cuisines', 'slots']);
     expect(nextOnboardingStep({})).toBe('goals');
     expect(nextOnboardingStep(upToBudget)).toBe('diet');
     expect(nextOnboardingStep({ ...upToBudget, diet: 'veg' })).toBe('slots');
@@ -21,6 +21,36 @@ describe('onboarding', () => {
   it('is finished once all are answered; skipped goals count', () => {
     expect(nextOnboardingStep({ ...complete, goals: [] })).toBeNull();
     expect(nextOnboardingStep(complete)).toBeNull();
+  });
+
+  it('never sends a household back for the cuisine question, and lets it be visited after diet', () => {
+    expect(nextOnboardingStep({ ...upToBudget, diet: 'veg' })).toBe('slots');
+    expect(canVisitStep({ ...upToBudget, diet: 'veg' }, 'cuisines')).toBe(true);
+    expect(canVisitStep(upToBudget, 'cuisines')).toBe(false);
+    expect(stepAfter('diet')).toBe('cuisines');
+  });
+
+  it('turns cuisine choices into regions, favouring a kitchen only for a narrow choice', () => {
+    const of = (cuisines?: CuisineChoice[]) => householdFromDraft({ ...complete, ...(cuisines && { cuisines }) }, { id: 'h', wa_number: '+91' })!;
+    for (const h of [of(), of([])]) { expect(h.cuisines).toEqual([]); expect(h).not.toHaveProperty('kitchens'); }
+    expect(of(['south_indian'])).toMatchObject({ cuisines: ['south'] });
+    expect(of(['south_indian'])).not.toHaveProperty('kitchens');
+    expect(of(['punjabi'])).toMatchObject({ cuisines: ['north'], kitchens: ['punjabi'] });
+    expect(of(['maharashtrian', 'gujarati'])).toMatchObject({ cuisines: ['west'], kitchens: ['maharashtrian', 'gujarati'] });
+    for (const c of CUISINE_CHOICES) expect(validateHousehold(of([c]))).toEqual([]);
+  });
+
+  // The choice has to show: most of the week's own-kitchen dishes, and nothing from another region.
+  it.each(CUISINE_CHOICES)('plans a week that is recognisably %s, for every diet', (choice) => {
+    const cat = buildCatalogue(dishes, bases, ingredients, priceSeeds, accompaniments);
+    for (const diet of ['veg', 'nonveg'] as const) for (const seed of [1, 2]) {
+      const h = householdFromDraft({ ...complete, slots: ['breakfast', 'lunch', 'dinner'], diet, cuisines: [choice] }, { id: 'h', wa_number: '+91' })!;
+      const fits = planWeek(h, cat, { week_of: '2026-12-28', seed }).week.days
+        .flatMap((d) => Object.values(d.meals).flatMap((m) => mealDishIds(m))).map((id) => cat.dishes.get(id)!)
+        .map((d) => ({ out: !d.regions.includes('pan_indian') && cuisineFit(d, { cuisines: h.cuisines }) < 0, fit: cuisineFit(d, h) }));
+      expect(fits.some((f) => f.out)).toBe(false);
+      if (h.kitchens) expect(fits.filter((f) => f.fit === 1).length).toBeGreaterThan(fits.filter((f) => f.fit === -1).length);
+    }
   });
 
   it('steps forward and back', () => {
@@ -71,7 +101,8 @@ describe('onboarding', () => {
   it.each(ALL_WEEKDAYS)('plans non-veg for a household that eats it only on %s', (only) => {
     const cat = buildCatalogue(dishes, bases, ingredients, priceSeeds, accompaniments);
     const h = householdFromDraft({ ...complete, slots: ['breakfast', 'lunch', 'dinner'], diet: 'nonveg', veg_days: ALL_WEEKDAYS.filter((d) => d !== only) }, { id: 'h', wa_number: '+91' })!;
-    for (const seed of [1, 2, 3]) {
+    // Seed 10 once threw on Saturday: a shortlist of only meat dishes, on a day that allows one.
+    for (const seed of [1, 2, 3, 10]) {
       const day = planWeek(h, cat, { week_of: '2026-12-28', seed }).week.days.find((d) => weekdayOf(d.date) === only)!;
       expect(Object.values(day.meals).flatMap((m) => mealDishIds(m)).some((id) => cat.dishes.get(id)!.type === 'nonveg')).toBe(true);
     }

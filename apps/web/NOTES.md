@@ -7,7 +7,7 @@
 ## First run
 
 **Files** (all under `src/`):
-- `app/page.tsx`: `/` is the first-run flow. After the name it goes to `/onboarding` (household questions, from main), whose last answer opens `/plan` (there is no summary page). Returning users with setup done go straight to `/plan`. The plan's subtitle (✎) also links to `/onboarding`, which then starts over with the answers filled in.
+- `app/page.tsx`: `/` is the first-run flow. After the name it goes to `/onboarding` (household questions, from main), whose last answer opens `/plan` (there is no summary page). Returning users with setup done go straight to `/plan`. The plan's subtitle (✎) also links to `/onboarding`, which then starts over with the answers filled in. The cuisine question starts on "A bit of everything" and is optional in the saved draft, so people set up before it existed keep their plan and find it through ✎.
 - `first-run/first-run.tsx`: phases boot → splash → language → features → name → home (`home` = `router.replace('/plan')`); splash timeline; persistent header; bowl progress (Continue on language fills 1, Continue on name fills 2 and 3).
 - `first-run/thali.tsx`: logo SVG and its colours (`THALI`); props `filled`, `assemble` (splash build), `initialFilled`.
 - `first-run/screens.tsx`: Language, Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
@@ -46,6 +46,7 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
 - "Never suggest" puts in the best-fit alternative; the reference took the first in catalogue order.
 - Shuffle keeps the leftovers night; the reference could shuffle it away.
 - The subtitle's ✎ goes to `/onboarding`; the reference linked a budget page that doesn't exist.
+- Every meal, lunch included, is a row that opens into a card on a tap and closes on another (`ExpandCard`, not in the reference; asked for). The ⇆ button swaps in both states; closed lunch has a down arrow instead, since its dal and sabzi are swapped separately. Which are open is not saved.
 - Thali bowls scale out and back in on a swap (`Thali animate`, ~250 ms spring), not in the reference. `LunchCard` is keyed by day, so changing day doesn't bounce every bowl.
 - On a short screen (keyboard up, shell < 600 px), focusing search makes the swap sheet full height and hides its two action buttons. Blur restores them 250 ms late, so a tap on a result lands first.
 - Hit areas: the 41 px day buttons at 360 wide and the 40 px Day/Week toggles get pseudo-element extensions to 44 px+.

@@ -110,6 +110,14 @@ const packPricePaise: Record<string, number> = {
   'eggs': 5100,             // 6 pcs
   'chicken': 18000,         // 500 g curry cut
   'fish': 17000,            // 500 g curry cut
+  'mutton': 47500,          // 500 g curry cut
+  'chicken-keema': 21000,   // 500 g
+  'prawns': 22500,          // 250 g cleaned
+  'sweet-corn': 11000,      // 500 g frozen
+  'shakarkandi': 4000,      // 500 g, winter
+  'khakhra': 7000,          // 200 g
+  'matki': 8000,            // 500 g
+  'posto': 18000,           // 100 g
 };
 
 export const priceSeeds: PriceSeed[] = ingredients.map((ing) => {

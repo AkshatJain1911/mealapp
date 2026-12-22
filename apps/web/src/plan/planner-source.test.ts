@@ -1,4 +1,4 @@
-import { addDays, householdFromDraft, mealDishIds, validateDay, validateWeek, weekdayOf, type Household, type MealSlot, type OnboardingDraft } from '@mealapp/core';
+import { ALL_WEEKDAYS, addDays, cuisineFit, householdFromDraft, mealDishIds, validateDay, validateWeek, weekdayOf, type Household, type MealSlot, type OnboardingDraft } from '@mealapp/core';
 import { dishes } from '@mealapp/data';
 import { describe, expect, it } from 'vitest';
 import { LEFTOVERS_ID, catalogue as cat, plannerSource as src } from './planner-source';
@@ -19,6 +19,8 @@ const HOMES: [string, Household][] = [
   ['egg, one person', home({ diet: 'egg', members: ['large'], veg_days: ['tue'] })],
   ['non-veg, Tuesday and Saturday off', home({ diet: 'nonveg', veg_days: ['tue', 'sat'] })],
   ['non-veg only on Sunday', home({ diet: 'nonveg', veg_days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'] })],
+  ['Maharashtrian, non-veg', home({ diet: 'nonveg', cuisines: ['maharashtrian'] })],
+  ['South Indian and Bengali', home({ cuisines: ['south_indian', 'bengali'] })],
   ['no lunch', home({ diet: 'nonveg', slots: ['breakfast', 'dinner'] })],
   ['dinner only', home({ slots: ['dinner'] })],
   ['no dinner', home({ slots: ['breakfast', 'lunch', 'snack'] })],
@@ -99,7 +101,7 @@ describe('the answers change the plan', () => {
       // Nor can they be swapped in.
       for (const slot of SLOTS) for (const a of src.getAlternatives(s, 1, slot)) expect(cat.dishes.get(a.dish.id)?.type ?? 'veg').toBe('veg');
     }
-  });
+  }, 20_000); // twelve weeks: about 5 s
 
   // Not five times one person: small households still buy whole packs.
   it('more people cost more, and the subtitle and budget are theirs', () => {
@@ -182,5 +184,33 @@ describe('details', () => {
     expect(weekIsOver(WEEK, '2027-01-04')).toBe(true);
     expect(dayIndex(WEEK, '2026-12-23')).toBe(0);
     expect(dayIndex(WEEK, '2026-12-31')).toBe(3);
+  });
+});
+
+describe('the cuisine choice', () => {
+  it('not answering is the same household as a bit of everything, so a saved plan is kept', () => {
+    expect(JSON.stringify(home({ cuisines: [] }))).toBe(JSON.stringify(home()));
+  });
+
+  it('lists swaps from the chosen kitchen, then its region, then the rest of India', () => {
+    // No themes: a day's theme is kept ahead of the cuisine.
+    const h: Household = { ...home({ cuisines: ['maharashtrian'] }), themes: Object.fromEntries(ALL_WEEKDAYS.map((d) => [d, null])) };
+    const plan = src.makePlan(h, WEEK);
+    const seen = new Set<number>();
+    plan.week.days.forEach((_, day) => {
+      const fits = src.getAlternatives(plan, day, 'sabzi').map((a) => cuisineFit(cat.dishes.get(a.dish.id)!, h));
+      expect(fits).toEqual([...fits].sort((a, b) => b - a));
+      fits.forEach((x) => seen.add(x));
+    });
+    expect(seen.has(-1) && seen.has(-2)).toBe(true);
+  });
+
+  it('shuffles within the chosen region', () => {
+    const h = home({ cuisines: ['maharashtrian'] });
+    let plan = src.makePlan(h, WEEK);
+    const inRegion = () => plan.week.days.flatMap((d) => Object.values(d.meals).flatMap((m) => mealDishIds(m))).every((id) => cuisineFit(cat.dishes.get(id)!, h) > -2);
+    expect(inRegion()).toBe(true);
+    for (let i = 0; i < 7; i++) plan = src.shuffleDay(plan, i % 5).state;
+    expect(inRegion()).toBe(true);
   });
 });

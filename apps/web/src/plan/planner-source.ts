@@ -6,9 +6,9 @@
  * All money is an ESTIMATE from seed prices. Milk, fruit and other essentials aren't in the plan yet.
  */
 import {
-  SLOT_ORDER, accompanimentsFor, addDays, buildCatalogue, cookingFor, groceryList, isCarriedForward, isProteinDish, mealBaseId,
+  SLOT_ORDER, accompanimentsFor, addDays, buildCatalogue, cookingFor, cuisineFit, groceryList, isCarriedForward, isProteinDish, mealBaseId,
   mealDishIds, nonvegSittingsPerWeek, planWeek, prepNotes, seasonFit, seasonOf, themeMatches, validateDay, weekdayOf,
-  type Catalogue, type Day, type Household, type Meal, type Quantities,
+  type Catalogue, type CuisineFit, type Day, type Household, type Meal, type Quantities,
 } from '@mealapp/core';
 import { accompaniments, bases, dishProteinPerServing, dishes, indexIngredients, ingredients, isPulseCourse, priceSeeds, type Dish } from '@mealapp/data';
 import { mealOf, pickKey, skipKey } from './keys';
@@ -218,6 +218,8 @@ interface Option extends Alternative {
   day: Day;
   themed: boolean;
   season: number;
+  /** How well it fits the household's cuisine choice. */
+  cuisine: CuisineFit;
 }
 
 function options(state: PlanState, day: number, slot: SwapSlot, opts: { repeats?: boolean } = {}): Option[] {
@@ -247,10 +249,11 @@ function options(state: PlanState, day: number, slot: SwapSlot, opts: { repeats?
       delta_paise: cost(next) - before,
       themed: carriesTheme(next),
       season: d ? seasonFit(d, seasonOf(now.date), CAT) : 0,
+      cuisine: d ? cuisineFit(d, state.household) : 0,
     });
   }
-  // Best fit: keeps the day's theme, then in season, then the catalogue's order.
-  return out.sort((a, b) => Number(b.themed) - Number(a.themed) || b.season - a.season || (ORDER.get(a.dish.id) ?? 999) - (ORDER.get(b.dish.id) ?? 999));
+  // Best fit: keeps the day's theme, then the cuisines they chose, then in season, then the catalogue's order.
+  return out.sort((a, b) => Number(b.themed) - Number(a.themed) || b.cuisine - a.cuisine || b.season - a.season || (ORDER.get(a.dish.id) ?? 999) - (ORDER.get(b.dish.id) ?? 999));
 }
 
 const getAlternatives = (state: PlanState, day: number, slot: SwapSlot): Alternative[] =>
@@ -294,8 +297,8 @@ function restoreMeal(state: PlanState, day: number, meal: MealSlot): ChangeResul
 }
 
 /**
- * What the app may choose by itself (shuffle, or replacing a "never"): in season if possible, on the
- * day's theme if the day was, and no more meat or fish than the household's usual week.
+ * What the app may choose by itself (shuffle, or replacing a "never"): from the regions they chose, on the
+ * day's theme if the day was, in season if possible, and no more meat or fish than the household's usual week.
  */
 function autoOptions(state: PlanState, day: number, slot: SwapSlot, opts?: { repeats?: boolean }): Option[] {
   const days = state.week.days;
@@ -303,6 +306,8 @@ function autoOptions(state: PlanState, day: number, slot: SwapSlot, opts?: { rep
   let out = options(state, day, slot, opts).filter((o) =>
     o.dish.id !== LEFTOVERS_ID && servings(days.map((d, i) => (i === day ? o.day : d)), isNonveg) <= nonvegMax);
   const prefer = (is: (o: Option) => boolean) => { if (out.some(is)) out = out.filter(is); };
+  // Region first: a day may lose its theme, but a South Indian week never shuffles into rajma.
+  prefer((o) => o.cuisine > -2);
   if (carriesTheme(days[day]!)) prefer((o) => o.themed);
   prefer((o) => o.season >= 0);
   return out;
@@ -346,7 +351,7 @@ function shuffleDay(state: PlanState, day: number): ChangeResult {
   for (const slot of SWAP_SLOTS) {
     if (!d[slot] || (slot === 'dinner' && (d.carry || d.dinner?.id === LEFTOVERS_ID))) continue;
     if (state.picks[pickKey(day, slot)] || state.skipped[skipKey(day, mealOf(slot, d.main))]) continue;
-    const c = autoOptions(next, day, slot).filter((o) => !before.has(o.dish.id));
+    const c = autoOptions(next, day, slot).filter((o) => !before.has(o.dish.id) && o.cuisine > -2); // nothing left from their regions: keep the dish
     if (c.length) next = withDay(next, day, c[(turn * 3 + SHUFFLE_OFFSET[slot]) % c.length]!.day);
   }
   const keptPicks = Object.keys(state.picks).some((k) => k.startsWith(`${day}:`));

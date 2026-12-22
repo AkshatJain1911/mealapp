@@ -79,6 +79,9 @@ const C: Readonly<Record<string, Entry>> = {
   eggs: { name: 'Eggs', hi: 'अंडे', icon: 'egg' },
   chicken: { name: 'Chicken, curry cut', hi: 'चिकन करी कट', icon: 'chicken' },
   fish: { name: 'Fish, curry cut', hi: 'मछली करी कट', icon: 'fish' },
+  mutton: { name: 'Mutton, curry cut', hi: 'मटन करी कट', icon: 'chicken' },
+  'chicken-keema': { name: 'Chicken keema', hi: 'चिकन कीमा', icon: 'chicken' },
+  prawns: { name: 'Prawns, cleaned', hi: 'झींगा, साफ़ किया हुआ', icon: 'fish' },
   // Dal, rice, atta
   atta: { name: 'Atta', hi: 'आटा', icon: 'atta' },
   rice: { name: 'Rice', hi: 'चावल', icon: 'rice' },
@@ -92,6 +95,7 @@ const C: Readonly<Record<string, Entry>> = {
   'kala-chana': { name: 'Kala chana', hi: 'काला चना', icon: 'chana' },
   lobia: { name: 'Lobia', hi: 'लोबिया', icon: 'rajma' },
   rajma: { name: 'Rajma', hi: 'राजमा', icon: 'rajma' },
+  matki: { name: 'Matki', hi: 'मटकी', icon: 'sprouts' },
   'kabuli-chana': { name: 'Kabuli chana', hi: 'काबुली चना', icon: 'chana' },
   'urad-whole': { name: 'Whole urad', hi: 'साबुत उड़द', icon: 'chana' },
   'dried-peas': { name: 'Dried white peas', hi: 'सूखी मटर', icon: 'moong' },
@@ -142,6 +146,7 @@ const C: Readonly<Record<string, Entry>> = {
   'sambar-powder': { name: 'Sambar powder', hi: 'सांभर मसाला', section: 'basic' },
   'biryani-masala': { name: 'Biryani masala', hi: 'बिरयानी मसाला', section: 'basic' },
   jaggery: { name: 'Gud', hi: 'गुड़', section: 'basic' },
+  posto: { name: 'Khus khus', hi: 'खसखस', section: 'basic' },
   tamarind: { name: 'Imli', hi: 'इमली', section: 'basic' },
 };
 
