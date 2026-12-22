@@ -2,6 +2,7 @@ import { isPulseCourse, type Dish } from '@mealapp/data';
 import type { Catalogue, Day, Household, Meal, MealSlot, Week } from './types';
 import { SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds } from './types';
 import { cerealRegime, riceCapPerDay } from './household';
+import { availableInSeason, seasonOf } from './season';
 
 /**
  * Daily cook-time cap for lunch + dinner, minutes (research: 75–120). One dal (~35) + one sabzi (~20)
@@ -21,6 +22,7 @@ export type DayViolation =
   | { code: 'dish_not_for_slot'; slot: MealSlot; dish_id: string }          // poha at dinner
   | { code: 'diet_violation'; slot: MealSlot; dish_id: string }             // egg dish for a veg household
   | { code: 'veg_day_violation'; slot: MealSlot; dish_id: string }          // chicken on the household's Tuesday
+  | { code: 'out_of_season'; slot: MealSlot; dish_id: string }              // sarson ka saag in June: no sarson to buy
   | { code: 'rice_at_breakfast'; slot: MealSlot }
   | { code: 'base_kind_mismatch'; slot: MealSlot; base_id: string }         // a thali on puri
   | { code: 'course_mismatch'; slot: MealSlot; dish_id: string }            // two sabzis, or a sabzi in the dal place
@@ -119,6 +121,7 @@ function validateMeal(slot: MealSlot, meal: Meal, date: string, household: House
     if (!dish.meal_slots.includes(slot)) out.push({ code: 'dish_not_for_slot', slot, dish_id: id });
     if (!dietAllows(household.diet, dish.type)) out.push({ code: 'diet_violation', slot, dish_id: id });
     else if (!dietAllows(effectiveDiet(household, date), dish.type)) out.push({ code: 'veg_day_violation', slot, dish_id: id });
+    if (!availableInSeason(dish, seasonOf(date), catalogue)) out.push({ code: 'out_of_season', slot, dish_id: id });
   }
   if (out.some((v) => v.code === 'unknown_dish')) return out;
   if (slot === 'breakfast' && consumesRice(meal, catalogue)) out.push({ code: 'rice_at_breakfast', slot });

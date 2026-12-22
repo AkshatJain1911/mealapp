@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { accompaniments, bases, dishes, ingredients, isPulseCourse, priceSeeds } from '@mealapp/data';
 import { DEFAULT_THEMES, SLOT_ORDER, buildCatalogue, effectiveDiet, mealDishIds, weekdayOf, type Day, type Household, type Meal } from './types';
 import {
-  BATCH_FLOOR, PORTION, PULSE_MEASURED_G_PER_DAY, accompanimentsFor, batchFor, cookingFor, eaterUnits, groceryList, perUnitRecipe, rebaseFactor, scaleFor,
+  BATCH_FLOOR, PORTION, PULSE_MEASURED_G_PER_DAY, accompanimentsFor, batchFor, cookingFor, eaterUnits, groceryList, perUnitRecipe, pulseGramsPerAdultDay, rebaseFactor, scaleFor,
   standalonePortionChecks,
 } from './quantities';
 import { RICE_MEALS_PER_WEEK, cerealRegime, defaultDietFor, foodRegionFor, foodRegionForState, nonvegSittingsPerWeek } from './household';
@@ -10,8 +10,8 @@ import {
   DAL_GAP_DAYS, EFFORTFUL_BREAKFAST_MINS, EVERYDAY_DAL, HEAVY_DISHES_PER_WEEK, PANEER_SITTINGS_PER_WEEK, SABZI_GAP_DAYS, SNACK_DAYS_PER_WEEK, SNACK_FORM_DAYS_PER_WEEK,
   VARIETY_SITTINGS_PER_WEEK, dishPool, planWeek, varietiesOf,
 } from './planner';
-import { COOK_MINS_CAP, addDays, consumesRice, isCarriedForward, isVegetableSabzi, validateWeek } from './validate';
-import { seasonFit, seasonOf } from './season';
+import { COOK_MINS_CAP, addDays, consumesRice, isCarriedForward, isVegetableSabzi, validateDay, validateWeek } from './validate';
+import { availableInSeason, seasonFit, seasonOf } from './season';
 import { themeMatches, themeSlots } from './themes';
 
 const cat = buildCatalogue(dishes, bases, ingredients, priceSeeds, accompaniments);
@@ -324,6 +324,18 @@ describe('planWeek', () => {
       }
   });
 
+  it('counts a pairing\'s pulses (idli\'s sambar) in the week\'s intake', () => {
+    const day: Day = { date: WEEK, meals: { breakfast: { shape: 'standalone', slot: 'breakfast', dish_id: 'idli' } } };
+    expect(pulseGramsPerAdultDay({ week_of: WEEK, days: [day] }, cat)).toBeGreaterThan(15);
+  });
+
+  it('rotates the dal under toor: plain kadhi-chawal turns up in North weeks', () => {
+    const weeks = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((seed) => planWeek(northVeg, cat, { week_of: WEEK, seed }).week.days.flatMap(dishIdsOf));
+    expect(weeks.filter((ids) => ids.includes('kadhi')).length).toBeGreaterThanOrEqual(3);
+    expect(dish('kadhi').weight).toBe('medium');
+    expect(dish('kadhi-pakora').weight).toBe('heavy');
+  });
+
   it('follows the default themed week, each theme in its slot', () => {
     const r = planOf('north veg family');
     r.week.days.forEach((d) => {
@@ -408,6 +420,20 @@ describe('planWeek', () => {
     expect(seasonFit(dish('lauki-chana-dal'), 'summer', cat)).toBe(0); // a dal is not seasonal
     const june = fits('2027-06-07');
     expect(june.filter((f) => f === 1).length).toBeGreaterThan(june.filter((f) => f === -1).length);
+  });
+
+  it('never plans a season-only dish out of season: no sarson ka saag on a June weekend', () => {
+    for (const h of [northVeg, punjabVeg]) for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const june = planWeek(h, cat, { week_of: '2027-06-14', seed }).week.days.flatMap(dishIdsOf);
+      expect(june, `${h.home_state ?? 'north'} seed ${seed}`).not.toContain('sarson-ka-saag');
+    }
+    const winter = [1, 2, 3, 4].filter((seed) => planWeek(punjabVeg, cat, { week_of: WEEK, seed }).week.days.flatMap(dishIdsOf).includes('sarson-ka-saag'));
+    expect(winter.length).toBeGreaterThan(0);
+    expect(availableInSeason(dish('sarson-ka-saag'), 'summer', cat)).toBe(false);
+    expect(availableInSeason(dish('sarson-ka-saag'), 'winter', cat)).toBe(true);
+    expect(availableInSeason(dish('methi-aloo'), 'summer', cat)).toBe(true); // methi is a weighting, not a gate
+    const saagInJune: Day = { date: '2027-06-19', meals: { lunch: { shape: 'plate', slot: 'lunch', base_id: 'makki-roti', dish_id: 'sarson-ka-saag' } } };
+    expect(validateDay(saagInJune, { ...northVeg, slots: ['lunch'] }, cat).map((v) => v.code)).toContain('out_of_season');
   });
 
   it('rotates regional kitchens: with no preference a week spans at least four', () => {

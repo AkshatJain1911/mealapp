@@ -70,9 +70,15 @@ export interface Ingredient {
   /**
    * Produce with a clear North Indian season: methi, palak, sarson, gajar, gobhi in winter; tinda, lauki,
    * bhindi in summer and the monsoon. Absent = available and eaten all year (or frozen). The planner
-   * weights dishes up in season and down out of it; it never excludes them.
+   * weights dishes up in season and down out of it; it never excludes them, unless season_only is set.
    */
   seasons?: Season[];
+  /**
+   * Not sold out of its season at all (sarson): a dish led by it is excluded out of season, not merely
+   * weighted down. Sarson ka saag is a winter dish; in June there is no sarson to buy. Most seasonal
+   * produce (methi, gajar, gobhi, lauki) is in city shops all year and stays a weighting.
+   */
+  season_only?: boolean;
   /**
    * Protein per 100 g / 100 ml, or per ONE piece when base_unit is 'piece'.
    * Planning input only, not nutrition tracking. Dish protein is derived from this, never typed in.

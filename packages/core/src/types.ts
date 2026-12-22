@@ -107,9 +107,13 @@ export type Household = HouseholdDiet & {
   /** Collected per person (how people think about it); all maths runs on × members. */
   budget_per_person_weekly_paise: number;
   cuisines: Cuisine[];                           // [] = no preference
-  /** Not asked at onboarding; derived from cuisines unless set. */
+  /** Not asked at onboarding; derived from home_state, else cuisines, unless set. */
   food_region?: FoodRegion;
-  /** Home state (where the household's food comes from, not the city they live in). Optional; sets non-veg defaults. */
+  /**
+   * Home state (where the household's food comes from, not the city they live in). Asked at onboarding as
+   * its own optional question (see onboarding.ts). Sets the cereal regime, non-veg frequency and the
+   * Punjab/Haryana/Rajasthan veg default; when skipped, the regime falls back to cuisines.
+   */
   home_state?: IndianState;
   /** Overrides DEFAULT_THEMES per weekday; null switches a day's theme off. */
   themes?: Partial<Record<Weekday, Theme | null>>;

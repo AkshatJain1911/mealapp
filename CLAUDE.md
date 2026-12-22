@@ -174,7 +174,8 @@ Source of truth is the code: `packages/data/src/schema.ts` (dataset) and `packag
 Ingredient    id, name, name_hi, category (staple|perishable|spice|dairy),
               cadence (monthly|weekly), base_unit (g|ml|piece), typical_pack_size,
               allergens[], protein_g_per_100 (per piece for 'piece'), volatile,
-              seasons? (winter|summer|monsoon; vegetables only), family? (gobhi|saag|moong|chana|sooji),
+              seasons? (winter|summer|monsoon; vegetables only), season_only? (sarson: not sold out of season),
+              family? (gobhi|saag|moong|chana|sooji),
               everyday_staple? (atta, rice, makki atta, idli batter: exempt from the variety cap)
 PriceSeed     ingredient_id, provider_id ('estimate'), pack_size, pack_price_paise, as_of, source
 Base          id, name, name_hi, kind (rice|roti|puri|makki), prep_mins, ingredients[]
@@ -268,13 +269,16 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   large (1.0), adult woman medium (0.85), child small (0.6).
 - `cuisines`: empty = no preference = all. Pan-India dishes are always in the pool. East covers
   Bengal, Odisha, Bihar and the North-East.
-- `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding. It is derived from
+- `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding; `home_state` is. It is derived from
   `home_state` when known (see Cereal regime), else from cuisines (South or East only → rice_led,
   anything else, North included → mixed), unless overridden. Only `home_state` can make a household
   wheat-led: North covers UP, Delhi, Bihar and MP, which are mixed.
-- `home_state` (optional, not yet asked at onboarding): the state the household's food comes from,
-  not the city it lives in. Sets the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana
-  veg default.
+- `home_state` (optional): the state the household's food comes from, not the city it lives in. Sets
+  the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana veg default. Asked at
+  onboarding as its own question, after the budget and before diet (so it can pre-select veg), with a
+  skip reply (`core/onboarding.ts`; copy in `apps/bot/src/messages.ts`). A household that skips and picks
+  North or West cuisine (or none) is asked once whether it is from Punjab, Haryana or Rajasthan, the
+  only states the cuisine fallback misreads. Skipped both times, the region fallback applies.
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.
   **egg** = veg + egg. **nonveg** = everything.
@@ -386,8 +390,9 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   chana with lauki, sambar, kootu, Gujarati dal, amti), not its presence. A dish is cooked on at most
   2 days a week, and the same dal never within two days of itself (dal tadka Monday, Thursday at the
   earliest); both relax together only when nothing else fits. Dal makhani is an occasion dish, outside the rotation (special days only).
-- **Toor/arhar is the everyday dal** and is weighted highest at the thali; moong, masoor, chana and
-  urad rotate underneath it.
+- **Toor/arhar is the everyday dal** and is weighted highest at the thali; moong, masoor, chana,
+  kadhi and urad rotate underneath it. A dal not yet cooked this week gets a rotation bonus (toor only
+  until its two sittings), so the week rotates dals rather than settling on the two that score best.
 - **Variety cap across all slots**: a pulse family (toor, moong, masoor, chana, urad, rajma, besan…) or
   a non-staple grain (poha, rava, vermicelli, sattu…) is in at most 2 sittings a week, breakfast and
   snacks included. Moong dal at lunch, moong khichdi and a moong chilla are three moong; kanda poha and
@@ -412,7 +417,11 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   Light dinners (lauki, simple aloo, khichdi, dal-chawal) are preferred.
 - **Seasonality**: vegetables carry seasons (winter Nov–Feb: methi, palak, sarson, gajar, gobhi, patta
   gobhi; summer and monsoon: tinda, lauki, bhindi). Vegetable-led dishes in season are weighted up,
-  out of season down, never excluded. A dal is never seasonal (lauki in chana dal doesn't count).
+  out of season down, never excluded, with one exception: produce marked `season_only` is not sold out
+  of season at all, so a dish led by it is a hard out-of-season violation (`validateDay`). Only sarson is
+  marked: sarson ka saag was landing on June weekends as the one non-heavy North special. Methi, gajar,
+  gobhi and lauki are in city shops all year and stay a weighting. A dal is never seasonal (lauki in
+  chana dal doesn't count).
 - **Regional kitchens rotate by day**: each day features a different kitchen from those the pool
   offers, and a kitchen served yesterday is weighted down. This applies within a single cuisine
   (Punjabi vs UP within North; Tamil, Kerala and Udupi within South).
@@ -522,7 +531,8 @@ poha's chai-time form. Quantities are estimates.
 ### Dish selection
 
 Added: North Indian veg breakfasts; dal varieties (moong, masoor, lauki chana, kootu, Gujarati dal,
-amti); light everyday sabzis (jeera aloo, aloo methi, gajar matar, lauki, patta gobhi, aloo tamatar,
+amti, plain kadhi: medium, while kadhi pakora stays heavy and competes for the heavy slots); kanda poha
+also serves South (avalakki, aval upma); light everyday sabzis (jeera aloo, aloo methi, gajar matar, lauki, patta gobhi, aloo tamatar,
 tinda, mixed veg); gravy sabzis that go on rice, for rice lunches whose dinner is themed (aloo matar,
 aloo baingan, dum aloo, mixed veg curry, turai; lauki ki sabzi made loose; aloo tamatar on rice); winter dishes (sarson ka saag, gajar matar, methi aloo); baingan bharta; paneer
 bhurji; regional sabzis so every cuisine fills a thali (beans poriyal, cabbage thoran, avial, urulai
@@ -584,9 +594,9 @@ Open:
    with estimated yields (chicken curry cut 0.75, cauliflower 0.65…). 55 g egg = one egg per sitting.
 4. **Essentials quantities.** Only milk is measured. Curd, fruit, eggs, bread and tea/coffee need
    figures, and eggs can't go to veg households.
-5. **`home_state` is not collected at onboarding**, so Kerala and Goa households get the 1×/week
-   non-veg default, and Punjab, Haryana and Rajasthan households are read as mixed (5–6 rice meals a
-   week instead of 2–3) unless it is set some other way. Asking it is now worth an onboarding question.
+5. **`home_state` is optional at onboarding.** Households that skip it (and the Punjab/Haryana/Rajasthan
+   follow-up) fall back to cuisines: Kerala and Goa get the 1×/week non-veg default, and a Punjabi
+   household that also says "none of these" is read as mixed. How many skip is unknown until launch.
 9. **Dal in wheat-only households.** With dal only at rice lunches, a Punjab week has dal (or rajma) at
    about two lunches. Pulse grams stay at 28–44 g, inside the measured range, through chilla, chana and
    khichdi, but Punjabi home food is dal with roti (maa ki dal). The founder rule may be a UP/Delhi

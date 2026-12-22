@@ -6,11 +6,11 @@ import {
 } from './household';
 import { QUICK_DINNER_MINS, addDays, consumesRice, isCarriedForward, validateDay, validateWeek } from './validate';
 import {
-  PORTION, PULSE_MEASURED_G_PER_DAY, cookingFor, groceryList, perUnitCostPaise, perUnitRecipe, primaryGroup, pulseGramsPerAdultDay,
+  PORTION, PULSE_MEASURED_G_PER_DAY, accompanimentsFor, cookingFor, groceryList, perUnitCostPaise, perUnitRecipe, primaryGroup, pulseGramsPerAdultDay,
   type DayCooking, type GroceryList,
 } from './quantities';
 import { leftoversDayFor, themeFor, themeMatches, themeServable, themeSlots } from './themes';
-import { seasonFit, seasonOf } from './season';
+import { availableInSeason, seasonFit, seasonOf } from './season';
 
 // ─── Rules and tunables (reasoned, not measured: see ASSUMPTIONS) ─────────────────────────────
 
@@ -88,6 +88,11 @@ const W = {
   pulseSpecial: 2.0,      // a weekend special built on a home pulse dish (rajma-chawal, chole), until one is planned
   signature: 4.0,        // the cuisine's signature special (rajma-chawal), until one special day has it
   everydayDal: 1.0,      // a toor dal at the thali
+  // A dal not yet cooked this week at the thali (toor until it has its two sittings, so it keeps its
+  // share): rotate the variety under toor (moong, masoor, kadhi, chana with lauki) rather than settling
+  // on whichever two score best. Without it kadhi-chawal, a
+  // canonical North Indian rice lunch, came up about one week in six.
+  dalRotation: 0.8,
   // A dal or legume curry at lunch, in mixed and rice-led households. Dal is near-daily (measured pulse
   // intake) and a lunch without rice can't carry it, so a rice thali with dal beats sabzi + phulka.
   pulseAtLunch: 1.0,
@@ -262,6 +267,10 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     if (g === undefined) pulseCache.set(d.id, (g = perUnitRecipe(d, cat).filter((x) => cat.ingredients.get(x.ingredient_id)?.food_group === 'pulse').reduce((t, x) => t + x.qty_per_serving, 0)));
     return g;
   };
+  /** Pulses a meal puts on the plate, per large adult: its dishes plus pairings (idli's sambar, chutney). */
+  const mealPulse = (meal: Meal, ds: readonly Dish[]) => ds.reduce((t, d) => t + pulseOf(d), 0) +
+    accompanimentsFor(meal, cat).reduce((t, a) => t + (cat.accompaniments.get(a)?.ingredients ?? [])
+      .filter((x) => cat.ingredients.get(x.ingredient_id)?.food_group === 'pulse').reduce((u, x) => u + x.qty_per_serving, 0), 0);
   const varietyCache = new Map<string, string[]>();
   const varieties = (d: Dish) => {
     let v = varietyCache.get(d.id);
@@ -309,7 +318,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const isHeavy = (d: Dish, slot: MealSlot) => d.weight === 'heavy' && (slot === 'lunch' || slot === 'dinner');
 
     const dishOk = (d: Dish, slot: MealSlot) =>
-      d.meal_slots.includes(slot) && dietAllows(diet, d.type) && (!d.occasion || theme === 'special');
+      d.meal_slots.includes(slot) && dietAllows(diet, d.type) && (!d.occasion || theme === 'special') && availableInSeason(d, season, cat);
 
     const dishScore = (d: Dish): number => {
       let s = W.noise * hash(seed, di, d.id) - W.repeat * (st.daysCooked.get(d.id) ?? 0) + W.season * seasonFit(d, season, cat);
@@ -350,9 +359,12 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / (7 - di);
       if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / (7 - di);
       if (!carried && ds.some((d) => d.course === 'dal' && varieties(d).includes(EVERYDAY_DAL))) score += W.everydayDal;
+      if (meal.shape === 'thali' && ds[0]!.course === 'dal' && (varieties(ds[0]!).includes(EVERYDAY_DAL)
+        ? (st.varietySittings.get(EVERYDAY_DAL) ?? 0) < VARIETY_SITTINGS_PER_WEEK
+        : !st.daysCooked.has(ds[0]!.id))) score += W.dalRotation;
       // Not where rice is scarce (wheat-led: 2–3 a week), or it spends the rice the themes need.
       if (meal.slot === 'lunch' && region !== 'wheat_led' && ds.some((d) => isPulseCourse(d.course))) score += W.pulseAtLunch;
-      if (pulseBehind) score += (W.pulseBehind * ds.reduce((t, d) => t + pulseOf(d), 0)) / PORTION.pulse_g;
+      if (pulseBehind) score += (W.pulseBehind * mealPulse(meal, ds)) / PORTION.pulse_g;
       if (ds.some(isFlatbread) && !carriesTheme) score += W.flatbreadRepeat * st.flatbreadMeals;
       if (meal.slot === 'breakfast') {
         const effortful = ds.reduce((m, d) => m + d.prep_mins, 0) + (base?.prep_mins ?? 0) >= EFFORTFUL_BREAKFAST_MINS;
@@ -536,7 +548,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (o.dishes.some(isPaneer)) st.paneerSittings++;
       if (o.dishes.some(isFlatbread)) st.flatbreadMeals++;
       if (o.rice) { st.riceMeals++; st.lastRiceDay = di; }
-      for (const d of o.dishes) st.pulseG += pulseOf(d);
+      st.pulseG += mealPulse(o.meal, o.dishes);
       if (theme === 'special' && tSlots.includes(o.meal.slot) && o.dishes.some(isPulseSpecial)) st.pulseSpecials++;
       if (theme === 'special' && tSlots.includes(o.meal.slot) && o.dishes.some((d) => d.tags.includes('signature'))) st.signatures++;
       for (const v of optionVarieties(o)) st.varietySittings.set(v, (st.varietySittings.get(v) ?? 0) + 1);

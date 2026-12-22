@@ -27,3 +27,14 @@ export function seasonFit(dish: Dish, season: Season, cat: Catalogue): -1 | 0 | 
   if (tagged.length === 0) return 0;
   return tagged.every((s) => s.includes(season)) ? 1 : -1;
 }
+
+/**
+ * False when the dish is led by produce that is not sold out of its season at all (Ingredient.season_only:
+ * sarson), so sarson ka saag never lands on a June weekend. A hard rule, unlike seasonFit's weighting.
+ */
+export function availableInSeason(dish: Dish, season: Season, cat: Catalogue): boolean {
+  return dish.ingredients.every((x) => {
+    const i = cat.ingredients.get(x.ingredient_id);
+    return !i?.season_only || x.qty_per_serving < SEASONAL_MIN_G || (i.seasons ?? []).includes(season);
+  });
+}

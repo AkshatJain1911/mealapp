@@ -98,7 +98,7 @@ describe('bases and accompaniments', () => {
 
 describe('dishes', () => {
   it('have exactly 95 dishes and ids unique across dishes and bases', () => {
-    expect(dishes.length).toBe(95);
+    expect(dishes.length).toBe(96);
     const ids = recipes.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(ID);
@@ -108,9 +108,9 @@ describe('dishes', () => {
     const count = (f: (d: Dish) => string) =>
       dishes.reduce<Record<string, number>>((acc, d) => ((acc[f(d)] = (acc[f(d)] ?? 0) + 1), acc), {});
     // By region of origin (regions[0]).
-    expect(count((d) => d.regions[0]!)).toEqual({ north: 35, south: 19, west: 14, east: 10, northeast: 2, pan_indian: 15 });
-    expect(count((d) => d.type)).toEqual({ veg: 81, egg: 5, nonveg: 9 });
-    expect(count((d) => d.course)).toEqual({ dal: 13, legume: 2, sabzi: 40, standalone: 40 });
+    expect(count((d) => d.regions[0]!)).toEqual({ north: 36, south: 19, west: 14, east: 10, northeast: 2, pan_indian: 15 });
+    expect(count((d) => d.type)).toEqual({ veg: 82, egg: 5, nonveg: 9 });
+    expect(count((d) => d.course)).toEqual({ dal: 14, legume: 2, sabzi: 40, standalone: 40 });
   });
 
   it('list each region once, never pan_indian alongside another', () => {
@@ -203,7 +203,7 @@ describe('dishes', () => {
 
   it('keep the canonical pairings: rajma, kadhi, sambar, rasam → rice; chole → rice or puri', () => {
     const byId = new Map(dishes.map((d) => [d.id, d]));
-    for (const id of ['rajma', 'kadhi-pakora', 'sambar', 'rasam', 'macher-jhol', 'masor-tenga']) expect(byId.get(id)?.bases, id).toEqual(['rice']);
+    for (const id of ['rajma', 'kadhi', 'kadhi-pakora', 'sambar', 'rasam', 'macher-jhol', 'masor-tenga']) expect(byId.get(id)?.bases, id).toEqual(['rice']);
     expect(byId.get('chole')?.bases).toEqual(['rice', 'puri']);
     expect(byId.get('dal-tadka')?.bases).toEqual(['rice', 'roti']);
     // Saag goes with makki di roti, never a wheat phulka; makki roti goes with nothing else.

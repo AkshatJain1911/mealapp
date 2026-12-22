@@ -107,6 +107,12 @@ export const dishes: Dish[] = [
     prep_mins: 90, difficulty: 3, soak_overnight: true, texture: 'gravy', no_onion_garlic: false,
     ingredients: [['urad-whole', 35], ['rajma', 10], ['butter', 8], ['cream', 10], ['onion', 25], ['tomato', 50], ['ginger', 3],
       ['garlic', 4], ['green-chilli', 1], ['red-chilli-powder', 1], ['garam-masala', 0.5], ['kasuri-methi', 0.3], ['salt', 2]] }),
+  // Plain kadhi: the everyday North Indian version, no pakoras. Kadhi-chawal is a canonical rice lunch.
+  dish({ id: 'kadhi', course: 'dal', weight: 'medium', kitchen: 'up', name: 'Kadhi', name_hi: 'कढ़ी', type: 'veg', regions: ['north'], meal_slots: LD,
+    prep_mins: 30, difficulty: 1, texture: 'gravy', bases: ['rice'], no_onion_garlic: true,
+    ingredients: [['besan', 20], ['curd', 100], ['oil', 5], ['ginger', 2], ['green-chilli', 2], ['turmeric', 0.5],
+      ['red-chilli-powder', 0.5], ['cumin-seeds', 0.5], ['mustard-seeds', 0.5], ['hing', 0.05], ['curry-leaves', 1], ['salt', 2]] }),
+  // With besan pakoras, fried: a rich dish, competing for the week's heavy slots.
   dish({ id: 'kadhi-pakora', course: 'dal', weight: 'heavy', kitchen: 'punjabi', name: 'Kadhi Pakora', name_hi: 'कढ़ी पकौड़ा', type: 'veg', regions: ['north'], meal_slots: LD,
     prep_mins: 45, difficulty: 2, texture: 'gravy', bases: ['rice'], no_onion_garlic: false,
     ingredients: [['besan', 30], ['curd', 100], ['onion', 25], ['oil', 12], ['ginger', 2], ['green-chilli', 2], ['turmeric', 0.5],
@@ -191,7 +197,9 @@ export const dishes: Dish[] = [
       ['coriander-leaves', 4], ['salt', 3]] }),
 
   // ── West (6) ──
-  dish({ id: 'kanda-poha', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'maharashtrian', name: 'Kanda Poha', name_hi: 'कांदा पोहा', type: 'veg', regions: ['west', 'north'], meal_slots: ['breakfast'],
+  // Also South: avalakki (Karnataka) and aval upma (Kerala, Tamil Nadu) are everyday breakfasts. Without it a
+  // South week had idli or dosa, each with sambar, on five mornings, past the measured pulse intake.
+  dish({ id: 'kanda-poha', breakfast: { is_sweet: false, standalone: true }, weight: 'light', kitchen: 'maharashtrian', name: 'Kanda Poha', name_hi: 'कांदा पोहा', type: 'veg', regions: ['west', 'north', 'south'], meal_slots: ['breakfast'],
     prep_mins: 20, difficulty: 1, texture: 'standalone', no_onion_garlic: false,
     ingredients: [['poha', 60], ['onion', 40], ['potato', 30], ['peanuts', 10], ['green-chilli', 2], ['mustard-seeds', 0.5],
       ['curry-leaves', 1], ['turmeric', 0.4], ['sugar', 2], ['lemon', 0.25], ['oil', 8], ['salt', 1.5], ['coriander-leaves', 3]] }),
