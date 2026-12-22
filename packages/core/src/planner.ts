@@ -264,7 +264,7 @@ class WeekState {
 
 function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: PlanOptions, seed: number, tilt: number) {
   const region = cerealRegime(h);
-  const strictDalLunch = dalNeedsRiceAtLunch(region);
+  const strictDalLunch = dalNeedsRiceAtLunch(h);
   const rw = W.region[region];
   const riceTarget = RICE_MEALS_PER_WEEK[region];
   const nonvegTarget = nonvegSittingsPerWeek(h);
@@ -423,7 +423,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       const out: Option[] = [];
       for (const dal of dals) for (const sabzi of sabzis) for (const b of baseList) {
         if ((b.kind !== 'roti' && b.kind !== 'rice') || !dal.bases.includes(b.kind)) continue;
-        if (slot === 'lunch' && dal.course === 'dal' && b.kind !== 'rice' && strictDalLunch) continue; // no dal at a roti lunch (mixed belt)
+        if (slot === 'lunch' && dal.course === 'dal' && b.kind !== 'rice' && strictDalLunch) continue; // no dal at a roti lunch (Delhi, UP)
         if (sabzi.texture === 'gravy' && !sabzi.bases.includes(b.kind)) continue;
         out.push(make({ shape: 'thali', slot, base_id: b.id, dal_id: dal.id, sabzi_id: sabzi.id }, [dal, sabzi]));
       }

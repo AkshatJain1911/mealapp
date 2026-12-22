@@ -46,12 +46,22 @@ export const cerealRegime = (h: Pick<Household, 'cuisines' | 'food_region' | 'ho
   h.food_region ?? (h.home_state ? foodRegionForState(h.home_state) : foodRegionFor(h.cuisines));
 
 /**
- * No dal at a lunch without rice (dal and roti don't go together at lunch): a Delhi/UP habit, from the
- * founder, not a national rule. Strict in the mixed wheat-rice belt. Relaxed in the wheat-only states
- * (Punjab, Haryana, Rajasthan), where dal with roti at lunch is standard home food (maa ki dal), and in
- * the rice-led South and East, where lunch is on rice anyway.
+ * States where dal is not served with roti at lunch. The rule comes from the founder's own Delhi
+ * household and is a Delhi/UP habit. It is about meal composition, not the cereal regime: dal with wheat
+ * is a regional signature across most of the country (maa ki dal in Punjab, dal-baati in Rajasthan,
+ * dal-bafla in MP, dal-roti beside dal-bhaat in Bihar, Gujarati dal with rotli, varan or amti with poli).
  */
-export const dalNeedsRiceAtLunch = (region: FoodRegion): boolean => region === 'mixed';
+const DAL_RICE_ONLY_AT_LUNCH_STATES: ReadonlySet<IndianState> = new Set<IndianState>(['delhi', 'uttar-pradesh']);
+
+/**
+ * No dal at a lunch without rice: Delhi and UP households. Without a home state it follows the same
+ * fallback as the cereal regime, which reads a North-only cuisine choice as UP/Delhi (mixed, with 5–6
+ * rice meals a week to carry the dal); every other stateless household gets the relaxed rule.
+ */
+export const dalNeedsRiceAtLunch = (h: Pick<Household, 'home_state' | 'cuisines'>): boolean =>
+  h.home_state !== undefined
+    ? DAL_RICE_ONLY_AT_LUNCH_STATES.has(h.home_state)
+    : h.cuisines.length > 0 && h.cuisines.every((c) => c === 'north');
 
 /** Rice-consuming meals allowed per day: unlimited when rice-led, one otherwise. */
 export const riceCapPerDay = (region: FoodRegion): number => (region === 'rice_led' ? Infinity : 1);

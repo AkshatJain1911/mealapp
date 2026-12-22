@@ -220,13 +220,18 @@ Week      week_of (Monday, IST), days: Day[7]
 ```
 
 - **The main meal is a thali or a sabzi with roti**: a thali is one wet pulse dish (`dal` or `legume`)
-  + one `sabzi`-course dish on one base. **Dal at lunch only with rice, in the mixed belt** (founder
-  rule, Dec 2026: dal and roti don't go together at lunch). The founder is from Delhi and it is a
-  Delhi/UP habit, not a national one (`dalNeedsRiceAtLunch`): it applies to mixed-regime households, where
-  a lunch thali is on rice and a roti lunch is sabzi + phulka. Wheat-only households (Punjab, Haryana,
-  Rajasthan) eat dal with roti at lunch as standard home food, and rice-led ones (South, East) lunch on
-  rice anyway, so both get the relaxed rule. It is lunch only: dal with roti at dinner is fine
-  everywhere, and a dinner-main household still has roti thalis. The main meal is lunch, or dinner for a household that does not plan lunch. Only a theme
+  + one `sabzi`-course dish on one base. **Dal at lunch only with rice, in Delhi and UP** (founder rule,
+  Dec 2026: dal and roti don't go together at lunch). It comes from the founder's own Delhi household,
+  and it has twice proved narrower than first assumed: first taken as national, then as the whole mixed
+  wheat-rice belt. It is an explicit state list (`dalNeedsRiceAtLunch`), not derived from the cereal
+  regime, which measures how much rice versus wheat a state eats and says nothing about meal
+  composition. Everywhere else dal with wheat is a regional signature: maa ki dal with roti in Punjab,
+  dal-baati in Rajasthan, dal-bafla in MP, dal-roti beside dal-bhaat in Bihar, dal or kadhi with rotli
+  and bhaat in Gujarat, varan or amti with poli in Maharashtra. In Delhi and UP a lunch thali is on rice
+  and a roti lunch is sabzi + phulka. Without a home state the rule follows the regime fallback: a
+  North-only cuisine choice reads as UP/Delhi (strict, and the 5–6 rice meals carry its dal); any other
+  stateless household is relaxed. It is lunch only: dal with roti at dinner is fine everywhere, and a
+  dinner-main household still has roti thalis. The main meal is lunch, or dinner for a household that does not plan lunch. Only a theme
   that replaces the thali (the weekend special) puts another plate or a standalone in its place.
 - **Rice and roti never share a meal**, at the thali too. (The review that introduced the thali asked
   for both; the product decision is one base.)
@@ -248,7 +253,7 @@ Week      week_of (Monday, IST), days: Day[7]
   unlimited when rice-led, otherwise one rice-consuming meal a day (a thali or plate on rice, or a
   standalone with `counts_as_rice_meal`: biryani, pulao, khichdi, curd rice, lemon rice; not idli/dosa,
   pav bhaji, thukpa). At most one thali and one wet pulse dish (dal or legume curry) a day. No dal at a
-  lunch without rice in the mixed belt. Never dal, two sabzis and a separate dinner
+  lunch without rice in a Delhi or UP household. Never dal, two sabzis and a separate dinner
   dish. Lunch + dinner cooking within 120 minutes. No dish twice in a day, except the thali sabzi
   carried forward to dinner. No vegetable family leading two dishes in a day (patta gobhi at lunch,
   gobhi paratha at dinner): the lead vegetable is the largest one ≥ 40 g, grouped by `family`.
@@ -596,7 +601,7 @@ Settled:
   leftovers. This replaced "never two dishes in a sitting". Rice and roti still never share a meal.
   It also settles the old thali-portion conflict: the 22 g dal figure was measured at thali sittings,
   and lunch is now a thali.
-- **Founder rules (Dec 2026)**: dal at lunch only with rice in the mixed belt (a roti lunch is sabzi +
+- **Founder rules (Dec 2026)**: dal at lunch only with rice in Delhi and UP (a roti lunch is sabzi +
   phulka there); a dry
   sabzi at a rice lunch carries forward to the dinner rotis. Rajma and chole became `legume`, not `dal`,
   so the weekend specials needed no exemption. Mixed households moved to 5–6 rice meals to keep dal
@@ -619,13 +624,13 @@ Open:
 5. **`home_state` is optional at onboarding.** Households that skip it (and the Punjab/Haryana/Rajasthan
    follow-up) fall back to cuisines: Kerala and Goa get the 1×/week non-veg default, and a Punjabi
    household that also says "none of these" is read as mixed. How many skip is unknown until launch.
-9. ~~Dal in wheat-only households~~ **Settled (Dec 2026).** The founder is from Delhi, so no dal with
-   roti at lunch is a Delhi/UP habit. It now applies to the mixed belt only; Punjab, Haryana and
-   Rajasthan (dal with roti is standard home food) and the rice-led South and East get the relaxed rule.
-   A Punjab week went from ~2 dal lunches to 6–7 with rice unchanged at 3, which removes the
-   contradiction with HCES (dal near-daily without raising the rice target). Still open: Gujarat and
-   Maharashtra are in the mixed regime and so get the strict rule, though a Gujarati thali is dal with
-   rotli at lunch.
+9. ~~Dal in wheat-only households~~ **Settled (Dec 2026).** No dal with roti at lunch comes from the
+   founder's own Delhi household. It was first applied nationally, then narrowed to the mixed belt, and
+   is now an explicit list of Delhi and UP: twice narrower than first assumed, so treat other
+   founder-household rules (no rice at breakfast) as regional until shown otherwise. A Punjab week went
+   from ~2 dal lunches to 6–7 with rice unchanged at 3, removing the contradiction with HCES (dal
+   near-daily without raising the rice target); Gujarat now gets dal with rotli at lunch about once a
+   week.
 10. **South veg and East veg pulses run just over 45 g** (South veg ~45–46, East veg ~47–50). The
    breakfast pools no longer force it; what remains is themed days, which the steer leaves alone:
    soya on protein day (lunch and its carried-forward dinner), bisi bele bath, and in East veg litti
