@@ -126,6 +126,42 @@ Ported from `design/groceries-reference.html` (the nine states are in `design/gr
 - `@mealapp/data` + core in the client bundle: ~126 KB minified, ~26 KB gzipped (esbuild of `build-list.ts`). Over CLAUDE.md's ~50 KB line; moving the list to a server route would remove it.
 - Provider shape vs CLAUDE.md's `GroceryProvider` (packages/providers is empty): no `search()` or `deepLink()`; pincode is optional in options, not an argument; `fillCart` with progress and abort instead of `addToCart(items, auth)`; ids are swiggy/blinkit/zepto only.
 - Prices for volatile produce say "Price changes week to week." in the open row only.
+- The plan screen's weekly total (mock per-dish costs, ₹4,244 for the default week) and the groceries total (store prices for the packs, about ₹3,430 for the same week) are different numbers for the same week. Nothing reconciles them yet.
+
+## Data and storage (read before merging the stores)
+
+There is no backend: everything lives in this browser. Each screen owns its own store, and they share data only through the plan's localStorage entry. The next task merges them into one store.
+
+**Keys**
+
+| Key | Where | Owner (file) | Holds | Valid when |
+|---|---|---|---|---|
+| `mealapp.first-run.v1` | localStorage | `first-run/storage.ts` | `{language, name, age?, completed}` | always; `completed` skips the intro |
+| `mealapp.onboarding.v1` | localStorage | `app/onboarding/draft-store.ts` | onboarding answers (`OnboardingDraft`: goals, members, budget, diet, veg_days, slots) | each field is sanitised on read; bad fields are asked again |
+| `mealapp.plan.v1` | localStorage | `plan/storage.ts` | `PlanState`: core `Week` + `picks` + `skipped` + `never` + `spins` | same `week_of` as the source's fresh week and every dish still known; else the fresh week |
+| `mealapp.groceries.v1` | localStorage | `groceries/storage.ts` | `{week_of, picks: {off, qty, basics, local}, store}` | same `week_of` as the list; else empty. Saved with only the ids on the current list |
+| `mealapp.groceries.from-plan` | sessionStorage | `groceries/nav.ts` | `'1'` when "See groceries" opened the page | read and removed on the first render of `/groceries`; it makes Back call `router.back()` |
+
+Every localStorage store probes storage first and falls back to a module-level in-memory copy when it throws (disabled, private mode, quota). That copy lasts for the visit only.
+
+**How /plan stores its data.** `WeekPlanScreen` reads `loadPlan(fresh)` once, as the lazy init of its `useReducer`, behind `useMounted()`. It writes `savePlan(plan)` in an effect on every change. It never re-reads: it doesn't follow edits made in another tab. The household and the fresh week come from `planSource.getWeekPlan()` (the mock, `MOCK_HOUSEHOLD`: 3 people, ₹1,800 a head). Undo state, the open sheet, the filter and the toast live in the reducer only and are not saved.
+
+**How /groceries gets the plan.** It never calls `loadPlan`. It subscribes to the saved JSON with `useSyncExternalStore(subscribePlan, planSnapshot)` and parses it with `parsePlan(json, fresh)`, which applies the same validity check. `savePlan` and `clearPlan` notify subscribers in the same tab, and a `storage` event covers other tabs. This is what makes a swap on `/plan` reach the list while Next keeps `/groceries` mounted but hidden (`cacheComponents`). Both screens import the same `plan/storage.ts` module, so the in-memory fallback is shared too. The list itself (`buildGroceryList(plan, household)`) is derived on every plan change and is never stored. Price quotes live in the screen's reducer only, keyed by a signature of `week_of` + item ids and packs; they are fetched again when it changes.
+
+**How /groceries stores its own data.** The reducer starts from `loadGroceries(week_of, stores)` and an effect calls `saveGroceries(list, picks, store)` on every change. A saved app that is no longer in the config is dropped. Picks are keyed by ingredient id (`potato`, `atta`), so they survive any plan change that keeps the ingredient, and `qty` multiplies the suggested amount (`qty: 2` on onions = 2 x 3 kg). `?list=reference` neither reads nor writes. The cart run, the open row, sheets and toasts are not saved.
+
+**Shared and not shared**
+- Both screens take the household from `planSource.getWeekPlan()`. The onboarding answers (`mealapp.onboarding.v1`) don't reach either screen yet.
+- A week change empties both: the plan falls back to the fresh week, and grocery picks for another `week_of` are ignored.
+- The dev-only "Restart onboarding" on `/plan` clears all four localStorage keys (`clearProfile`, `clearDraft`, `clearPlan`, `clearGroceries`).
+- `/plan` does not read grocery state, and `/groceries` doesn't write the plan.
+
+**Points for the merge**
+- One store would own the plan and the grocery picks together. `/plan` would then subscribe as `/groceries` does now, instead of reading once.
+- Keep a `week_of` check on load and the id pruning on save.
+- Keep the in-memory fallback, and keep notifying subscribers within the tab: Next keeps hidden routes mounted.
+- Undo on `/plan` restores `PlanState` only. If grocery picks join the same state, decide whether Undo should also restore them (today a swap that drops an item quietly loses its tick and quantity).
+- Rename keys with a version bump (`.v2`), or migrate `mealapp.plan.v1` and `mealapp.groceries.v1` on first load, so nobody loses a week they've edited.
 
 ## First run: non-obvious decisions
 - Framer Motion (v15) breaks CLAUDE.md's 50 KB rule; the user asked for it. It's loaded via `LazyMotion` + `domMax` (needed for `layoutId`), `m.*` only (`strict`).
