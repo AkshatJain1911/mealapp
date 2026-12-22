@@ -1,0 +1,36 @@
+import type { IndianState } from '@mealapp/core';
+
+export const STATE_NAMES: Readonly<Record<IndianState, string>> = {
+  'andhra-pradesh': 'Andhra Pradesh',
+  'arunachal-pradesh': 'Arunachal Pradesh',
+  assam: 'Assam',
+  bihar: 'Bihar',
+  chhattisgarh: 'Chhattisgarh',
+  delhi: 'Delhi',
+  goa: 'Goa',
+  gujarat: 'Gujarat',
+  haryana: 'Haryana',
+  'himachal-pradesh': 'Himachal Pradesh',
+  'jammu-kashmir': 'Jammu and Kashmir',
+  jharkhand: 'Jharkhand',
+  karnataka: 'Karnataka',
+  kerala: 'Kerala',
+  'madhya-pradesh': 'Madhya Pradesh',
+  maharashtra: 'Maharashtra',
+  manipur: 'Manipur',
+  meghalaya: 'Meghalaya',
+  mizoram: 'Mizoram',
+  nagaland: 'Nagaland',
+  odisha: 'Odisha',
+  punjab: 'Punjab',
+  rajasthan: 'Rajasthan',
+  sikkim: 'Sikkim',
+  'tamil-nadu': 'Tamil Nadu',
+  telangana: 'Telangana',
+  tripura: 'Tripura',
+  'uttar-pradesh': 'Uttar Pradesh',
+  uttarakhand: 'Uttarakhand',
+  'west-bengal': 'West Bengal',
+};
+
+export const ALL_STATES = Object.keys(STATE_NAMES) as IndianState[];

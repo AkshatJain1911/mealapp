@@ -47,6 +47,30 @@ const needsWheatCheck = (d: OnboardingDraft) =>
   !d.home_state && d.home_state_skipped === true && !d.wheat_check_done && d.cuisines !== undefined &&
   (d.cuisines.length === 0 || d.cuisines.includes('north') || d.cuisines.includes('west'));
 
+/** Every question in the order it is asked. The wheat check only appears when it applies. */
+export const ONBOARDING_ORDER: readonly OnboardingStepId[] = [
+  'members', 'budget', 'home_state', 'diet', 'cuisines', 'home_state_wheat_check', 'slots',
+];
+
+/** The questions this household sees. An answered wheat check stays in, so a surface can step back to it. */
+const stepsFor = (d: OnboardingDraft): OnboardingStepId[] =>
+  ONBOARDING_ORDER.filter((s) => s !== 'home_state_wheat_check' || needsWheatCheck({ ...d, wheat_check_done: false }));
+
+/** The question after `step`, answered or not (for surfaces that can go back). null = finished. */
+export const stepAfter = (d: OnboardingDraft, step: OnboardingStepId): OnboardingStepId | null =>
+  stepsFor(d).find((s) => ONBOARDING_ORDER.indexOf(s) > ONBOARDING_ORDER.indexOf(step)) ?? null;
+
+/** The question before `step`; null on the first. */
+export const stepBefore = (d: OnboardingDraft, step: OnboardingStepId): OnboardingStepId | null =>
+  stepsFor(d).filter((s) => ONBOARDING_ORDER.indexOf(s) < ONBOARDING_ORDER.indexOf(step)).at(-1) ?? null;
+
+/** Whether `step` can be shown: it applies, and everything before it is answered. */
+export function canVisitStep(d: OnboardingDraft, step: OnboardingStepId): boolean {
+  if (!stepsFor(d).includes(step)) return false;
+  const next = nextOnboardingStep(d);
+  return next === null || ONBOARDING_ORDER.indexOf(step) <= ONBOARDING_ORDER.indexOf(next);
+}
+
 /** The quick replies for the wheat check. */
 export const WHEAT_CHECK_STATES: readonly IndianState[] = ['punjab', 'haryana', 'rajasthan'];
 
@@ -144,7 +168,12 @@ export function parseHomeState(text: string): HomeStateAnswer {
 /** Applies a home-state answer to the draft. An unrecognised answer leaves it unanswered (re-ask once). */
 export function answerHomeState(d: OnboardingDraft, a: HomeStateAnswer): OnboardingDraft {
   if (a.kind === 'state') return { ...d, home_state: a.state, home_state_skipped: false };
-  if (a.kind === 'skip') return { ...d, home_state_skipped: true };
+  if (a.kind === 'skip') {
+    // Skipping on a second visit withdraws the earlier answer.
+    const next: OnboardingDraft = { ...d, home_state_skipped: true };
+    delete next.home_state;
+    return next;
+  }
   return d;
 }
 

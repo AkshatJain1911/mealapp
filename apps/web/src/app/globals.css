@@ -1,26 +1,109 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Colours sampled from the design PDF. Each tint has its own ink for text on top of it. */
+@theme {
+  --color-paper: #edede7;
+  --color-card: #ffffff;
+  --color-ink: #13140d;
+  --color-muted: #5c5c52;
+  --color-faint: #b5b3aa;
+  --color-track: #dedbd4;
+  --color-leaf: #b8dfa8;
+  --color-leaf-ink: #17301a;
+  --color-leaf-muted: #2f5233;
+  --color-sky: #c4d8f1;
+  --color-sky-ink: #14243d;
+  --color-peach: #f9d0ba;
+  --color-peach-ink: #6b3018;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: light;
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* 44px tall so the thumb is easy to grab; --fill is set inline from the value. */
+  .budget-range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .budget-range::-webkit-slider-runnable-track {
+    height: 0.375rem;
+    border-radius: 1rem;
+    background: linear-gradient(to right, var(--color-leaf-ink) var(--fill), rgb(23 48 26 / 0.18) var(--fill));
+  }
+
+  .budget-range::-moz-range-track {
+    height: 0.375rem;
+    border-radius: 1rem;
+    background: linear-gradient(to right, var(--color-leaf-ink) var(--fill), rgb(23 48 26 / 0.18) var(--fill));
+  }
+
+  .budget-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-top: -0.6875rem;
+    border: 0.3125rem solid var(--color-leaf-ink);
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .budget-range::-moz-range-thumb {
+    box-sizing: border-box;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 0.3125rem solid var(--color-leaf-ink);
+    border-radius: 50%;
+    background: #fff;
+  }
+
+  .budget-range:focus-visible {
+    outline: 2px solid var(--color-leaf-ink);
+    outline-offset: 2px;
+    border-radius: 1rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .step-in {
+      animation: step-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
 }
