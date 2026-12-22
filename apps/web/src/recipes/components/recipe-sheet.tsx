@@ -6,6 +6,7 @@ import { ht } from '@/i18n/home';
 import { CloseButton, Sheet } from '@/plan/components/sheet';
 import type { PlanDish } from '@/plan/types';
 import { appStore, type UndoToken } from '@/store/app-store';
+import type { AppDoc } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
 import { parseText } from '../parse';
 import { PhotoError, resizePhoto } from '../photo';
@@ -53,10 +54,12 @@ const keepInView = (e: FocusEvent<HTMLElement>) => {
  * "Did we get it right?" before it is saved, switch it on or off, edit or remove it. A thali has two
  * dishes; a switch at the top picks which.
  */
-export function RecipeSheet({ dishes, people, onToast, onClose }: {
+export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
   dishes: PlanDish[];
   /** The household's size: the recipe's ingredients are adjusted to it. */
   people: number;
+  /** More to change in the same write as the save (Today's "items needed"), so one Undo covers both. */
+  alsoOnSave?: (doc: AppDoc, dishId: string) => AppDoc;
   onToast: (text: string, token: UndoToken | null) => void;
   onClose: () => void;
 }) {
@@ -148,7 +151,10 @@ export function RecipeSheet({ dishes, people, onToast, onClose }: {
     const recipe: MyRecipe = {
       dish_id: dish.id, serves: draft.serves, ingredients: lines(draft.ing), steps: lines(draft.steps), on: true, saved_at: new Date().toISOString(),
     };
-    const token = appStore.update((d) => ({ ...d, recipes: { ...d.recipes, [dish.id]: recipe } }));
+    const token = appStore.update((d) => {
+      const saved = { ...d, recipes: { ...d.recipes, [dish.id]: recipe } };
+      return alsoOnSave ? alsoOnSave(saved, dish.id) : saved;
+    });
     typed('');
     onToast(ht('rec.saved', { dish: dish.name }), token);
     onClose();

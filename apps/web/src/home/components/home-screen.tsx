@@ -24,7 +24,7 @@ import type { PlanDish, PlanState } from '@/plan/types';
 import { useMounted } from '@/plan/use-mounted';
 import { lunchText } from '@/plan/view';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
-import { ingredientsOfFor, ownStepsFor, recipeForList } from '@/recipes/use';
+import { ingredientsOfFor, ownStepsFor, recipeForList, recipeIngredients } from '@/recipes/use';
 import { appStore, type UndoToken } from '@/store/app-store';
 import { NO_ORDER, emptyWeek, freshPlan, planOf, withPlan, type AppDoc, type Need, type Rating } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
@@ -89,7 +89,7 @@ type Overlay =
   | { type: 'cook'; slot: MainSlot }
   | { type: 'send' }
   | { type: 'next' }
-  | { type: 'recipe'; dishes: PlanDish[] }
+  | { type: 'recipe'; dishes: PlanDish[]; slot: MainSlot }
   | { type: 'dev' };
 
 type ToastState = { id: number; text: string; token: UndoToken | null };
@@ -356,6 +356,25 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     }, text);
   };
 
+  /**
+   * Saving a recipe after the order went out: what it needs that wasn't ordered becomes this meal's
+   * "items needed" task. Before ordering, the items simply join the list. Part of the save, so its
+   * Undo takes both back.
+   */
+  const needForRecipe = (slot: MainSlot) => (d: AppDoc, dishId: string): AppDoc => {
+    const p = planOf(d);
+    const r = d.recipes[dishId];
+    const o = d.week.order;
+    if (!p || !r?.on || o.status === 'none') return d;
+    const covered = o.status === 'bought' ? o.bought : o.sent?.items ?? {};
+    const ids = new Set(recipeIngredients(r).map((x) => x.ingredient_id));
+    const l = buildGroceryList(p, household, undefined, { bought: covered, recipeFor: recipeForList(d.recipes) });
+    const items = l.items.filter((i) => ids.has(i.id) && !i.have && !(i.id in covered));
+    if (!items.length) return d;
+    const need: Need = { key: mealKey(today, slot), dish_id: dishId, ids: items.map((i) => i.id), cost_paise: items.reduce((n, i) => n + (i.seed_pack_paise ?? 0) * i.packs, 0) };
+    return withWeek(d, { need });
+  };
+
   const eatOut = (slot: MainSlot) => {
     close();
     const key = mealKey(today, slot);
@@ -480,7 +499,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         plate={plateOfView(cardView)}
         mine={dishes.some((d) => doc.recipes[d.id]?.on === true)}
         onSend={() => setOverlay({ type: 'send' })}
-        onRecipe={dishes.length ? () => { setToast(null); setOverlay({ type: 'recipe', dishes }); } : null}
+        onRecipe={dishes.length ? () => { setToast(null); setOverlay({ type: 'recipe', dishes, slot }); } : null}
         onCook={() => startCooking(slot)}
         onMood={cardView.leftovers ? null : () => { setMood('all'); setToast(null); setOverlay({ type: 'mood', slot }); }}
       />
@@ -607,7 +626,16 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         )}
         {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} recipes={doc.recipes} onClose={close} />}
         {overlay?.type === 'next' && nextWeek && <NextWeekSheet key="next" plan={nextWeek} onClose={close} />}
-        {overlay?.type === 'recipe' && <RecipeSheet key="recipe" dishes={overlay.dishes} people={PEOPLE} onToast={(text, token) => setToast({ id: toastId(), text, token })} onClose={close} />}
+        {overlay?.type === 'recipe' && (
+          <RecipeSheet
+            key="recipe"
+            dishes={overlay.dishes}
+            people={PEOPLE}
+            alsoOnSave={needForRecipe(overlay.slot)}
+            onToast={(text, token) => setToast({ id: toastId(), text, token })}
+            onClose={close}
+          />
+        )}
         {DEV && overlay?.type === 'dev' && (
           <DevPanel
             key="dev"

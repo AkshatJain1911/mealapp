@@ -125,6 +125,7 @@ try {
     await page.getByRole('button', { name: 'Use this from now on' }).click();
     await page.waitForTimeout(300);
     check(await page.getByRole('button', { name: 'My recipe' }).isVisible(), 'the meal card says My recipe');
+    check(await page.getByText(/Mushrooms/).first().isVisible(), 'after the order, Today says the recipe needs mushrooms');
     await nav('Groceries').click();
     await page.waitForURL('**/groceries');
     const g3 = await rows(page);
