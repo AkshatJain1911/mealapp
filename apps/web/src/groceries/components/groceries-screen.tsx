@@ -75,7 +75,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   const bought = doc.week.order.bought;
   const recipes = doc.recipes;
   const list = useMemo(
-    () => (cfg.reference ? REFERENCE_LIST : buildGroceryList(plan, household, undefined, { bought, recipeFor: recipeForList(recipes, household) })),
+    () => (cfg.reference ? REFERENCE_LIST : buildGroceryList(plan, household, undefined, { bought, recipeFor: recipeForList(recipes) })),
     [cfg.reference, plan, bought, recipes],
   );
   const sig = sigOf(list);

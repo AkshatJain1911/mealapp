@@ -64,6 +64,7 @@ const C: Readonly<Record<string, Entry>> = {
   coconut: { name: 'Coconut', hi: 'नारियल', icon: 'fruit' },
   mooli: { name: 'Mooli', hi: 'मूली', icon: 'carrot' },
   shakarkandi: { name: 'Shakarkandi', hi: 'शकरकंदी', icon: 'potato' },
+  mushroom: { name: 'Mushrooms', hi: 'मशरूम', icon: 'cabbage' },
   'sweet-corn': { name: 'Sweet corn', hi: 'स्वीट कॉर्न', icon: 'matar', section: 'veg' },
   // Milk, dahi, paneer
   milk: { name: 'Milk', hi: 'दूध', icon: 'milk' },

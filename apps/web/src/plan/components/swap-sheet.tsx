@@ -17,18 +17,21 @@ const FILTER_LABEL: Record<Filter, PlanKey> = {
  * when the visible screen is short (an on-screen keyboard is up): while searching, the sheet then
  * takes the full height and hides its two action buttons, so results stay visible above the keyboard.
  */
-export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQuery, onPick, onSkip, onNever, onClose }: {
+export function SwapSheet({ plan, day, slot, filter, query, short, mine, onFilter, onQuery, onPick, onSkip, onNever, onRecipe, onClose }: {
   plan: PlanState;
   day: number;
   slot: SwapSlot;
   filter: Filter;
   query: string;
   short: boolean;
+  /** The household's own recipe for the current dish is on. */
+  mine: boolean;
   onFilter: (f: Filter) => void;
   onQuery: (q: string) => void;
   onPick: (dishId: string) => void;
   onSkip: () => void;
   onNever: () => void;
+  onRecipe: () => void;
   onClose: () => void;
 }) {
   const alts = useMemo(() => src.getAlternatives(plan, day, slot), [plan, day, slot]);
@@ -61,6 +64,18 @@ export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQ
             <div className="min-w-0 flex-1 basis-0">
               <h2 className="m-0 text-[25px] leading-[1.15] font-extrabold tracking-[-0.9px]">{header.title}</h2>
               <p className="mt-[5px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{header.note}</p>
+              {!compact && (
+                <button
+                  type="button"
+                  onClick={onRecipe}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="mt-[10px] flex h-11 items-center gap-2 rounded-[22px] border-0 px-4 text-[14px] font-bold text-[#14140F]"
+                  style={{ background: mine ? '#B8E0A8' : '#FFFFFF' }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" stroke="#14140F" strokeWidth="2.2" strokeLinejoin="round" /><path d="M9 9h6M9 13h6" stroke="#14140F" strokeWidth="2.2" strokeLinecap="round" /></svg>
+                  {pt(mine ? 'swap.my_recipe' : 'swap.recipe', { dish: current.name })}
+                </button>
+              )}
             </div>
             <CloseButton onClose={onClose} />
           </div>

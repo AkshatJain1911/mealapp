@@ -88,6 +88,8 @@ const en = {
   'swap.search': 'Search dishes',
   'swap.search.placeholder': 'Craving something? Search dishes',
   'swap.skip': 'Not cooking {meal}',
+  'swap.recipe': 'Recipe',
+  'swap.my_recipe': 'My recipe',
   'swap.never': 'Never suggest this',
   'meal.breakfast': 'breakfast',
   'meal.lunch': 'lunch',
@@ -122,6 +124,11 @@ const hi = {
   'cook.dinner': 'रात का खाना',
   'cook.phulka': 'फुल्का',
   'cook.both': '{dish} दोपहर और रात, दोनों के लिए बनाएं।',
+  'cook.recipe': '{dish}: हमारी रेसिपी',
+  'cook.recipe.ingredients': 'सामग्री ({n} लोगों के लिए):',
+  'cook.recipe.ingredients.one': 'सामग्री (1 व्यक्ति के लिए):',
+  'cook.recipe.steps': 'विधि:',
+  'cook.recipe.step_note': '(यह मात्रा {n} लोगों के लिए है)',
 } as const;
 
 export function ph(key: keyof typeof hi, vars: Readonly<Record<string, string | number>> = {}): string {

@@ -6,8 +6,8 @@
  * Gaps, as of Dec 2026:
  *  - 20 plan dishes have no recipe in packages/data: listed in PLACEHOLDER_DISHES below. Two of them
  *    are in the default week (poori sabzi on Saturday, guava and orange on Saturday's snack).
- *  - 8 ingredients are not in packages/data: guava, orange, mooli, shakarkandi, sweet corn, khakhra,
- *    til gajak, lobia. Listed in PLACEHOLDER_INGREDIENTS, each with a made-up pack price.
+ *  - 9 ingredients are not in packages/data: guava, orange, mooli, shakarkandi, sweet corn, khakhra,
+ *    til gajak, lobia, and mushrooms (only for a household's own recipe; no plan dish uses them). Listed in PLACEHOLDER_INGREDIENTS, each with a made-up pack price.
  *  - The leftovers night is core's `leftovers` shape: nothing is bought for it, so it needs no recipe.
  */
 import type { Dish, DishIngredient, Ingredient, PriceSeed } from '@mealapp/data';
@@ -38,6 +38,7 @@ const PLACEHOLDER = [
   veg('sweet-corn', 'Sweet Corn', 'स्वीट कॉर्न', 200, 4500, { volatile: false }),
   veg('khakhra', 'Khakhra', 'खाखरा', 200, 6000, { category: 'staple', cadence: 'monthly', food_group: 'other', veg_density: undefined, volatile: false, yield_factor: 1 }),
   veg('til-gajak', 'Til Gajak', 'तिल गजक', 200, 8000, { category: 'staple', cadence: 'monthly', food_group: 'other', veg_density: undefined, volatile: false, yield_factor: 1, allergens: ['sesame'] }),
+  veg('mushroom', 'Mushrooms', 'मशरूम', 200, 5500, { veg_density: 'regular', yield_factor: 0.95, volatile: false, protein_g_per_100: 3 }),
   veg('lobia', 'Lobia', 'लोबिया', 500, 7000, { category: 'staple', cadence: 'monthly', food_group: 'pulse', veg_density: undefined, volatile: false, yield_factor: 1, protein_g_per_100: 24 }),
 ];
 

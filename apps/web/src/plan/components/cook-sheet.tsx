@@ -1,6 +1,7 @@
 'use client';
 
 import { pt } from '@/i18n/plan';
+import type { MyRecipe } from '@/recipes/types';
 import type { PlanHousehold, PlanState } from '../types';
 import { cookMenu, dayInfo, whatsappUrl } from '../view';
 import { MiniPlate } from './mini-plate';
@@ -8,13 +9,15 @@ import { CloseButton, Sheet } from './sheet';
 import { Thali } from './thali';
 
 /** The day's menu in Hindi, as the cook gets it, with a button that opens WhatsApp with it as text. */
-export function CookSheet({ plan, day, household, onClose }: {
+export function CookSheet({ plan, day, household, recipes, onClose }: {
   plan: PlanState;
   day: number;
   household: PlanHousehold;
+  /** The household's own recipes: those switched on go with the menu. */
+  recipes: Readonly<Record<string, MyRecipe>>;
   onClose: () => void;
 }) {
-  const menu = cookMenu(plan, day, household);
+  const menu = cookMenu(plan, day, household, recipes);
   return (
     <Sheet
       label={pt('cook.label')}
@@ -52,6 +55,15 @@ export function CookSheet({ plan, day, household, onClose }: {
             {menu.note && (
               <div className="mt-4 rounded-[18px] bg-[#DCF0D2] px-4 py-3 text-[15px] leading-[1.5] font-semibold text-[#16301A]">{menu.note}</div>
             )}
+            {menu.recipes.map((r) => (
+              <div key={r.title} className="mt-4 border-t border-[#EFEDE7] pt-4 text-[15px] leading-[1.5]">
+                <div className="text-[17px] font-bold">{r.title}</div>
+                <div className="mt-2 text-[#5A5A50]">{r.ingredients_title}</div>
+                <ul className="m-0 list-disc pl-5">{r.ingredients.map((x, k) => <li key={k}>{x}</li>)}</ul>
+                <div className="mt-2 text-[#5A5A50]">{r.steps_title}</div>
+                <ol className="m-0 list-decimal pl-5">{r.steps.map((x, k) => <li key={k}>{x}</li>)}</ol>
+              </div>
+            ))}
           </div>
           <a
             href={whatsappUrl(menu)}

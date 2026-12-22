@@ -3,6 +3,8 @@
  */
 import { formatPaise, t } from '@/i18n';
 import { MONTHS_SHORT, WEEKDAYS_EN, WEEKDAYS_HI, WEEKDAYS_SHORT, ph, pt, type PlanKey } from '@/i18n/plan';
+import { scaleLine, stepHasAmount } from '@/recipes/scale';
+import type { MyRecipe } from '@/recipes/types';
 import { MOCK_COSTS } from './mock-data';
 import { mealOf, pickKey, skipKey } from './keys';
 import { planSource as src } from './source';
@@ -237,16 +239,48 @@ export interface CookRow {
   plate: { kind: 'mini'; dish: PlanDish; carry: boolean } | { kind: 'thali'; dishes: DayDishes };
 }
 
+/** The household's own recipe for a dish on the menu, adjusted to the household. */
+export interface CookRecipe {
+  title: string;
+  ingredients_title: string;
+  ingredients: string[];
+  steps_title: string;
+  /** As written; a step whose amount is for a different number of people says so after it. */
+  steps: string[];
+}
+
 export interface CookMenu {
   day: string;
   people: string;
   rows: CookRow[];
   note: string | null;
+  recipes: CookRecipe[];
 }
 
 const withSide = (d: PlanDish) => (d.side ? `${d.name_hi}, ${d.side.name_hi}` : d.name_hi);
 
-export function cookMenu(s: PlanState, day: number, h: PlanHousehold): CookMenu {
+/** The day's dishes whose own recipe is on, in menu order, each once. */
+function cookRecipes(d: DayDishes, on: (m: MealSlot) => boolean, n: number, recipes: Readonly<Record<string, MyRecipe>>): CookRecipe[] {
+  const dishes = [on('breakfast') && d.breakfast, on('lunch') && d.dal, on('lunch') && d.sabzi, on('snack') && d.snack, on('dinner') && d.dinner];
+  const seen = new Set<string>();
+  const out: CookRecipe[] = [];
+  for (const dish of dishes) {
+    if (!dish || seen.has(dish.id)) continue;
+    seen.add(dish.id);
+    const r = recipes[dish.id];
+    if (!r?.on) continue;
+    out.push({
+      title: ph('cook.recipe', { dish: dish.name_hi }),
+      ingredients_title: ph(n === 1 ? 'cook.recipe.ingredients.one' : 'cook.recipe.ingredients', { n }),
+      ingredients: r.ingredients.map((l) => scaleLine(l, r.serves, n)),
+      steps_title: ph('cook.recipe.steps'),
+      steps: r.steps.map((t) => (r.serves !== n && stepHasAmount(t) ? `${t} ${ph('cook.recipe.step_note', { n: r.serves })}` : t)),
+    });
+  }
+  return out;
+}
+
+export function cookMenu(s: PlanState, day: number, h: PlanHousehold, recipes: Readonly<Record<string, MyRecipe>> = {}): CookMenu {
   const d = dayDishes(s, day);
   const n = h.members.length;
   const rows: CookRow[] = [];
@@ -267,6 +301,7 @@ export function cookMenu(s: PlanState, day: number, h: PlanHousehold): CookMenu 
     people: ph(n === 1 ? 'cook.people.one' : 'cook.people.other', { n }),
     rows,
     note: both ? ph('cook.both', { dish: d.sabzi!.name_hi }) : null,
+    recipes: cookRecipes(d, on, n, recipes),
   };
 }
 
@@ -274,6 +309,9 @@ export function cookMenu(s: PlanState, day: number, h: PlanHousehold): CookMenu 
 export function cookText(m: CookMenu): string {
   const lines = [m.day, m.people, '', ...m.rows.map((r) => `${r.slot}: ${r.food}`)];
   if (m.note) lines.push('', m.note);
+  for (const r of m.recipes) {
+    lines.push('', `*${r.title}*`, r.ingredients_title, ...r.ingredients.map((x) => `- ${x}`), r.steps_title, ...r.steps.map((x, k) => `${k + 1}. ${x}`));
+  }
   return lines.join('\n');
 }
 

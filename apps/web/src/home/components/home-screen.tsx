@@ -24,7 +24,7 @@ import type { PlanDish, PlanState } from '@/plan/types';
 import { useMounted } from '@/plan/use-mounted';
 import { lunchText } from '@/plan/view';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
-import { ingredientsOfFor, recipeForList } from '@/recipes/use';
+import { ingredientsOfFor, ownStepsFor, recipeForList } from '@/recipes/use';
 import { appStore, type UndoToken } from '@/store/app-store';
 import { NO_ORDER, emptyWeek, freshPlan, planOf, withPlan, type AppDoc, type Need, type Rating } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
@@ -139,7 +139,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   );
   const ingredientsOf = useMemo(() => ingredientsOfFor(doc.recipes), [doc.recipes]);
   const list = useMemo(
-    () => buildGroceryList(plan ?? emptyPlanFor(week.week_of), household, undefined, { bought: order.bought, recipeFor: recipeForList(doc.recipes, household) }),
+    () => buildGroceryList(plan ?? emptyPlanFor(week.week_of), household, undefined, { bought: order.bought, recipeFor: recipeForList(doc.recipes) }),
     [plan, week.week_of, order.bought, doc.recipes],
   );
   const toBuy = inCart(list, week.picks);
@@ -505,7 +505,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   // ─── Dev ───
   const situation = (s: Situation) => {
     const p = planOf(appStore.getDoc());
-    const full = p ? buildGroceryList(p, household) : null;
+    const full = p ? buildGroceryList(p, household, undefined, { recipeFor: recipeForList(appStore.getDoc().recipes) }) : null;
     const allPacks = full ? Object.fromEntries(full.items.map((i) => [i.id, i.packs])) : {};
     const dev = devClock() ?? { weekday: today, minutes };
     if (s === 'sunday') {
@@ -599,15 +599,15 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
           <CookingMode
             key="cook"
             name={cookView.name}
-            who={ht('cook.for', { n: PEOPLE })}
-            steps={cookSteps(cookView)}
+            who={ht(cookView.cooked.some((d) => doc.recipes[d.id]?.on) ? 'cook.for_mine' : 'cook.for', { n: PEOPLE })}
+            steps={cookSteps(cookView, ownStepsFor(doc.recipes, PEOPLE))}
             onClose={close}
             onDone={() => doneCooking(cookSlot, cookView.name)}
           />
         )}
-        {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} onClose={close} />}
+        {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} recipes={doc.recipes} onClose={close} />}
         {overlay?.type === 'next' && nextWeek && <NextWeekSheet key="next" plan={nextWeek} onClose={close} />}
-        {overlay?.type === 'recipe' && <RecipeSheet key="recipe" dishes={overlay.dishes} people={PEOPLE} onClose={close} />}
+        {overlay?.type === 'recipe' && <RecipeSheet key="recipe" dishes={overlay.dishes} people={PEOPLE} onToast={(text, token) => setToast({ id: toastId(), text, token })} onClose={close} />}
         {DEV && overlay?.type === 'dev' && (
           <DevPanel
             key="dev"

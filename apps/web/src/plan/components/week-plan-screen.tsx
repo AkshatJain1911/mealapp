@@ -14,10 +14,12 @@ import { BottomBar } from '@/nav/bottom-bar';
 import { appStore, type UndoToken } from '@/store/app-store';
 import { freshPlan, planOf, withPlan } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
+import { RecipeSheet } from '@/recipes/components/recipe-sheet';
+import type { MyRecipe } from '@/recipes/types';
 import { planFromToday } from '../from-today';
 import { TOAST_MS, initialUi, reducer, type Action, type UiState } from '../reducer';
 import { planSource } from '../source';
-import type { PlanState } from '../types';
+import type { PlanState, SwapSlot } from '../types';
 import { useMounted } from '../use-mounted';
 import { subtitle, totals } from '../view';
 import { CookSheet } from './cook-sheet';
@@ -73,10 +75,10 @@ function Plan() {
   }, [plan === null, moment]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!plan || !moment) return null;
   const today = plan.week.days.findIndex((d) => d.date === moment.iso);
-  return <PlanBody plan={plan} today={Math.max(0, today)} />;
+  return <PlanBody plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} />;
 }
 
-function PlanBody({ plan, today }: { plan: PlanState; today: number }) {
+function PlanBody({ plan, today, recipes }: { plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>> }) {
   const router = useRouter();
   const [ui, setUi] = useState<UiState>(() => ({ ...initialUi(plan), day: dayFromUrl() ?? today }));
   const uiRef = useRef(ui);
@@ -104,6 +106,16 @@ function PlanBody({ plan, today }: { plan: PlanState; today: number }) {
     uiRef.current = next;
     setUi(next);
   }, []);
+
+  // A saved or removed recipe: its toast, whose Undo puts the recipes back (the plan is unchanged).
+  const recipeToast = useCallback((text: string, token: UndoToken | null) => {
+    dispatch({ type: 'recipeDone', text });
+    const id = uiRef.current.toast?.id;
+    if (token && id !== undefined) {
+      undoRef.current = { id, token };
+      setUndoTok(undoRef.current);
+    }
+  }, [dispatch]);
 
   // "Tomorrow" on Today links to /plan?day=N. Next keeps this route mounted, so read it on each visit.
   useEffect(() => {
@@ -157,6 +169,8 @@ function PlanBody({ plan, today }: { plan: PlanState; today: number }) {
   const anim = s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b';
   const isDay = s.view === 'day';
   const close = () => dispatch({ type: 'closeSheet' });
+
+  const recipeOpen = s.sheet?.type === 'recipe' ? recipeDish(s.plan, s.sheet.day, s.sheet.slot, recipes) : null;
 
   const toast = s.toast && { ...s.toast, undo: s.toast.undo && undoTok?.id === s.toast.id && appStore.canUndo(undoTok.token) ? s.toast.undo : null };
 
@@ -248,13 +262,30 @@ function PlanBody({ plan, today }: { plan: PlanState; today: number }) {
             onPick={(dishId) => dispatch({ type: 'pick', dishId })}
             onSkip={() => dispatch({ type: 'skip' })}
             onNever={() => dispatch({ type: 'never' })}
+            mine={!!recipeDish(s.plan, s.sheet.day, s.sheet.slot, recipes)?.mine}
+            onRecipe={() => dispatch({ type: 'openRecipe' })}
             onClose={close}
           />
         )}
-        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} onClose={close} />}
+        {s.sheet?.type === 'recipe' && recipeOpen && (
+          <RecipeSheet
+            key="recipe"
+            dishes={[recipeOpen.dish]}
+            people={household.members.length}
+            onToast={recipeToast}
+            onClose={() => dispatch({ type: 'closeRecipe' })}
+          />
+        )}
+        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} recipes={recipes} onClose={close} />}
       </AnimatePresence>
     </div>
   );
+}
+
+/** The dish a swap sheet is about, and whether the household's own recipe for it is on. */
+function recipeDish(plan: PlanState, day: number, slot: SwapSlot, recipes: Readonly<Record<string, MyRecipe>>) {
+  const dish = planSource.currentDish(plan, day, slot);
+  return dish ? { dish, mine: recipes[dish.id]?.on === true } : null;
 }
 
 function dayFromUrl(): number | null {

@@ -12,7 +12,9 @@ export const TOAST_MS = 6500;
 
 export type Sheet =
   | { type: 'swap'; day: number; slot: SwapSlot }
-  | { type: 'cook'; day: number };
+  | { type: 'cook'; day: number }
+  /** A dish's recipe, opened from its swap sheet; closing it goes back there. */
+  | { type: 'recipe'; day: number; slot: SwapSlot };
 
 export interface Toast {
   id: number;
@@ -45,6 +47,10 @@ export type Action =
   | { type: 'openSwap'; day: number; slot: SwapSlot; returnFocus: string }
   | { type: 'openCook'; returnFocus: string }
   | { type: 'closeSheet' }
+  | { type: 'openRecipe' }
+  | { type: 'closeRecipe' }
+  /** A change made outside the plan (a saved recipe): its toast, and the sheet closes. */
+  | { type: 'recipeDone'; text: string }
   | { type: 'filter'; filter: Filter }
   | { type: 'query'; query: string }
   | { type: 'pick'; dishId: string }
@@ -104,6 +110,14 @@ export function reducer(s: UiState, a: Action): UiState {
       return { ...s, sheet: { type: 'cook', day: s.day }, returnFocus: a.returnFocus, toast: null };
     case 'closeSheet':
       return { ...s, sheet: null };
+    case 'openRecipe':
+      return s.sheet?.type === 'swap' ? { ...s, sheet: { type: 'recipe', day: s.sheet.day, slot: s.sheet.slot } } : s;
+    case 'closeRecipe':
+      return s.sheet?.type === 'recipe' ? { ...s, sheet: { type: 'swap', day: s.sheet.day, slot: s.sheet.slot } } : s;
+    case 'recipeDone': {
+      const id = s.toastSeq + 1;
+      return { ...s, sheet: null, toast: { id, text: a.text, undo: s.plan }, toastSeq: id };
+    }
     case 'filter':
       return { ...s, filter: a.filter };
     case 'query':

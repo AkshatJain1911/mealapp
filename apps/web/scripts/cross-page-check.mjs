@@ -110,6 +110,8 @@ try {
   await page.waitForURL('**/groceries');
   const g2 = await rows(page);
   const have = g2.filter((r) => /Already have it/.test(r.text));
+  // A saved recipe can need more of something than was bought: that row goes back to "buy".
+  let haveBeforeReload = have.length;
   check(have.length > 0 && g2.filter((r) => r.on).length === 0, `after "Yes", nothing is asked for again (${have.length} "Already have it")`);
 
   // ─── 4. My recipe with an extra ingredient ───
@@ -126,8 +128,17 @@ try {
     await nav('Groceries').click();
     await page.waitForURL('**/groceries');
     const g3 = await rows(page);
+    haveBeforeReload = g3.filter((r) => /Already have it/.test(r.text)).length;
     const mush = g3.find((r) => /^Mushroom/i.test(r.text));
     check(!!mush && mush.on, `/groceries asks for mushrooms (${mush?.text ?? 'missing'})`);
+    // The same recipe from the dish's swap sheet on /plan
+    await nav('Week').click();
+    await page.waitForURL('**/plan');
+    await page.getByRole('button').filter({ hasText: other }).first().click();
+    await page.getByRole('button', { name: 'My recipe' }).click();
+    check(await page.getByRole('switch', { name: /Use my recipe/ }).isVisible(), '/plan opens the saved recipe from the swap sheet');
+    await page.getByRole('button', { name: 'Close' }).last().click();
+    await page.getByRole('button', { name: 'Close' }).last().click();
   }
 
   // ─── 5. Reload keeps everything ───
@@ -136,12 +147,14 @@ try {
   await page.waitForTimeout(300);
   check((await cardName()) === other, 'Today still shows the swapped dinner after a reload');
   check(!(await page.getByText('Did your order go through?').count()), 'the order answer is kept');
+  if (withRecipe) check(await page.getByRole('button', { name: 'My recipe' }).isVisible(), 'the saved recipe is kept after a reload');
   await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { level: 1 }).waitFor();
   check(await page.getByRole('button').filter({ hasText: other }).first().isVisible(), '/plan still shows the swap after a reload');
   await page.goto(`${base}/groceries`, { waitUntil: 'domcontentloaded' });
   const g4 = await rows(page);
-  check(g4.filter((r) => /Already have it/.test(r.text)).length >= have.length, '/groceries still shows bought items after a reload');
+  const haveAfter = g4.filter((r) => /Already have it/.test(r.text)).length;
+  check(haveAfter === haveBeforeReload, `/groceries still shows bought items after a reload (${haveAfter} of ${haveBeforeReload})`);
   console.log(`(list before order: ${before.length} rows)`);
 } finally {
   await browser.close();
