@@ -23,6 +23,8 @@ export interface Picks {
   basics: Readonly<Record<string, true>>;
   /** Veg and fruit go to the sabziwala instead. */
   local: boolean;
+  /** Ticked again after being bought ("Already have it" items the user wants more of). */
+  again?: Readonly<Record<string, true>>;
 }
 
 export const NO_PICKS: Picks = { off: {}, qty: {}, basics: {}, local: false };

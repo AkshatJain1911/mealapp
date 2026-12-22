@@ -49,6 +49,8 @@ const en = {
   'lunch.sides.papad': 'With {base}, papad and salad',
 
   'week.lunch_out': 'Lunch out',
+  'week.unplanned': 'Not planned',
+  'day.unplanned': 'Nothing planned. Your plan starts on {day}.',
   'week.dinner_out': 'Dinner out',
   'week.dinner_carry': 'Dinner: {dish} again, phulka',
   'week.dinner': 'Dinner: {dish}',

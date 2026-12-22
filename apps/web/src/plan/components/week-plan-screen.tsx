@@ -3,15 +3,21 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clearDraft } from '@/app/onboarding/draft-store';
+import { DEV } from '@/clock/clock';
+import { useMoment } from '@/clock/use-moment';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
-import { clearGroceries } from '@/groceries/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
-import { TOAST_MS, initialUi, reducer } from '../reducer';
+import { BottomBar } from '@/nav/bottom-bar';
+import { appStore, type UndoToken } from '@/store/app-store';
+import { freshPlan, planOf, withPlan } from '@/store/doc';
+import { useAppDoc } from '@/store/use-app-doc';
+import { planFromToday } from '../from-today';
+import { TOAST_MS, initialUi, reducer, type Action, type UiState } from '../reducer';
 import { planSource } from '../source';
-import { clearPlan, loadPlan, savePlan } from '../storage';
+import type { PlanState } from '../types';
 import { useMounted } from '../use-mounted';
 import { subtitle, totals } from '../view';
 import { CookSheet } from './cook-sheet';
@@ -23,7 +29,8 @@ import { TotalBar } from './total-bar';
 import { UndoToast } from './undo-toast';
 import { WeekView } from './week-view';
 
-const { household, state: freshPlan } = planSource.getWeekPlan();
+const { household } = planSource.getWeekPlan();
+const freshFor = (weekOf: string) => planSource.getWeekPlan(weekOf).state;
 /** Below this visible height (an on-screen keyboard is up), searching makes the swap sheet compact. */
 const SHORT_PX = 600;
 
@@ -48,9 +55,61 @@ function Screen() {
   );
 }
 
+/**
+ * The plan comes from the shared store (Today, Week and Groceries all read and write it). With no plan
+ * this week (a first-time user, or back after a break), it is planned from today.
+ */
 function Plan() {
+  const doc = useAppDoc();
+  const moment = useMoment();
+  const plan = doc ? planOf(doc) : null;
+  useEffect(() => {
+    if (!moment) return;
+    appStore.update((d) => {
+      if (d.week.plan) return d;
+      const fresh = freshPlan(moment.monday, freshFor, d.never);
+      return withPlan(d, planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight));
+    });
+  }, [plan === null, moment]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!plan || !moment) return null;
+  const today = plan.week.days.findIndex((d) => d.date === moment.iso);
+  return <PlanBody plan={plan} today={Math.max(0, today)} />;
+}
+
+function PlanBody({ plan, today }: { plan: PlanState; today: number }) {
   const router = useRouter();
-  const [s, dispatch] = useReducer(reducer, null, () => initialUi(loadPlan(freshPlan)));
+  const [ui, setUi] = useState<UiState>(() => ({ ...initialUi(plan), day: dayFromUrl() ?? today }));
+  const uiRef = useRef(ui);
+  // The Undo of the toast on screen: valid only while nothing else has changed since (appStore.canUndo).
+  const [undoTok, setUndoTok] = useState<{ id: number; token: UndoToken } | null>(null);
+  const undoRef = useRef(undoTok);
+  const s: UiState = { ...ui, plan };
+
+  const dispatch = useCallback((a: Action) => {
+    const cur: UiState = { ...uiRef.current, plan: planOf(appStore.getDoc()) ?? uiRef.current.plan };
+    if (a.type === 'undo') {
+      const t = undoRef.current;
+      if (t && cur.toast && t.id === cur.toast.id) appStore.undo(t.token);
+      undoRef.current = null;
+      setUndoTok(null);
+    }
+    const next = reducer(cur, a);
+    if (a.type !== 'undo' && next.plan !== cur.plan) {
+      const token = appStore.update((d) => withPlan(d, next.plan));
+      if (token && next.toast && next.toast !== cur.toast) {
+        undoRef.current = { id: next.toast.id, token };
+        setUndoTok(undoRef.current);
+      }
+    }
+    uiRef.current = next;
+    setUi(next);
+  }, []);
+
+  // "Tomorrow" on Today links to /plan?day=N. Next keeps this route mounted, so read it on each visit.
+  useEffect(() => {
+    const day = dayFromUrl();
+    if (day !== null && day !== uiRef.current.day) queueMicrotask(() => dispatch({ type: 'goDay', day }));
+  }, [dispatch]);
   const [name] = useState(() => loadProfile().name.trim());
   const [short, setShort] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
@@ -58,15 +117,11 @@ function Plan() {
   const hadSheet = useRef(false);
 
   useEffect(() => {
-    savePlan(s.plan);
-  }, [s.plan]);
-
-  useEffect(() => {
     if (!s.toast) return;
     const id = s.toast.id;
     const timer = window.setTimeout(() => dispatch({ type: 'dismissToast', id }), TOAST_MS);
     return () => clearTimeout(timer);
-  }, [s.toast]);
+  }, [s.toast, dispatch]);
 
   // A new day or view starts at the top.
   useEffect(() => {
@@ -103,10 +158,12 @@ function Plan() {
   const isDay = s.view === 'day';
   const close = () => dispatch({ type: 'closeSheet' });
 
-  const devTools = process.env.NODE_ENV === 'development' && (
+  const toast = s.toast && { ...s.toast, undo: s.toast.undo && undoTok?.id === s.toast.id && appStore.canUndo(undoTok.token) ? s.toast.undo : null };
+
+  const devTools = DEV && (
     <button
       type="button"
-      onClick={() => { clearProfile(); clearDraft(); clearPlan(); clearGroceries(); router.replace('/'); }}
+      onClick={() => { clearProfile(); clearDraft(); appStore.clear(); router.replace('/'); }}
       className="mx-auto mt-4 h-11 rounded-full border-0 bg-white px-5 text-[14px] font-semibold text-[#14140F]"
     >
       {pt('dev.restart')}
@@ -171,9 +228,10 @@ function Plan() {
         </div>
 
         <TotalBar total={total} under={under} />
+        <BottomBar active="week" joined />
       </div>
 
-      <UndoToast toast={s.toast} onUndo={() => dispatch({ type: 'undo' })} />
+      <UndoToast toast={toast} onUndo={() => dispatch({ type: 'undo' })} />
 
       <AnimatePresence>
         {s.sheet?.type === 'swap' && (
@@ -197,4 +255,10 @@ function Plan() {
       </AnimatePresence>
     </div>
   );
+}
+
+function dayFromUrl(): number | null {
+  const raw = new URLSearchParams(window.location.search).get('day');
+  const n = raw === null ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? n : null;
 }

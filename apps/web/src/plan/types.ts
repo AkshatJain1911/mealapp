@@ -115,7 +115,8 @@ export interface ChangeResult {
  * planner can replace it without touching a component. Every function is pure: state in, state out.
  */
 export interface PlanSource {
-  getWeekPlan(): WeekPlan;
+  /** The week starting on `weekOf` (a Monday, IST). Without it, the design's week (28 Dec 2026). */
+  getWeekPlan(weekOf?: string): WeekPlan;
   dish(id: string): PlanDish | undefined;
   dayDishes(state: PlanState, day: number): DayDishes;
   /** What the swap sheet is swapping (a carried-forward dinner reads as its sabzi, reheated). */

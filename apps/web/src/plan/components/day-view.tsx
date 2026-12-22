@@ -1,4 +1,5 @@
 import { pt } from '@/i18n/plan';
+import { isUnplanned } from '../from-today';
 import type { PlanState, SwapSlot } from '../types';
 import { dayInfo, dayMeta, lunchModel, lunchText, mealRows, soakFor, type RowModel } from '../view';
 import { ArrowIcon, SendIcon, ShuffleIcon } from './icons';
@@ -60,6 +61,11 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
         </div>
       )}
 
+      {isUnplanned(plan, day) && (
+        <div className="rounded-[24px] bg-white px-5 py-4 text-[15px] leading-[1.4] text-[#3F3F36]">
+          {pt('day.unplanned', { day: dayInfo(plan, plan.week.days.findIndex((_, i) => !isUnplanned(plan, i))).full })}
+        </div>
+      )}
       {rows.before.map((r) => <MealRow key={r.focusKey} row={r} onPress={press} />)}
       {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} onSwap={handlers.onSwap} />}
       {rows.after.map((r) => <MealRow key={r.focusKey} row={r} onPress={press} />)}

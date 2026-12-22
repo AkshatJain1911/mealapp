@@ -144,6 +144,7 @@ export function lunchModel(s: PlanState, day: number): LunchModel | null {
 }
 
 export function lunchText(s: PlanState, day: number): string {
+  if (Object.keys(s.week.days[day]?.meals ?? {}).length === 0) return pt('week.unplanned');
   if (isSkipped(s, day, 'lunch')) return pt('week.lunch_out');
   const d = dayDishes(s, day);
   const parts = [d.dal?.name, d.sabzi?.name, d.base?.name].filter((x): x is string => !!x);

@@ -195,7 +195,7 @@ function shuffleDay(state: PlanState, day: number): ChangeResult {
 }
 
 export const mockPlanSource: PlanSource = {
-  getWeekPlan: () => ({ household: MOCK_HOUSEHOLD, state: mockInitialState() }),
+  getWeekPlan: (weekOf) => ({ household: MOCK_HOUSEHOLD, state: mockInitialState(weekOf) }),
   dish: (id) => BY_ID.get(id),
   dayDishes,
   currentDish,

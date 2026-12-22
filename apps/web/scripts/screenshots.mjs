@@ -30,6 +30,8 @@ try {
       const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
       await ctx.addInitScript((p) => {
         if (!localStorage.getItem('mealapp.first-run.v1')) localStorage.setItem('mealapp.first-run.v1', p);
+        // Monday 8:00 (dev clock), so /plan opens on Monday with the whole week planned, as in the design.
+        if (!localStorage.getItem('mealapp.dev.clock')) localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 0, minutes: 480 }));
       }, profile);
       const page = await ctx.newPage();
       await page.goto(`${base}/plan`, { waitUntil: 'networkidle' });

@@ -1,21 +1,22 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gt } from '@/i18n/groceries';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
+import { BottomBar } from '@/nav/bottom-bar';
+import { emptyPlanFor } from '@/plan/from-today';
 import { planSource } from '@/plan/source';
-import { parsePlan, planSnapshot, subscribePlan } from '@/plan/storage';
 import { useMounted } from '@/plan/use-mounted';
+import { appStore } from '@/store/app-store';
+import { planOf, type AppDoc } from '@/store/doc';
+import { useAppDoc } from '@/store/use-app-doc';
 import { buildGroceryList } from '../build-list';
 import { GROUPS } from '../catalog';
 import { fillable, inCart, isOn, qtyOf, rowModel, screenModel, type QuoteState, type StoreRef } from '../compare';
 import { REFERENCE_LIST } from '../reference-list';
 import { shareRows } from '../share';
-import { FROM_PLAN_KEY } from '../nav';
-import { initialState, reducer } from '../state';
-import { loadGroceries, saveGroceries } from '../storage';
+import { initialState, reducer, type Action, type GroceryState } from '../state';
 import { createProviders, groceryConfig, type GroceryConfig } from '../store/config';
 import type { QuoteItem, StoreId, StoreProvider } from '../store/types';
 import type { GroceryList } from '../types';
@@ -26,7 +27,7 @@ import { Money } from './money';
 import { ShareListSheet } from './share-list-sheet';
 import { StorePicker } from './store-picker';
 
-const { household, state: freshPlan } = planSource.getWeekPlan();
+const { household } = planSource.getWeekPlan();
 const TOAST_MS = 4000;
 
 export function GroceriesScreen() {
@@ -55,18 +56,41 @@ const quoteItems = (list: GroceryList): (QuoteItem & { seed_pack_paise: number |
   [...list.items, ...list.basics].map((i) => ({ id: i.id, name: i.name, unit: i.unit, pack_size: i.pack_size, packs: i.packs, seed_pack_paise: i.seed_pack_paise }));
 
 function Groceries() {
-  const router = useRouter();
+  const doc = useAppDoc();
+  return doc ? <GroceriesBody doc={doc} /> : null;
+}
+
+/**
+ * The list follows the shared plan; ticks, quantities and the chosen app are saved in the shared
+ * store, so Today sees them too. `?list=reference` (the design's list) neither reads nor writes them.
+ */
+function GroceriesBody({ doc }: { doc: AppDoc }) {
   const [cfg] = useState<GroceryConfig>(() => groceryConfig(window.location.search));
-  // The plan as /plan saved it. Re-renders when it changes, also while Next keeps this route hidden.
-  const planJson = useSyncExternalStore(subscribePlan, planSnapshot, () => null);
-  const plan = useMemo(() => parsePlan(planJson, freshPlan), [planJson]);
+  const weekPlan = doc.week.plan;
+  const never = doc.never;
+  const plan = useMemo(() => planOf({ ...doc, week: { ...doc.week, plan: weekPlan }, never }) ?? emptyPlanFor(doc.week.week_of), [weekPlan, never]); // eslint-disable-line react-hooks/exhaustive-deps
   const list = useMemo(() => (cfg.reference ? REFERENCE_LIST : buildGroceryList(plan, household)), [cfg.reference, plan]);
   const sig = sigOf(list);
   const providers = useMemo(() => createProviders(cfg, [...list.items, ...list.basics].map((i) => i.id)), [cfg, list]);
   const stores: StoreRef[] = useMemo(() => providers.map((p) => ({ id: p.id, name: p.name })), [providers]);
   const order = useMemo(() => stores.map((s) => s.id), [stores]);
 
-  const [s, dispatch] = useReducer(reducer, null, () => initialState(loadGroceries(list.week_of, cfg.stores)));
+  const savedOf = useCallback((d: AppDoc): Pick<GroceryState, 'picks' | 'store'> => ({
+    picks: d.week.picks,
+    store: d.week.store && cfg.stores.includes(d.week.store) ? d.week.store : null,
+  }), [cfg.stores]);
+  const [ui, setUi] = useState<GroceryState>(() => initialState(savedOf(doc)));
+  const uiRef = useRef(ui);
+  const s: GroceryState = cfg.reference ? ui : { ...ui, ...savedOf(doc) };
+  const dispatch = useCallback((a: Action) => {
+    const cur: GroceryState = cfg.reference ? uiRef.current : { ...uiRef.current, ...savedOf(appStore.getDoc()) };
+    const next = reducer(cur, a);
+    if (!cfg.reference && (next.picks !== cur.picks || next.store !== cur.store)) {
+      appStore.update((d) => ({ ...d, week: { ...d.week, picks: next.picks, store: next.store } }));
+    }
+    uiRef.current = next;
+    setUi(next);
+  }, [cfg.reference, savedOf]);
 
   // ─── Quotes: every app in parallel, again whenever the list changes ───
   const fetchQuote = useCallback((p: StoreProvider, signal: AbortSignal) => {
@@ -75,7 +99,7 @@ function Groceries() {
       .catch(() => {
         if (!signal.aborted) dispatch({ type: 'quote', sig, store: p.id, state: { status: 'error' }, list, order });
       });
-  }, [list, sig, order]);
+  }, [list, sig, order, dispatch]);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -97,17 +121,12 @@ function Groceries() {
     return m;
   }, [order, s.quotes, sig]);
 
-  // ─── Saving: this week's choices, for items still on the list ───
-  useEffect(() => {
-    if (!cfg.reference) saveGroceries(list, s.picks, s.store);
-  }, [cfg.reference, list, s.picks, s.store]);
-
   useEffect(() => {
     if (!s.toast) return;
     const id = s.toast.id;
     const t = window.setTimeout(() => dispatch({ type: 'dismissToast', id }), TOAST_MS);
     return () => clearTimeout(t);
-  }, [s.toast]);
+  }, [s.toast, dispatch]);
 
   const budget = household.budget_per_person_weekly_paise * household.members.length;
   const model = screenModel({ list, picks: s.picks, stores, quotes, selected: s.store, budget_paise: budget, firstLoadDone: s.firstLoadDone });
@@ -140,7 +159,7 @@ function Groceries() {
         if (!ac.signal.aborted) dispatch({ type: 'fillFailed', run: runId });
       });
     return () => ac.abort();
-  }, [runId, runStore, runItems]);
+  }, [runId, runStore, runItems, dispatch]);
 
   // ─── Focus: back to what opened a sheet when it closes ───
   const opener = useRef<HTMLElement | null>(null);
@@ -163,20 +182,6 @@ function Groceries() {
     }
     if (!model.canOrder || selQuote?.status !== 'ok') return;
     dispatch({ type: 'order', store: sel, items: fillable(list, s.picks, selQuote.quote).map((i) => i.id) });
-  };
-
-  const onBack = (e: MouseEvent) => {
-    let fromPlan = false;
-    try {
-      fromPlan = sessionStorage.getItem(FROM_PLAN_KEY) === '1';
-      sessionStorage.removeItem(FROM_PLAN_KEY);
-    } catch {
-      // No session storage: the link navigates normally.
-    }
-    if (fromPlan && window.history.length > 1) {
-      e.preventDefault();
-      router.back();
-    }
   };
 
   const vegItems = list.items.filter((i) => i.section === 'veg' && isOn(s.picks, i));
@@ -202,19 +207,9 @@ function Groceries() {
       <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
         <div className={`gr-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className="px-5 pt-4">
-            <div className="flex items-center justify-between">
-              <a
-                href="/plan"
-                onClick={onBack}
-                aria-label={gt('back')}
-                className="flex size-[46px] items-center justify-center rounded-full bg-white"
-              >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M19 12H5M12 19l-7-7 7-7" stroke="#14140F" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </a>
-              <div className="flex min-w-0 flex-col items-center px-1 text-center text-balance">
-                <div className="text-[15px] font-bold">{gt('title', { range: list.label })}</div>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[15px] font-semibold text-[#5A5A50]">{gt('title', { range: list.label })}</div>
                 {sample && <div className="mt-px text-[11px] font-semibold text-[#8A887C]">{gt('sample')}</div>}
               </div>
               <button
@@ -228,7 +223,7 @@ function Groceries() {
                 </svg>
               </button>
             </div>
-            <h1 className="mt-[18px] mb-0 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{model.head}</h1>
+            <h1 className="mt-2 mb-0 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{model.head}</h1>
             <p className="mt-[6px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{model.sub}</p>
           </div>
 
@@ -267,10 +262,7 @@ function Groceries() {
           </div>
         </div>
 
-        <div
-          className="box-border flex shrink-0 items-center justify-between gap-[10px] rounded-t-[30px] bg-white pt-[14px] pr-[14px] pl-5"
-          style={{ height: 'calc(100px + env(safe-area-inset-bottom))', paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}
-        >
+        <div className="box-border flex h-20 shrink-0 items-center justify-between gap-[10px] rounded-t-[30px] bg-white pt-3 pr-[14px] pb-[10px] pl-5">
           <div className="min-w-0">
             <div className="text-[21px] leading-[1.2] font-extrabold tracking-[-0.8px]">
               {model.me ? <Money paise={model.total} /> : '₹—'}
@@ -291,15 +283,16 @@ function Groceries() {
             type="button"
             onClick={onOrder}
             disabled={!model.canOrder}
-            className="gr-t h-[60px] shrink-0 rounded-[30px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-[#EFEDE7]"
+            className="gr-t h-[54px] shrink-0 rounded-[27px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-[#EFEDE7]"
             style={{ background: model.canOrder ? '#14140F' : '#8A887C' }}
           >
             {model.orderText}
           </button>
         </div>
+        <BottomBar active="groceries" joined />
       </div>
 
-      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: 'calc(110px + env(safe-area-inset-bottom))' }}>
+      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: 'calc(168px + env(safe-area-inset-bottom))' }}>
         {s.toast && (
           <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-[#14140F] px-5 py-2 text-[14px] leading-[1.35] font-semibold text-[#EFEDE7]">
             {s.toast.text}
