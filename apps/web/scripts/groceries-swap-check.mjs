@@ -37,6 +37,7 @@ try {
 
   await page.getByRole('link', { name: 'Back to your week' }).click();
   await page.waitForURL('**/plan');
+  await page.locator('button[aria-expanded="false"][aria-label^="Lunch:"]').click(); // meals start closed
   await page.locator('[data-focus-key$=":sabzi"]').first().click();
   await page.getByRole('dialog').getByRole('button', { name: /₹|Same/ }).first().click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });

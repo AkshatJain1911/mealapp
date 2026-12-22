@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { pt } from '@/i18n/plan';
 import type { PlanState, SwapSlot } from '../types';
 import { dayInfo, dayMeta, lunchModel, lunchText, mealRows, soakFor, type RowModel } from '../view';
@@ -24,12 +25,21 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
   devTools?: React.ReactNode;
   handlers: DayViewHandlers;
 }) {
+  /** Meals opened into cards, by "day:slot". All start closed. */
+  const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
   const info = dayInfo(plan, day);
   const soak = soakFor(plan, day);
   const rows = mealRows(plan, day);
   const lunch = lunchModel(plan, day);
   const next = day + 1 < plan.week.days.length ? day + 1 : null;
   const press = (row: RowModel, key: string) => (row.action.type === 'swap' ? handlers.onSwap(row.action.slot, key) : handlers.onRestore(row));
+
+  const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
+  const lunchKey = `${day}:main`;
+  const meal = (r: RowModel) => (
+    <MealRow key={r.focusKey} row={r} open={open[r.focusKey] === true} color={info.color} onPress={press}
+      onToggle={() => toggle(r.focusKey)} />
+  );
 
   return (
     <div className={`flex flex-col gap-[10px] px-5 pt-1 pb-7 ${anim}`}>
@@ -60,9 +70,9 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
         </div>
       )}
 
-      {rows.before.map((r) => <MealRow key={r.focusKey} row={r} onPress={press} />)}
-      {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} onSwap={handlers.onSwap} />}
-      {rows.after.map((r) => <MealRow key={r.focusKey} row={r} onPress={press} />)}
+      {rows.before.map(meal)}
+      {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} open={open[lunchKey] === true} onToggle={() => toggle(lunchKey)} onSwap={handlers.onSwap} />}
+      {rows.after.map(meal)}
 
       {next !== null && (
         <button type="button" onClick={handlers.onNext} className="flex min-h-[56px] w-full items-center gap-[10px] border-0 bg-transparent px-[6px] py-2 text-left text-[#14140F]">
