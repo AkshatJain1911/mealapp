@@ -232,8 +232,8 @@ Week      week_of (Monday, IST), days: Day[7]
   relaxed, North-only included (Dec 2026). Strict is the minority rule even within the North (Punjab,
   Haryana, Rajasthan, MP and the hill states are relaxed), and the failures are not symmetric: strict
   on a Punjabi household nearly removes its dal; relaxed on a Delhi one puts dal at the odd roti lunch,
-  unusual rather than wrong. Home state stays an onboarding question, because a Delhi or UP answer
-  gets the better-fitting plan. It is lunch only: dal with roti at dinner is fine everywhere, and a
+  unusual rather than wrong. Since home state is no longer asked (see `home_state` below), the strict rule
+  applies to no onboarded household for now. It is lunch only: dal with roti at dinner is fine everywhere, and a
   dinner-main household still has roti thalis. The main meal is lunch, or dinner for a household that does not plan lunch. Only a theme
   that replaces the thali (the weekend special) puts another plate or a standalone in its place.
 - **Rice and roti never share a meal**, at the thali too. (The review that introduced the thali asked
@@ -284,16 +284,15 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   large (1.0), adult woman medium (0.85), child small (0.6).
 - `cuisines`: empty = no preference = all. Pan-India dishes are always in the pool. East covers
   Bengal, Odisha, Bihar and the North-East.
-- `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding; `home_state` is. It is derived from
+- `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding, and neither is `home_state`. It is derived from
   `home_state` when known (see Cereal regime), else from cuisines (South or East only → rice_led,
   anything else, North included → mixed), unless overridden. Only `home_state` can make a household
   wheat-led: North covers UP, Delhi, Bihar and MP, which are mixed.
 - `home_state` (optional): the state the household's food comes from, not the city it lives in. Sets
-  the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana veg default. Asked at
-  onboarding as its own question, after the budget and before diet (so it can pre-select veg), with a
-  skip reply (`core/onboarding.ts`; copy in `apps/bot/src/messages.ts`). A household that skips and picks
-  North or West cuisine (or none) is asked once whether it is from Punjab, Haryana or Rajasthan, the
-  only states the cuisine fallback misreads. Skipped both times, the region fallback applies.
+  the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana veg default. **Not asked at
+  onboarding** (founder decision, Dec 2026: the question and its Punjab/Haryana/Rajasthan follow-up were
+  removed). The planner still supports it, but every onboarded household uses the cuisine fallback.
+- Onboarding asks five things, in order: members, budget, diet, cuisines, slots (`core/onboarding.ts`).
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.
   **egg** = veg + egg. **nonveg** = everything.
@@ -452,7 +451,8 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   (Punjabi vs UP within North; Tamil, Kerala and Udupi within South).
 - **Non-veg** defaults to 1 sitting a week, set by state. Kerala, Goa, Assam, Bengal and the
   North-East get 2–3×. Punjab, Rajasthan and Haryana default the household to vegetarian outright
-  (an onboarding pre-selection; the user's choice wins). Implemented. Without `home_state`, an
+  (a pre-selection; the user's choice wins). Implemented, but it needs `home_state`, which onboarding no
+  longer asks. Without it, an
   East-only cuisine choice reads as 2–3×; Kerala and Goa need `home_state`.
 - **Diet defaults**: North and Central households default to vegetarian; surface non-veg prominently
   in the South, East and North-East (Hindu vegetarianism is 71% in the North, 18% in the East).
@@ -630,9 +630,10 @@ Open:
    with estimated yields (chicken curry cut 0.75, cauliflower 0.65…). 55 g egg = one egg per sitting.
 4. **Essentials quantities.** Only milk is measured. Curd, fruit, eggs, bread and tea/coffee need
    figures, and eggs can't go to veg households.
-5. **`home_state` is optional at onboarding.** Households that skip it (and the Punjab/Haryana/Rajasthan
-   follow-up) fall back to cuisines: Kerala and Goa get the 1×/week non-veg default, and a Punjabi
-   household that also says "none of these" is read as mixed. How many skip is unknown until launch.
+5. **`home_state` is no longer asked, so every household falls back to cuisines.** Kerala and Goa get the
+   1×/week non-veg default; Punjab, Haryana and Rajasthan are read as mixed (3–5 rice meals a week, not
+   2–3) and get no veg pre-selection; Delhi and UP can get dal with roti at lunch. Watch for this in user
+   feedback.
 9. ~~Dal in wheat-only households~~ **Settled (Dec 2026).** No dal with roti at lunch comes from the
    founder's own Delhi household. It was first applied nationally, then narrowed to the mixed belt, and
    is now an explicit list of Delhi and UP: twice narrower than first assumed, so treat other
