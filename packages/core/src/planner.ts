@@ -69,11 +69,12 @@ export const SNACK_DAYS_PER_WEEK = 2;
 export const SNACK_FORM_DAYS_PER_WEEK = 2;
 
 /**
- * The pace above which pulses outside the thali are steered down: the middle of the measured range
- * (HCES 25 g to NNMB 45 g per adult per day). Steering at the 45 g edge left weeks hovering on it, and
- * themed meals (exempt) pushed South weeks past it.
+ * The pace above which pulses outside the thali are steered down: 3 g under the NNMB 45 g ceiling (the
+ * measured range is HCES 25 g to NNMB 45 g per adult per day). A controller that reacts only at the
+ * ceiling lets weeks pile up on it (relaxed North summer weeks with snacks averaged 45.2 g). Typical
+ * weeks run ~39 g, so a 42 g trigger engages only on weeks that drift, and never touches the thali's dal.
  */
-const PULSE_STEER_G_PER_DAY = PULSE_MEASURED_G_PER_DAY.nnmb;
+const PULSE_STEER_G_PER_DAY = PULSE_MEASURED_G_PER_DAY.nnmb - 3;
 
 const TOP_K_MAIN = 40;
 const TOP_K_LIGHT = 30;

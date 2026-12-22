@@ -371,10 +371,7 @@ describe('planWeek', () => {
     ];
     for (const h of cases) for (const week_of of [WEEK, '2027-06-14']) {
       const g = [1, 2, 3, 4, 5, 6].map((seed) => planWeek(h, cat, { week_of, seed }).intake.pulse_g_per_adult_day);
-      // North with no home state is on the relaxed dal rule (dal at ~6 lunches) and its summer weeks with
-      // pulse snacks average ~45.2 g: within 1 g of the ceiling, logged in CLAUDE.md (open conflict 10).
-      const slack = !h.home_state && week_of !== WEEK ? 1 : 0;
-      expect(g.reduce((a, b) => a + b, 0) / g.length, `${h.diet} ${h.cuisines.join('+')} ${h.home_state ?? ''} ${week_of}`).toBeLessThanOrEqual(PULSE_MEASURED_G_PER_DAY.nnmb + slack);
+      expect(g.reduce((a, b) => a + b, 0) / g.length, `${h.diet} ${h.cuisines.join('+')} ${h.home_state ?? ''} ${week_of}`).toBeLessThanOrEqual(PULSE_MEASURED_G_PER_DAY.nnmb);
     }
   });
 

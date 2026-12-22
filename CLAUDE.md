@@ -402,7 +402,7 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
   Measured by **pulse grams per adult per day** (`PlanResult.intake`), not dal sittings, against the
   measured 25 g (HCES) to 45 g (NNMB); below 25 warns `pulse_below_measured` when lunch and dinner are
   both planned. Above that range, pulses outside the thali (pairings included: idli's sambar, chutney)
-  are steered down once the week is at 45 g a day, at breakfast, dinner and chai time; never the
+  are steered down once the week is at 42 g a day (3 g under the ceiling, so weeks don't pile up on it), at breakfast, dinner and chai time; never the
   thali's dal or a meal carrying the day's theme (a special at breakfast excepted). The planner's
   running tally counts pairings as the reported intake does. Wheat-only weeks used to be pulled toward
   pulses while behind 25 g; with dal on roti at lunch they no longer need it. It is a constant: rotate the variety (toor, moong, masoor,
@@ -646,9 +646,9 @@ Open:
    soya on protein day (lunch and its carried-forward dinner), bisi bele bath, and in East veg litti
    chokha as one of only two veg specials (with alur dom), plus khichdi on one-pot night. East veg also
    misses the paratha night in about half its weeks (sattu paratha is its only stuffed paratha). The fix
-   is more East veg specials and one-pots, not a weaker theme. North veg with no home state, on the
-   relaxed dal rule since Dec 2026 (dal at ~6 lunches), averages ~45.2 g in summer weeks with the snack
-   slot; the test allows it 1 g. The steer only acts once the week is at 45 g, so it lands on the line.
+   is more East veg specials and one-pots, not a weaker theme. North veg with no home state (relaxed dal rule,
+   dal at ~6 lunches) averaged 45.2 g in summer weeks with snacks while the steer acted at 45 g; it now
+   acts at 42 g, and the test holds every case to 45.
 11. **Delhi and UP eat rice 6 times a week**, high for the region's measured cereal mix. The strict
    dal rule buys dal frequency with rice: dal at lunch must be on rice, so the 5–6 target carries it.
    Logged, not fixed. A better fix may be letting a Delhi household's dal come at dinner with roti
