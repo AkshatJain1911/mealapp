@@ -7,6 +7,8 @@ import type { PlanState } from './types';
 
 const KEY = 'mealapp.plan.v1';
 let memory: PlanState | null = null;
+let memoryRaw: string | null = null;
+const listeners = new Set<() => void>();
 
 function storage(): Storage | null {
   try {
@@ -45,28 +47,62 @@ function valid(raw: unknown, fresh: PlanState): raw is PlanState {
 export function loadPlan(fresh: PlanState): PlanState {
   const s = storage();
   if (!s) return memory ?? fresh;
+  return parsePlan(s.getItem(KEY), fresh);
+}
+
+/** A saved plan's JSON (from planSnapshot) as a plan, or `fresh` when it is missing or no longer valid. */
+export function parsePlan(json: string | null, fresh: PlanState): PlanState {
+  if (json === null) return memory ?? fresh;
   try {
-    const raw: unknown = JSON.parse(s.getItem(KEY) ?? 'null');
+    const raw: unknown = JSON.parse(json);
     return valid(raw, fresh) ? raw : fresh;
   } catch {
     return fresh;
   }
 }
 
+/**
+ * The saved plan as a string, for useSyncExternalStore: other screens (groceries) re-render when the
+ * plan changes, including while Next keeps them mounted but hidden.
+ */
+export function planSnapshot(): string | null {
+  try {
+    return storage()?.getItem(KEY) ?? memoryRaw;
+  } catch {
+    return memoryRaw;
+  }
+}
+
+export function subscribePlan(onChange: () => void): () => void {
+  listeners.add(onChange);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY || e.key === null) onChange();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(onChange);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
 export function savePlan(p: PlanState): void {
   memory = p;
+  memoryRaw = JSON.stringify(p);
   try {
-    storage()?.setItem(KEY, JSON.stringify(p));
+    storage()?.setItem(KEY, memoryRaw);
   } catch {
     // Quota or a revoked permission: the in-memory copy carries this visit.
   }
+  listeners.forEach((l) => l());
 }
 
 export function clearPlan(): void {
   memory = null;
+  memoryRaw = null;
   try {
     storage()?.removeItem(KEY);
   } catch {
     // Nothing to clear.
   }
+  listeners.forEach((l) => l());
 }

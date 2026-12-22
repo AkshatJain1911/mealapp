@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Groceries</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+@keyframes gr-up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes gr-fade{from{opacity:0}to{opacity:1}}
+@keyframes gr-in{from{transform:translateY(-6px);opacity:.2}to{transform:none;opacity:1}}
+.gr-sheet{animation:gr-up 340ms cubic-bezier(.2,.85,.25,1)}
+.gr-dim{animation:gr-fade 200ms}
+.gr-in{animation:gr-in 220ms cubic-bezier(.2,.8,.3,1)}
+.gr-t{transition:background-color 180ms,color 180ms,opacity 180ms}
+.gr-bar{transition:transform 160ms linear;transform-origin:left}
+.gr-scroll{scrollbar-width:none}
+.gr-scroll::-webkit-scrollbar{display:none}
+@media (prefers-reduced-motion:reduce){.gr-sheet,.gr-dim,.gr-in{animation:none}.gr-t,.gr-bar{transition:none}}
+</style>
+</helmet>
+
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: #EFEDE7; color: #14140F; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+  <div class="gr-scroll" style="flex: 1 1 0; min-height: 0; overflow-y: auto">
+
+    <div style="padding: 16px 20px 0">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <a href="WeekPlan.dc.html" aria-label="Back to your week" style="width: 46px; height: 46px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" stroke="#14140F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>
+        <div style="font-size: 15px; font-weight: 700">Groceries for 28 Dec to 3 Jan</div>
+        <button type="button" onClick="{{ shareAll }}" aria-label="Send this list on WhatsApp" style="width: 46px; height: 46px; border: 0; border-radius: 50%; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" stroke="#14140F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+      </div>
+      <h1 style="margin: 18px 0 0; font-size: 30px; font-weight: 800; letter-spacing: -1.2px; line-height: 1.1">{{ head }}</h1>
+      <p style="margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: #5A5A50">{{ sub }}</p>
+    </div>
+
+    <div role="radiogroup" aria-label="Choose an app" style="position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; padding: 14px 20px 12px; background: #EFEDE7">
+      <sc-for list="{{ stores }}" as="t" hint-placeholder-count="3">
+      <button type="button" role="radio" aria-checked="{{ t.on }}" onClick="{{ t.pick }}" class="gr-t" style="height: 104px; padding: 12px 6px 10px 13px; border: 0; border-radius: 24px; background: {{ t.bg }}; color: {{ t.fg }}; font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; justify-content: space-between">
+        <span style="display: block; font-size: 14px; font-weight: 700">{{ t.name }}</span>
+        <span style="display: block">
+          <span style="display: block; font-size: 21px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.15">&#8377;{{ t.total }}</span>
+          <span style="display: inline-block; margin-top: 4px; padding: {{ t.pad }}; border-radius: 10px; background: {{ t.tagBg }}; color: {{ t.tagFg }}; font-size: 12px; font-weight: 700; line-height: 1.3">{{ t.tag }}</span>
+        </span>
+      </button>
+      </sc-for>
+    </div>
+
+    <div style="padding: 0 20px 28px">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 2px 0; font-size: 13px; font-weight: 500; color: #5A5A50">
+        <span>Untick what you already have</span><span>{{ eta }}</span>
+      </div>
+
+      <sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+      <section style="margin-top: 18px">
+        <div style="min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.6px">{{ g.name }}</h2>
+          <sc-if value="{{ g.canLocal }}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{ g.toLocal }}" style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #DCF0D2; color: #16301A; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Buy from sabziwala</button>
+          </sc-if>
+          <sc-if value="{{ g.count }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; font-weight: 500; color: #5A5A50">{{ g.count }}</span></sc-if>
+        </div>
+
+        <sc-if value="{{ g.local }}" hint-placeholder-val="{{ false }}">
+        <div class="gr-in" style="margin-top: 6px; padding: 18px; border-radius: 28px; background: #B8E0A8">
+          <div style="display: flex; gap: 6px"><sc-for list="{{ g.pics }}" as="x" hint-placeholder-count="5"><img src="{{ x.src }}" alt="" width="46" height="46" style="display: block; border-radius: 16px; background: rgba(255,255,255,0.6)"></sc-for></div>
+          <div style="margin-top: 14px; font-size: 19px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.2">{{ g.localTitle }}</div>
+          <div style="margin-top: 4px; font-size: 14px; line-height: 1.4; color: #2B4030">Taken out of your cart. Send the list in Hindi, with quantities.</div>
+          <div style="display: flex; gap: 8px; margin-top: 14px">
+            <button type="button" onClick="{{ shareVeg }}" style="height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: #14140F; color: #EFEDE7; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Send list</button>
+            <button type="button" onClick="{{ unlocal }}" style="height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: rgba(255,255,255,0.6); color: #14140F; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Put back in cart</button>
+          </div>
+        </div>
+        </sc-if>
+
+        <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 6px">
+          <sc-for list="{{ g.items }}" as="i" hint-placeholder-count="4">
+          <div class="gr-t" style="border-radius: 24px; background: {{ i.bg }}">
+            <div style="display: flex; align-items: stretch">
+              <button type="button" role="checkbox" aria-checked="{{ i.on }}" onClick="{{ i.toggle }}" style="flex: 1 1 0; min-width: 0; min-height: 68px; padding: 9px 0 9px 14px; border: 0; background: transparent; color: #14140F; font-family: inherit; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 11px">
+                <span aria-hidden="true" class="gr-t" style="width: 26px; height: 26px; flex-shrink: 0; box-sizing: border-box; border: 2px solid {{ i.boxLine }}; border-radius: 9px; background: {{ i.box }}; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" style="opacity: {{ i.tick }}"><path d="M4 12.500 9.500 18 20 6.500" stroke="#EFEDE7" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+                <img src="{{ i.pic }}" alt="" width="46" height="46" class="gr-t" style="display: block; flex-shrink: 0; border-radius: 16px; background: {{ i.tint }}; opacity: {{ i.fade }}">
+                <span style="flex: 1 1 0; min-width: 0">
+                  <span style="display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.25; color: {{ i.ink }}">{{ i.name }}</span>
+                  <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 1.3; color: #5A5A50">{{ i.meta }}</span>
+                </span>
+              </button>
+              <button type="button" onClick="{{ i.more }}" aria-expanded="{{ i.open }}" aria-label="{{ i.moreLabel }}" style="width: 78px; flex-shrink: 0; padding: 0 14px 0 4px; border: 0; background: transparent; color: {{ i.priceInk }}; font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: flex-end; gap: 5px">
+                <span style="font-size: {{ i.priceSize }}; font-weight: 700; text-align: right; line-height: 1.2">{{ i.price }}</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="flex-shrink: 0; transform: {{ i.turn }}"><path d="M5 9l7 7 7-7" stroke="#5A5A50" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+              </button>
+            </div>
+            <sc-if value="{{ i.open }}" hint-placeholder-val="{{ false }}">
+            <div class="gr-in" style="padding: 4px 14px 16px">
+              <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+                <sc-for list="{{ i.across }}" as="a" hint-placeholder-count="3">
+                <div style="padding: 10px 12px; border-radius: 16px; background: {{ a.bg }}">
+                  <div style="font-size: 12px; font-weight: 600; color: #4A4A41">{{ a.name }}</div>
+                  <div style="margin-top: 1px; font-size: 16px; font-weight: 800; letter-spacing: -0.3px">{{ a.price }}</div>
+                </div>
+                </sc-for>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px">
+                <div style="font-size: 13px; line-height: 1.45; color: #4A4A41">For {{ i.uses }}. {{ i.note }}</div>
+                <div style="flex-shrink: 0; display: flex; align-items: center; border-radius: 22px; background: #EFEDE7">
+                  <button type="button" onClick="{{ i.less }}" aria-label="One less" style="width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 20px; font-weight: 700; color: #14140F">&minus;</button>
+                  <span style="min-width: 16px; text-align: center; font-size: 16px; font-weight: 800">{{ i.qty }}</span>
+                  <button type="button" onClick="{{ i.plus }}" aria-label="One more" style="width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; font-family: inherit; font-size: 20px; font-weight: 700; color: #14140F">+</button>
+                </div>
+              </div>
+            </div>
+            </sc-if>
+          </div>
+          </sc-for>
+        </div>
+      </section>
+      </sc-for>
+
+      <section style="margin-top: 24px; padding: 20px 18px; border-radius: 30px; background: #FAD2BC">
+        <h2 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.6px">Run out of anything?</h2>
+        <p style="margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: #55392A">Your week needs these too. We left them out because most kitchens have them.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px">
+          <sc-for list="{{ basics }}" as="b" hint-placeholder-count="8">
+          <button type="button" onClick="{{ b.toggle }}" aria-pressed="{{ b.on }}" class="gr-t" style="height: 44px; padding: 0 15px; border: 0; border-radius: 22px; background: {{ b.bg }}; color: {{ b.fg }}; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer">{{ b.label }}</button>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div style="flex-shrink: 0; box-sizing: border-box; height: 100px; padding: 14px 14px 22px 20px; border-radius: 30px 30px 0 0; background: #FFFFFF; display: flex; align-items: center; justify-content: space-between; gap: 10px">
+    <div style="min-width: 0">
+      <div style="font-size: 21px; font-weight: 800; letter-spacing: -0.8px; line-height: 1.2">&#8377;{{ total }}</div>
+      <sc-if value="{{ better }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ switchTo }}" style="min-height: 30px; margin-left: -8px; padding: 2px 9px; border: 0; border-radius: 12px; background: #B8E0A8; color: #14140F; font-family: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer">{{ better }}</button></sc-if>
+      <sc-if value="{{ calm }}" hint-placeholder-val="{{ true }}"><div style="margin-top: 2px; font-size: 13px; font-weight: 500; color: #2C5233">{{ calm }}</div></sc-if>
+    </div>
+    <button type="button" onClick="{{ order }}" disabled="{{ empty }}" style="height: 60px; flex-shrink: 0; padding: 0 22px; border: 0; border-radius: 30px; background: {{ orderBg }}; color: #EFEDE7; font-family: inherit; font-size: 16px; font-weight: 700; cursor: pointer">{{ orderText }}</button>
+  </div>
+
+  <sc-if value="{{ share.open }}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0; z-index: 5">
+    <button type="button" class="gr-dim" onClick="{{ close }}" aria-label="Close" style="position: absolute; inset: 0; width: 100%; border: 0; background: rgba(20,20,15,0.55); cursor: pointer"></button>
+    <div class="gr-sheet" role="dialog" aria-modal="true" aria-label="{{ share.title }}" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 740px; box-sizing: border-box; padding: 22px 20px 24px; border-radius: 34px 34px 0 0; background: #EFEDE7; display: flex; flex-direction: column">
+      <div style="display: flex; align-items: flex-start; gap: 12px">
+        <div style="flex: 1 1 0">
+          <h2 style="margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.9px; line-height: 1.15">{{ share.title }}</h2>
+          <p style="margin: 5px 0 0; font-size: 14px; line-height: 1.4; color: #5A5A50">{{ share.note }}</p>
+        </div>
+        <button type="button" onClick="{{ close }}" aria-label="Close" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="#14140F" stroke-width="2.4" stroke-linecap="round"></path></svg></button>
+      </div>
+      <div lang="hi" class="gr-scroll" style="margin-top: 16px; padding: 8px 20px; border-radius: 28px; background: #FFFFFF; overflow-y: auto; min-height: 0">
+        <sc-for list="{{ share.rows }}" as="r" hint-placeholder-count="8">
+        <div style="min-height: 38px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; line-height: 1.4"><span style="font-weight: 700">{{ r.name }}</span><span style="color: #5A5A50">{{ r.pack }}</span></div>
+        </sc-for>
+      </div>
+      <button type="button" onClick="{{ sent }}" style="width: 100%; height: 60px; flex-shrink: 0; margin-top: 14px; border: 0; border-radius: 30px; background: #14140F; color: #EFEDE7; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">Send on WhatsApp</button>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ cart.open }}" hint-placeholder-val="{{ false }}">
+  <div style="position: absolute; inset: 0; z-index: 5">
+    <button type="button" class="gr-dim" onClick="{{ close }}" aria-label="Close" style="position: absolute; inset: 0; width: 100%; border: 0; background: rgba(20,20,15,0.55); cursor: pointer"></button>
+    <div class="gr-sheet" role="dialog" aria-modal="true" aria-label="{{ cart.title }}" style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 26px 20px 24px; border-radius: 34px 34px 0 0; background: {{ cart.bg }}">
+      <h2 aria-live="polite" style="margin: 0; padding-right: 20px; font-size: 30px; font-weight: 800; letter-spacing: -1.2px; line-height: 1.1">{{ cart.title }}</h2>
+      <p style="margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: #3F3F36">{{ cart.note }}</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px; height: 150px; margin-top: 20px; overflow: hidden; align-content: flex-start">
+        <sc-for list="{{ cart.pics }}" as="x" hint-placeholder-count="18"><img src="{{ x.src }}" alt="" width="44" height="44" class="gr-t" style="display: block; border-radius: 15px; background: {{ x.bg }}; opacity: {{ x.o }}"></sc-for>
+      </div>
+      <sc-if value="{{ cart.filling }}" hint-placeholder-val="{{ false }}">
+      <div style="margin-top: 20px; height: 12px; border-radius: 6px; background: #DEDCD4; overflow: hidden"><div class="gr-bar" style="height: 12px; border-radius: 6px; background: #14140F; transform: {{ cart.bar }}"></div></div>
+      <div style="height: 58px; margin-top: 14px; display: flex; align-items: center; justify-content: center"><button type="button" onClick="{{ close }}" style="height: 48px; padding: 0 24px; border: 0; background: transparent; font-family: inherit; font-size: 15px; font-weight: 700; color: #14140F; cursor: pointer">Cancel</button></div>
+      </sc-if>
+      <sc-if value="{{ cart.ready }}" hint-placeholder-val="{{ true }}">
+      <div style="margin-top: 18px; padding: 6px 18px; border-radius: 24px; background: rgba(255,255,255,0.62)">
+        <sc-for list="{{ cart.rows }}" as="r" hint-placeholder-count="3">
+        <div style="min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px"><span style="color: #3F3F36">{{ r.a }}</span><span style="font-weight: 700; text-align: right">{{ r.b }}</span></div>
+        </sc-for>
+      </div>
+      <button type="button" onClick="{{ pay }}" style="width: 100%; height: 62px; margin-top: 14px; border: 0; border-radius: 31px; background: #14140F; color: #EFEDE7; font-family: inherit; font-size: 17px; font-weight: 700; cursor: pointer">{{ cart.button }}</button>
+      <p style="margin: 12px 0 0; text-align: center; font-size: 13px; color: #3F3F36">Nothing is ordered until you pay there.</p>
+      </sc-if>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+  <div role="status" class="gr-in" style="position: absolute; z-index: 6; left: 16px; right: 16px; bottom: 110px; box-sizing: border-box; min-height: 56px; padding: 8px 20px; border-radius: 26px; background: #14140F; color: #EFEDE7; display: flex; align-items: center; font-size: 14px; font-weight: 600; line-height: 1.35">{{ toast }}</div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["list","item","flip","local","share","filling","ready"],"default":"list"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // Placeholder prices. Order: Instamart, Blinkit, Zepto. null means not available there.
+    this.shops = [
+      { name: 'Instamart', eta: 14, handling: 12 },
+      { name: 'Blinkit', eta: 11, handling: 15 },
+      { name: 'Zepto', eta: 9, handling: 13 }
+    ];
+    this.groupsMeta = [['veg', 'Veg and fruit', '#E3F1DA'], ['dairy', 'Milk, dahi, paneer', '#E2ECF8'], ['grain', 'Dal, rice, atta', '#F8EBCB'], ['snack', 'Snacks and extras', '#F9E0D2']];
+    const c = (x, y, r, f) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + f + '"/>';
+    const e = (x, y, a, b, f, t) => '<ellipse cx="' + x + '" cy="' + y + '" rx="' + a + '" ry="' + b + '" fill="' + f + '" transform="rotate(' + (t || 0) + ' ' + x + ' ' + y + ')"/>';
+    const p = (d, f) => '<path d="' + d + '" fill="' + f + '"/>';
+    const l = (d, s, w) => '<path d="' + d + '" fill="none" stroke="' + s + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>';
+    const wrap = (s) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">' + s + '</svg>');
+    const packet = (food, dot, band) => wrap(p('M11 8h26l-1.500 4 1.500 28.500q-13 2-26 0L12.500 12z', '#FFFFFF') + p('M12.500 12h23l.4 6H12.100z', band) + c(24, 29, 8.5, food) + c(21, 27, 1.5, dot) + c(27, 28.500, 1.5, dot) + c(23.500, 33, 1.5, dot));
+    const leaves = (a, b) => wrap(l('M24 42V24M24 42 15 25M24 42l9-17', '#A9CF8E', 3) + e(13, 18, 6.5, 10, a, -28) + e(35, 18, 6.5, 10, a, 28) + e(24, 15, 7.5, 11, b, 0) + l('M24 9v13M13.500 14l3 9M34.500 14l-3 9', '#CFE6BC', 1.4));
+    this.pic = {
+      potato: wrap(e(17, 29, 11, 9, '#C99B5F', -15) + e(32, 27, 10, 8, '#DDB171', 25) + e(25, 17, 9, 7, '#D3A566', 0) + c(14, 28, 1, '#8A6030') + c(20, 32, 1, '#8A6030') + c(33, 25, 1, '#8A6030') + c(26, 16, 1, '#8A6030')),
+      onion: wrap(p('M24 8c1 5 13 8 13 20a13 12 0 0 1-26 0C11 16 23 13 24 8z', '#B8486A') + l('M24 14c-5 6-7 12-6 23M24 14c5 6 7 12 6 23', '#D98AA0', 1.8)),
+      tomato: wrap(c(24, 27, 14, '#E4553A') + p('M24 17l-8-2 5-2-1-5 4 3 4-3-1 5 5 2z', '#5F9444') + e(17, 24, 2, 4, '#F28A70', 25)),
+      gobhi: wrap(e(12, 31, 7, 11, '#7FB069', -25) + e(36, 31, 7, 11, '#7FB069', 25) + c(17, 22, 7, '#FBF5E3') + c(31, 22, 7, '#FBF5E3') + c(24, 17, 8, '#FFFBEF') + c(24, 28, 9, '#F5ECD2')),
+      methi: leaves('#5E8C3E', '#74A552'),
+      sarson: leaves('#3F6B2E', '#4F7F3A'),
+      palak: leaves('#4A7A35', '#5E9446'),
+      cabbage: wrap(c(24, 25, 15, '#A9CF8E') + c(24, 26, 11, '#CFE6BC') + l('M24 37V18M24 28l-7-6M24 28l7-6M24 34l-9-3M24 34l9-3', '#8DB873', 1.8)),
+      matar: wrap(p('M7 30C13 15 30 9 41 13 38 28 22 38 7 30z', '#7FB069') + c(17, 27, 4.2, '#A9CF8E') + c(25, 22.500, 4.4, '#A9CF8E') + c(33, 18, 3.8, '#A9CF8E')),
+      fruit: wrap(c(17, 28, 11, '#EE9A3A') + c(33, 28, 10, '#B9D67E') + c(17, 28, 1.6, '#C9741F') + l('M33 18c0-4 2-6 5-7', '#5F9444', 2.4)),
+      carrot: wrap(p('M16 17c5-4 11-2 13 3 1 6-9 18-20 22 0-10 2-20 7-25z', '#EE8238') + l('M27 17 38 8M27 17l3-11M27 17l13 1', '#5F9444', 3) + l('M15 25l4 2M13 32l4 2', '#C9621F', 1.8)),
+      herbs: wrap(l('M15 42 18 18M24 42V16M33 42l-3-24', '#A9CF8E', 2.6) + c(14, 14, 5, '#5E8C3E') + c(20, 11, 5, '#74A552') + c(27, 11, 5, '#5E8C3E') + c(33, 15, 5, '#74A552') + e(35, 33, 6, 4, '#D8BB85', -20) + p('M8 26c5 1 7 5 6 13-5-2-8-7-6-13z', '#5F9444')),
+      sprouts: wrap(p('M9 24h30c0 10-6 16-15 16S9 34 9 24z', '#FFFFFF') + c(16, 22, 4, '#A9B85C') + c(24, 20, 4.500, '#BFCB78') + c(32, 22, 4, '#A9B85C') + l('M16 18c-2-3 0-6 3-6M24 15c0-4 3-6 6-5M32 18c3-2 4-5 2-8', '#F6EFDC', 2.4)),
+      milk: wrap(p('M15 17 19 8h10l4 9v24H15z', '#FFFFFF') + p('M15 24h18v9H15z', '#86B4EA') + l('M15 17h18', '#C5D9F2', 2)),
+      dahi: wrap(p('M11 17h26l-3 23H14z', '#FFFFFF') + p('M9 12h30v6H9z', '#86B4EA') + c(24, 29, 5, '#E2ECF8')),
+      paneer: wrap(p('M8 22 26 14l14 6-18 9z', '#FFFDF5') + p('M8 22l14 7v11L8 32z', '#EFE6CC') + p('M22 29l18-9v11L22 40z', '#F7F0DC')),
+      atta: packet('#E9CF9F', '#C9A56A', '#D9A05A'), rice: packet('#FBF9F1', '#D9D2BA', '#8CCB76'), toor: packet('#EDB72F', '#C98F1A', '#E4553A'), masoor: packet('#E08A3C', '#B9621F', '#F29B6C'), moong: packet('#F0D568', '#C7A93A', '#8CCB76'), rajma: packet('#8E3B2A', '#C9694E', '#C94F2B'), besan: packet('#E8C35A', '#D0A53A', '#EE9A3A'), poha: packet('#F6EFD8', '#DDD0A8', '#86B4EA'), rava: packet('#F4E8C4', '#D9C48E', '#F6C453'), makki: packet('#F2C93A', '#CFA21F', '#7FB069'), sattu: packet('#D5AC6E', '#A97A3E', '#B98544'), soya: packet('#C99B6A', '#9A6B3E', '#6FA24A'),
+      makhana: packet('#F6EFDC', '#C99B5A', '#DCD2F0'), peanut: packet('#C98A4C', '#8A5426', '#F29B6C'), chana: packet('#B98B52', '#7A4A2E', '#F6C453'), noodle: packet('#EFCB63', '#D0A02E', '#E4553A'),
+      basic: packet('#D9A05A', '#A9702E', '#FAD2BC')
+    };
+    const R = {
+      potato: ['Potatoes', 'आलू', 'veg', '3 kg', '3 किलो', [94, 99, 78], 'aloo methi, aloo gobi, poori sabzi, sattu paratha and aloo paratha', 'Keeps for weeks.'],
+      onion: ['Onions', 'प्याज़', 'veg', '3 kg', '3 किलो', [102, 108, 86], 'almost every meal', 'Keeps for weeks.'],
+      tomato: ['Tomatoes', 'टमाटर', 'veg', '2 kg', '2 किलो', [88, 96, 90], 'dal tadka, soya curry, paneer bhurji and rajma', ''],
+      gobhi: ['Cauliflower', 'फूल गोभी', 'veg', '3 pieces', '3 पीस', [96, 105, 86], 'gobhi paratha on Monday and aloo gobi on Wednesday', 'In season.'],
+      methi: ['Methi', 'मेथी', 'veg', '2 bunches', '2 गड्डी', [44, 50, 42], 'aloo methi, Monday lunch and dinner', 'In season. Use it first.'],
+      cabbage: ['Cabbage', 'पत्ता गोभी', 'veg', '1 piece', '1 पीस', [34, 38, 32], 'patta gobhi matar on Saturday and noodles on Friday', ''],
+      matar: ['Green peas', 'मटर', 'veg', '750 g', '750 ग्राम', [66, 72, 54], 'patta gobhi matar, upma and poha', 'In season.'],
+      sarson: ['Sarson', 'सरसों', 'veg', '1 kg', '1 किलो', [64, 72, null], 'sarson ka saag on Sunday', 'In season.'],
+      palak: ['Palak', 'पालक', 'veg', '1 bunch', '1 गड्डी', [28, 31, 25], 'sarson ka saag on Sunday', ''],
+      carrot: ['Carrot and capsicum', 'गाजर, शिमला मिर्च', 'veg', '500 g', '500 ग्राम', [48, 53, 46], 'veg hakka noodles on Friday', ''],
+      herbs: ['Ginger, chilli, dhaniya', 'अदरक, मिर्च, धनिया', 'veg', '1 set', '1 सेट', [58, 63, 54], 'almost every meal', ''],
+      fruit: ['Guava and oranges', 'अमरूद, संतरा', 'veg', '2 kg', '2 किलो', [238, 252, 214], 'Saturday snack and fruit through the week', 'In season.'],
+      sprouts: ['Moong sprouts', 'अंकुरित मूंग', 'veg', '200 g', '200 ग्राम', [34, 38, 35], 'sprouts chaat on Sunday', ''],
+      milk: ['Milk', 'दूध', 'dairy', '7 packs of 1 L', '7 लीटर', [504, 504, 504], 'daily chai and milk', 'Printed price, same everywhere.'],
+      dahi: ['Dahi', 'दही', 'dairy', '3 tubs of 1 kg', '3 किलो', [237, 249, 246], 'lunch every day, kadhi and chaas', ''],
+      paneer: ['Paneer', 'पनीर', 'dairy', '400 g', '400 ग्राम', [178, 190, 186], 'paneer bhurji on Thursday', ''],
+      atta: ['Atta', 'आटा', 'grain', '5 kg', '5 किलो', [262, 279, 281], 'phulka, parathas and poori', 'About 2 kg left for next week.'],
+      rice: ['Rice', 'चावल', 'grain', '2 kg', '2 किलो', [196, 210, 212], 'lunch on four days and khichdi', 'About 500 g left for next week.'],
+      toor: ['Toor dal', 'अरहर दाल', 'grain', '500 g', '500 ग्राम', [92, 98, 99], 'dal tadka on Monday', 'Enough for next week too.'],
+      moong: ['Moong dal', 'मूंग दाल', 'grain', '1 kg', '1 किलो', [128, 135, 138], 'chilla on Tuesday and khichdi on Wednesday', 'Enough for next week too.'],
+      masoor: ['Masoor dal', 'मसूर दाल', 'grain', '500 g', '500 ग्राम', [62, 66, 67], 'masoor dal on Tuesday', 'Enough for next week too.'],
+      rajma: ['Rajma', 'राजमा', 'grain', '500 g', '500 ग्राम', [88, 93, 94], 'rajma on Saturday', ''],
+      besan: ['Besan', 'बेसन', 'grain', '500 g', '500 ग्राम', [58, 62, 63], 'kadhi and besan chilla on Friday', ''],
+      soya: ['Soya chunks', 'सोया चंक्स', 'grain', '200 g', '200 ग्राम', [48, 50, 51], 'soya curry on Tuesday', ''],
+      poha: ['Poha', 'पोहा', 'grain', '500 g', '500 ग्राम', [42, 45, 45], 'kanda poha on Wednesday and chivda on Friday', ''],
+      rava: ['Rava', 'सूजी', 'grain', '500 g', '500 ग्राम', [32, 34, 35], 'rava upma on Thursday', ''],
+      makki: ['Makki atta', 'मक्की का आटा', 'grain', '500 g', '500 ग्राम', [44, 48, 48], 'makki di roti on Sunday', ''],
+      sattu: ['Sattu', 'सत्तू', 'grain', '500 g', '500 ग्राम', [78, 84, 85], 'sattu paratha on Thursday', ''],
+      makhana: ['Makhana', 'मखाना', 'snack', '100 g', '100 ग्राम', [118, 129, 126], 'Monday snack', ''],
+      peanut: ['Peanuts', 'मूंगफली', 'snack', '500 g', '500 ग्राम', [84, 89, 88], 'peanut chaat, poha and chivda', ''],
+      chana: ['Roasted chana', 'भुना चना', 'snack', '200 g', '200 ग्राम', [46, 49, 49], 'Thursday snack', ''],
+      noodle: ['Hakka noodles', 'नूडल्स', 'snack', '300 g', '300 ग्राम', [54, 57, 53], 'veg hakka noodles on Friday', '']
+    };
+    const B = { oil: ['Cooking oil', 'तेल', '1 L', '1 लीटर', [158, 164, 163]], ghee: ['Ghee', 'घी', '200 ml', '200 मि.ली.', [148, 152, 154]], tea: ['Chai patti', 'चाय पत्ती', '250 g', '250 ग्राम', [142, 145, 146]], sugar: ['Sugar', 'चीनी', '1 kg', '1 किलो', [52, 54, 54]], salt: ['Salt', 'नमक', '1 kg', '1 किलो', [28, 28, 28]], jeera: ['Jeera', 'जीरा', '100 g', '100 ग्राम', [54, 57, 58]], haldi: ['Haldi', 'हल्दी', '100 g', '100 ग्राम', [32, 34, 34]], mirch: ['Lal mirch', 'लाल मिर्च', '100 g', '100 ग्राम', [46, 48, 49]], dhania: ['Dhaniya powder', 'धनिया पाउडर', '100 g', '100 ग्राम', [36, 38, 38]], garam: ['Garam masala', 'गरम मसाला', '50 g', '50 ग्राम', [44, 46, 47]] };
+    this.items = Object.keys(R).map((k) => ({ id: k, name: R[k][0], hi: R[k][1], g: R[k][2], pack: R[k][3], packHi: R[k][4], price: R[k][5], uses: R[k][6], note: R[k][7], pic: this.pic[k] }));
+    this.basicItems = Object.keys(B).map((k) => ({ id: k, name: B[k][0], hi: B[k][1], g: 'basic', pack: B[k][2], packHi: B[k][3], price: B[k][4], pic: this.pic.basic }));
+    const v = props.view || 'list';
+    this.state = { off: {}, qty: {}, basics: {}, local: false, open: v === 'item' ? 'potato' : '', store: 0, share: v === 'share' ? 'veg' : '', cart: v === 'ready' ? 999 : v === 'filling' ? 17 : -1, toast: '' };
+    if (v === 'local' || v === 'share') this.state.local = true;
+    if (v === 'item') this.state.off.onion = true;
+    if (v === 'flip') { ['sarson', 'atta', 'rice', 'moong', 'toor'].forEach((k) => { this.state.off[k] = true; }); }
+    if (!props.view || v === 'list') this.state.store = this.best();
+  }
+  componentWillUnmount() { clearInterval(this.fill); clearTimeout(this.timer); }
+
+  inCart() {
+    const s = this.state;
+    return this.items.filter((i) => !s.off[i.id] && !(s.local && i.g === 'veg')).concat(this.basicItems.filter((b) => s.basics[b.id]));
+  }
+  sum(n) {
+    const list = this.inCart(), q = this.state.qty;
+    const goods = list.reduce((t, i) => t + (i.price[n] || 0) * (q[i.id] || 1), 0);
+    const missing = list.filter((i) => i.price[n] === null);
+    return { total: goods ? goods + this.shops[n].handling + (goods < 199 ? 30 : 0) : 0, missing: missing, free: goods >= 199, count: list.length - missing.length };
+  }
+  best() {
+    const a = [0, 1, 2].map((n) => this.sum(n));
+    return [0, 1, 2].sort((x, y) => a[x].missing.length - a[y].missing.length || a[x].total - a[y].total)[0];
+  }
+  say(t) { clearTimeout(this.timer); this.setState({ toast: t }); this.timer = setTimeout(() => this.setState({ toast: '' }), 4000); }
+
+  renderVals() {
+    const s = this.state, rs = (n) => Math.round(n).toLocaleString('en-IN');
+    const sums = [0, 1, 2].map((n) => this.sum(n)), best = this.best(), sel = s.store, me = sums[sel], shop = this.shops[sel];
+    const empty = me.total === 0, low = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+    const names = (a) => a.map((x) => low(x.name)).join(', ');
+    const plural = (n) => n + (n === 1 ? ' item' : ' items');
+
+    let head, sub;
+    if (empty) { head = 'Nothing to buy'; sub = 'Tick anything you need and the prices will come back.'; }
+    else if (sel === best) {
+      const full = [0, 1, 2].filter((n) => n !== sel && sums[n].missing.length === me.missing.length).sort((x, y) => sums[y].total - sums[x].total);
+      const far = full[0];
+      head = shop.name + ' is cheapest';
+      sub = far === undefined ? 'It’s also the only one with everything on your list.' : sums[far].total === me.total ? 'It ties with ' + this.shops[far].name + '. Fees included.' : 'You save ₹' + rs(sums[far].total - me.total) + ' compared with ' + this.shops[far].name + '. Same list, fees included.';
+      const bait = [0, 1, 2].find((n) => sums[n].missing.length > me.missing.length && sums[n].total < me.total);
+      if (bait !== undefined) sub = 'You save ₹' + rs(far === undefined ? 0 : sums[far].total - me.total) + ' compared with ' + this.shops[far === undefined ? sel : far].name + '. ' + this.shops[bait].name + ' only looks lower because it has no ' + names(sums[bait].missing) + '.';
+      if (bait !== undefined && far === undefined) sub = 'It’s the only one with everything on your list.';
+    } else if (me.missing.length > sums[best].missing.length) {
+      head = this.shops[best].name + ' has it all';
+      sub = shop.name + ' doesn’t have ' + names(me.missing) + '.';
+    } else {
+      head = this.shops[best].name + ' is ₹' + rs(me.total - sums[best].total) + ' cheaper';
+      sub = 'Same list, fees included.';
+    }
+
+    const stores = this.shops.map((t, n) => {
+      const on = n === sel, x = sums[n], m = x.missing.length, cheap = n === best && !empty;
+      const d = x.total - sums[best].total;
+      return { name: t.name, on: on, total: rs(x.total), bg: on ? '#14140F' : '#FFFFFF', fg: on ? '#EFEDE7' : '#14140F',
+        tag: empty ? t.eta + ' min' : cheap ? 'Cheapest' : m > sums[best].missing.length ? m + ' missing' : d === 0 ? 'Same price' : '₹' + rs(d) + ' more',
+        tagBg: cheap ? '#B8E0A8' : 'transparent', tagFg: cheap ? '#14140F' : on ? '#BDBBB0' : '#5A5A50', pad: cheap ? '2px 8px' : '2px 0', pick: () => this.setState({ store: n }) };
+    });
+
+    const groups = this.groupsMeta.map((g) => {
+      const all = this.items.filter((i) => i.g === g[0]), local = g[0] === 'veg' && s.local;
+      const buying = all.filter((i) => !s.off[i.id]);
+      return {
+        name: g[1], canLocal: g[0] === 'veg' && !s.local, local: local,
+        count: g[0] === 'veg' ? '' : buying.length + ' of ' + all.length,
+        toLocal: () => { this.setState({ local: true, open: '' }); },
+        pics: buying.slice(0, 6).map((i) => ({ src: i.pic })), localTitle: plural(buying.length) + ' for your sabziwala',
+        items: local ? [] : all.map((i) => {
+          const on = !s.off[i.id], q = s.qty[i.id] || 1, open = s.open === i.id, pr = i.price[sel], gone = pr === null;
+          const least = Math.min(...i.price.filter((x) => x !== null)), flat = i.price.every((x) => x === i.price[0]);
+          return {
+            name: i.name, on: on, open: open, pic: i.pic, tint: g[2], qty: q,
+            meta: !on ? 'Already have it' : gone ? 'Not on ' + shop.name : (q > 1 ? q + ' x ' : '') + i.pack,
+            bg: on ? '#FFFFFF' : '#E6E4DC', box: on ? '#14140F' : 'transparent', boxLine: on ? '#14140F' : '#8A887C', tick: on ? 1 : 0, fade: on ? 1 : 0.45, ink: on ? '#14140F' : '#5A5A50',
+            price: gone ? 'Missing' : on ? '₹' + rs(pr * q) : '₹0', priceInk: gone && on ? '#9C3A1C' : on ? '#14140F' : '#5A5A50', priceSize: gone ? '12px' : '15px',
+            turn: open ? 'rotate(180deg)' : 'none', moreLabel: 'Compare prices for ' + low(i.name), uses: i.uses, note: i.note,
+            across: this.shops.map((t, n) => ({ name: t.name, price: i.price[n] === null ? 'None' : '₹' + rs(i.price[n] * q), bg: !flat && i.price[n] === least ? '#B8E0A8' : '#EFEDE7' })),
+            toggle: () => this.setState({ off: { ...this.state.off, [i.id]: on } }),
+            more: () => this.setState({ open: open ? '' : i.id }),
+            less: () => q > 1 ? this.setState({ qty: { ...s.qty, [i.id]: q - 1 } }) : this.setState({ off: { ...s.off, [i.id]: true }, open: '' }),
+            plus: () => this.setState({ qty: { ...s.qty, [i.id]: q + 1 }, off: { ...s.off, [i.id]: false } })
+          };
+        })
+      };
+    });
+
+    const list = this.inCart().filter((i) => i.price[sel] !== null), left = 5400 - me.total;
+    const veg = this.items.filter((i) => i.g === 'veg' && !s.off[i.id]);
+    const shareList = s.share === 'veg' ? veg : this.inCart();
+    const filling = s.cart >= 0 && s.cart < list.length, ready = s.cart >= list.length;
+    const rows = [{ a: plural(list.length), b: '₹' + rs(me.total) }, { a: 'Fees included', b: me.free ? '₹' + shop.handling + ', free delivery' : '₹' + (shop.handling + 30) + ' with delivery' }, { a: 'Arrives in', b: 'about ' + shop.eta + ' min' }];
+    if (me.missing.length) rows.push({ a: 'Not on ' + shop.name, b: me.missing.map((x) => x.name).join(', ') });
+
+    return {
+      head: head, sub: sub, stores: stores, groups: groups, eta: shop.name + ', ' + shop.eta + ' min',
+      basics: this.basicItems.map((b) => ({ label: b.name + (s.basics[b.id] ? ' ₹' + b.price[sel] : ''), on: !!s.basics[b.id], bg: s.basics[b.id] ? '#14140F' : 'rgba(255,255,255,0.65)', fg: s.basics[b.id] ? '#EFEDE7' : '#14140F', toggle: () => this.setState({ basics: { ...this.state.basics, [b.id]: !this.state.basics[b.id] } }) })),
+      total: rs(me.total), empty: empty, orderBg: empty ? '#8A887C' : '#14140F', orderText: 'Order on ' + shop.name,
+      better: !empty && sel !== best && me.missing.length === sums[best].missing.length ? 'Save ₹' + rs(me.total - sums[best].total) + ' on ' + this.shops[best].name : '',
+      calm: empty || sel === best || me.missing.length !== sums[best].missing.length ? (left >= 0 ? '₹' + rs(left) + ' under budget' : '₹' + rs(-left) + ' over budget') : '',
+      switchTo: () => this.setState({ store: best }),
+      shareAll: () => this.setState({ share: 'all' }), shareVeg: () => this.setState({ share: 'veg' }), unlocal: () => this.setState({ local: false }),
+      share: { open: !!s.share, title: s.share === 'veg' ? 'Your sabziwala list' : 'Send the whole list', note: plural(shareList.length) + ', in Hindi.', rows: shareList.map((i) => ({ name: i.hi, pack: ((s.qty[i.id] || 1) > 1 ? s.qty[i.id] + ' x ' : '') + i.packHi })) },
+      sent: () => { this.setState({ share: '' }); this.say('In the real app, this opens WhatsApp.'); },
+      close: () => { clearInterval(this.fill); this.setState({ share: '', cart: -1 }); },
+      order: () => {
+        if (empty) return;
+        clearInterval(this.fill); this.setState({ cart: 0, open: '' });
+        this.fill = setInterval(() => { const n = this.state.cart + 1; if (n >= list.length) clearInterval(this.fill); this.setState({ cart: n }); }, 90);
+      },
+      pay: () => { this.setState({ cart: -1 }); this.say('In the real app, this opens your ' + shop.name + ' cart.'); },
+      cart: { open: s.cart >= 0, filling: filling, ready: ready, bg: ready ? '#B8E0A8' : '#EFEDE7',
+        title: ready ? 'Your ' + shop.name + ' cart is ready' : 'Filling your ' + shop.name + ' cart',
+        note: ready ? (me.missing.length ? 'Everything they have is in.' : 'Everything is in.') + ' Check it over and pay in ' + shop.name + '.' : Math.min(s.cart, list.length) + ' of ' + plural(list.length) + ' added',
+        pics: list.slice(0, 21).map((i, n) => ({ src: i.pic, bg: (this.groupsMeta.find((g) => g[0] === i.g) || [0, 0, '#FAD2BC'])[2], o: ready || n < s.cart ? 1 : 0.2 })),
+        bar: 'scaleX(' + (list.length ? Math.min(1, s.cart / list.length) : 0) + ')', rows: rows, button: 'Open ' + shop.name + ' to pay' },
+      toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

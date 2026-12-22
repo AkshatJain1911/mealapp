@@ -98,10 +98,6 @@ const en = {
   'cook.label': 'Send to your cook',
   'cook.send': 'Send on WhatsApp',
 
-  'groceries.title': 'Groceries',
-  'groceries.body': 'The shopping list for this week is coming next. For now, here is what it will be built from.',
-  'groceries.back': 'Back to the week',
-  'groceries.skipped': 'not cooking',
   'dev.restart': 'Restart onboarding (dev)',
 } as const;
 

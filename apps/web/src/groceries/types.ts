@@ -1,0 +1,43 @@
+import type { BaseUnit } from '@mealapp/data';
+import type { Section } from './catalog';
+import type { IconId } from './components/grocery-icon';
+
+/** One line of the grocery list: an ingredient, summed over the week and rounded up to whole packs. */
+export interface GroceryItem {
+  /** The ingredient id (or `ref:…` in the design's reference list). */
+  id: string;
+  name: string;
+  name_hi: string;
+  section: Section;
+  icon: IconId;
+  tint: string;
+  unit: BaseUnit;
+  /** What the week's meals need, as bought, in `unit`. */
+  need: number;
+  pack_size: number;
+  /** Whole packs that cover `need`. The stepper multiplies this; 1 on the stepper is this many packs. */
+  packs: number;
+  /** One suggested amount: "3 kg", "7 packs of 1 L"; in Hindi "3 किलो", "7 लीटर". */
+  pack_label: string;
+  pack_label_hi: string;
+  /** "aloo methi, Monday lunch and dinner and aloo gobi on Wednesday": what needs it, and when. */
+  uses: string;
+  /** "About 2 kg left for next week.", "In season.", "Keeps for weeks." Empty when there is nothing to say. */
+  note: string;
+  /** The dataset's estimated price for one pack, in paise. Mock stores price from it; real ones won't. */
+  seed_pack_paise: number | null;
+  /** The ingredient is a placeholder (not in packages/data yet). */
+  placeholder: boolean;
+}
+
+export interface GroceryList {
+  week_of: string;
+  /** "28 Dec to 3 Jan". */
+  label: string;
+  /** In group order, then the catalogue's order within a group. Basics are not here. */
+  items: GroceryItem[];
+  /** Oil, salt, masalas, tea, sugar that the week uses. Unticked until tapped. */
+  basics: GroceryItem[];
+  /** Placeholder recipes and ingredients this week's list relied on. */
+  placeholders: { dishes: string[]; ingredients: string[] };
+}
