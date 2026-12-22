@@ -20,7 +20,7 @@
 
 ## Week plan (`/plan`)
 
-Ported from `design/weekplan-reference.html` (the six states are in `design/weekplan-screens.png`). On `ui`, not yet merged to `main`; no PR until the user has tried it on a phone. Every size, colour, radius and string comes from the HTML file, as arbitrary Tailwind values (`rounded-[26px]`); don't round them to Tailwind defaults.
+Ported from `design/weekplan-reference.html` (the six states are in `design/weekplan-screens.png`). Merged into `main`. Every size, colour, radius and string comes from the HTML file, as arbitrary Tailwind values (`rounded-[26px]`); don't round them to Tailwind defaults.
 
 **Files** (under `src/`)
 - `plan/types.ts`: `PlanSource`, the only thing components talk to; `plan/source.ts` points it at the mock. `PlanState` = core `Week` + picks + skipped + never + spins, which is exactly what Undo restores.
