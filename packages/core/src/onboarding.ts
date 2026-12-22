@@ -1,23 +1,22 @@
 // Onboarding questions as data: which to ask and in what order. Framework-free: the web app and the
 // WhatsApp bot both drive it. Prompts are i18n keys; copy lives with each surface.
 //
-// Home state is not asked. The planner still honours Household.home_state if it is ever set; without it
-// the cereal regime and non-veg frequency come from the cuisine choice (see household.ts).
-import type { Cuisine, Diet, Household, MealSlot, PortionSize } from './types';
+// Neither home state nor cuisines is asked. The planner still honours both if they are ever set; an
+// onboarded household has `cuisines: []` (no preference: every region's dishes, a mixed cereal regime).
+import type { Diet, Household, MealSlot, PortionSize } from './types';
 
-export type OnboardingStepId = 'members' | 'budget' | 'diet' | 'cuisines' | 'slots';
+export type OnboardingStepId = 'members' | 'budget' | 'diet' | 'slots';
 
 /** What onboarding has collected so far. `undefined` = not asked yet. */
 export interface OnboardingDraft {
   members?: PortionSize[];
   budget_per_person_weekly_paise?: number;
   diet?: Diet;
-  cuisines?: Cuisine[];
   slots?: MealSlot[];
 }
 
 /** Every question, in the order it is asked. */
-export const ONBOARDING_ORDER: readonly OnboardingStepId[] = ['members', 'budget', 'diet', 'cuisines', 'slots'];
+export const ONBOARDING_ORDER: readonly OnboardingStepId[] = ['members', 'budget', 'diet', 'slots'];
 
 const isAnswered = (d: OnboardingDraft, step: OnboardingStepId): boolean =>
   (step === 'budget' ? d.budget_per_person_weekly_paise : d[step]) !== undefined;
@@ -45,7 +44,6 @@ export const ONBOARDING_PROMPT_KEY: Readonly<Record<OnboardingStepId, string>> =
   members: 'onboarding.members',
   budget: 'onboarding.budget',
   diet: 'onboarding.diet',
-  cuisines: 'onboarding.cuisines',
   slots: 'onboarding.slots',
 };
 

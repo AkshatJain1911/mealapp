@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { Cuisine, Diet, MealSlot, OnboardingDraft, PortionSize } from '@mealapp/core';
+import type { Diet, MealSlot, OnboardingDraft, PortionSize } from '@mealapp/core';
 
 // Answers live in this browser only until there is a backend, so a reload or a dropped connection
 // loses nothing.
@@ -7,7 +7,6 @@ const KEY = 'mealapp.onboarding.v1';
 
 const SIZES: readonly PortionSize[] = ['large', 'medium', 'small'];
 const DIETS: readonly Diet[] = ['veg', 'egg', 'nonveg'];
-export const CUISINES: readonly Cuisine[] = ['north', 'south', 'east', 'west'];
 export const SLOTS: readonly MealSlot[] = ['breakfast', 'lunch', 'snack', 'dinner'];
 
 const listOf = <T extends string>(x: unknown, allowed: readonly T[]): x is T[] =>
@@ -23,7 +22,6 @@ function sanitise(raw: unknown): OnboardingDraft {
   if (typeof budget === 'number' && Number.isInteger(budget) && budget > 0) d.budget_per_person_weekly_paise = budget;
   const diet = DIETS.find((x) => x === r.diet);
   if (diet) d.diet = diet;
-  if (listOf(r.cuisines, CUISINES)) d.cuisines = r.cuisines;
   if (listOf(r.slots, SLOTS) && r.slots.length > 0) d.slots = r.slots;
   return d;
 }

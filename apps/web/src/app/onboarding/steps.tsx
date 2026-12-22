@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import type { Cuisine, Diet, MealSlot, OnboardingDraft, OnboardingStepId, PortionSize } from '@mealapp/core';
+import type { Diet, MealSlot, OnboardingDraft, OnboardingStepId, PortionSize } from '@mealapp/core';
 import { formatPaise, people, t } from '@/i18n';
-import { CUISINES, SLOTS } from './draft-store';
+import { SLOTS } from './draft-store';
 import { Choice, Icon, Label, PrimaryButton } from './ui';
 
 export interface StepProps {
@@ -131,7 +131,7 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
   );
 }
 
-// ─── Diet, cuisines, meals ──────────────────────────────────────────────────────────────────────
+// ─── Diet, meals ────────────────────────────────────────────────────────────────────────────────
 
 const DIETS: readonly Diet[] = ['veg', 'egg', 'nonveg'];
 
@@ -153,28 +153,6 @@ function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
 const toggle = <T,>(list: readonly T[], x: T, order: readonly T[]): T[] =>
   order.filter((o) => (o === x ? !list.includes(o) : list.includes(o)));
 
-function CuisinesStep({ draft, onAnswer, submitLabel }: StepProps) {
-  // [] is a real answer (no preference); undefined means nothing picked yet.
-  const [picked, setPicked] = useState<Cuisine[] | undefined>(draft.cuisines);
-  return (
-    <StepForm title={t('cuisines.title')} body={t('cuisines.body')} valid={picked !== undefined} submitLabel={submitLabel}
-      onSubmit={() => { if (picked) onAnswer({ ...draft, cuisines: picked }); }}>
-      <fieldset className="space-y-2.5">
-        <legend className="sr-only">{t('cuisines.title')}</legend>
-        {CUISINES.map((c) => (
-          <Choice key={c} type="checkbox" name="cuisines" label={t(`cuisines.${c}`)} hint={t(`cuisines.${c}.hint`)} checked={picked?.includes(c) ?? false}
-            onChange={() => {
-              const next = toggle(picked ?? [], c, CUISINES);
-              setPicked(next.length > 0 ? next : undefined);
-            }} />
-        ))}
-        <Choice type="checkbox" name="cuisines" label={t('cuisines.all')} hint={t('cuisines.all.hint')} checked={picked?.length === 0}
-          onChange={() => setPicked(picked?.length === 0 ? undefined : [])} />
-      </fieldset>
-    </StepForm>
-  );
-}
-
 function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
   const [slots, setSlots] = useState<MealSlot[]>(draft.slots ?? ['breakfast', 'lunch', 'dinner']);
   return (
@@ -193,6 +171,5 @@ export const STEPS: Readonly<Record<OnboardingStepId, (p: StepProps) => ReactNod
   members: MembersStep,
   budget: BudgetStep,
   diet: DietStep,
-  cuisines: CuisinesStep,
   slots: SlotsStep,
 };
