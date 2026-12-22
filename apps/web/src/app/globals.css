@@ -221,6 +221,53 @@
   14% { opacity: 1; }
 }
 
+/* Groceries (design/groceries-reference.html). Transform, opacity and colour only. */
+@keyframes gr-in {
+  from {
+    transform: translateY(-6px);
+    opacity: 0.2;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .gr-in {
+    animation: gr-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  /* Ticks, greying and card changes. */
+  .gr-t {
+    transition: background-color 180ms, color 180ms, opacity 180ms, border-color 180ms;
+  }
+
+  .gr-bar {
+    transition: transform 160ms linear;
+    transform-origin: left;
+  }
+
+  .gr-scroll {
+    scrollbar-width: none;
+  }
+
+  .gr-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .gr-in {
+      animation: none;
+    }
+
+    .gr-t,
+    .gr-bar {
+      transition: none;
+    }
+  }
+}
+
 /* Indian scripts: letter-spacing pulls joined letters apart or together, and tight lines clip the marks
    above and below. Outside any layer, so it wins over the utility classes used for Latin text. */
 :is(:lang(hi), :lang(ta), :lang(te), :lang(bn), :lang(mr), :lang(kn), :lang(gu)) {

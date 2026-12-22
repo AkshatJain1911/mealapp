@@ -35,7 +35,7 @@ const hasIngredient = (d: Dish, id: string) => d.ingredients.some((x) => x.ingre
 const isPaneer = (d: Dish) => hasIngredient(d, 'paneer');
 
 /** "Aloo Paratha (2) with Dahi" → "Aloo paratha": portions go, and dahi is shown as the side. */
-function displayName(name: string): string {
+export function displayName(name: string): string {
   const s = name.replace(/\s*\([^)]*\)/g, '').replace(/ with Dahi$/, '').trim();
   return s.charAt(0) + s.slice(1).toLowerCase();
 }

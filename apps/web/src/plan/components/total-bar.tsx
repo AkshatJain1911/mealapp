@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { FROM_PLAN_KEY } from '@/groceries/nav';
 import { pt } from '@/i18n/plan';
 import { ArrowIcon } from './icons';
 
@@ -15,6 +18,13 @@ export function TotalBar({ total, under, over }: { total: string; under: string;
       </div>
       <Link
         href="/groceries"
+        onClick={() => {
+          try {
+            sessionStorage.setItem(FROM_PLAN_KEY, '1');
+          } catch {
+            // Without session storage, Back on groceries links to /plan instead of going back.
+          }
+        }}
         className="flex h-[58px] shrink-0 items-center gap-[9px] rounded-[29px] bg-[#14140F] px-[22px] text-[16px] font-bold text-[#EFEDE7] no-underline"
       >
         {pt('total.groceries')}

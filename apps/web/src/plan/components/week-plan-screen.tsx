@@ -8,6 +8,7 @@ import { useEffect, useReducer, useRef, useState } from 'react';
 import { clearDraft } from '@/app/onboarding/draft-store';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
+import { clearGroceries } from '@/groceries/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { TOAST_MS, initialUi, reducer } from '../reducer';
 import { clearPlan, loadPlan, newPlan, savePlan } from '../storage';
@@ -124,7 +125,7 @@ function Plan({ initial }: { initial: PlanState }) {
   const devTools = process.env.NODE_ENV === 'development' && (
     <button
       type="button"
-      onClick={() => { clearProfile(); clearDraft(); clearPlan(); router.replace('/'); }}
+      onClick={() => { clearProfile(); clearDraft(); clearPlan(); clearGroceries(); router.replace('/'); }}
       className="mx-auto mt-4 h-11 rounded-full border-0 bg-white px-5 text-[14px] font-semibold text-[#14140F]"
     >
       {pt('dev.restart')}
