@@ -1,7 +1,7 @@
 /**
  * What the screen shows, derived from plan state. Pure: no React, no storage. Copy goes through pt()/ph().
  */
-import { formatPaise, people } from '@/i18n';
+import { formatPaise, t } from '@/i18n';
 import { MONTHS_SHORT, WEEKDAYS_EN, WEEKDAYS_HI, WEEKDAYS_SHORT, ph, pt, type PlanKey } from '@/i18n/plan';
 import { MOCK_COSTS } from './mock-data';
 import { mealOf, pickKey, skipKey } from './keys';
@@ -45,7 +45,8 @@ export function subtitle(s: PlanState, h: PlanHousehold): string {
   return pt('subtitle', {
     from: fmt(days[0]!.date),
     to: fmt(days[days.length - 1]!.date),
-    people: people(h.members.length),
+    // TODO(i18n): the plan screen is English for now, so "3 people" is too.
+    people: t(h.members.length === 1 ? 'people.one' : 'people.other', { n: h.members.length }),
     diet: pt(`diet.${h.diet}` as PlanKey),
   });
 }

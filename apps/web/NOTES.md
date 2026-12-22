@@ -5,10 +5,10 @@
 **Run it.** `cd apps/web && npx next dev -H 0.0.0.0 -p 3001` (port 3000 is the other session's server). On the iPhone, same Wi-Fi: `http://<PC LAN IP>:3001` (was `192.168.1.7`; check with `ipconfig`). `allowedDevOrigins` in `next.config.ts` allows `192.168.*.*` and `10.*.*.*`; without it the page never hydrates and sticks on the splash. Windows Firewall already allows Node inbound. Tests: `npm test` (vitest, `src/**/*.test.ts`). Screenshots of the six plan states at 390×844 and 360×640: `node scripts/screenshots.mjs [outDir]` (playwright-core driving the installed Chrome; dev server must be up). Typecheck with `npm run typecheck` (runs `next typegen` first; plain `tsc` misses `LayoutProps`). Next 16 differs from training data: read `node_modules/next/dist/docs/` (see AGENTS.md).
 
 **Files** (all under `src/`):
-- `app/page.tsx`: `/` is the first-run flow, which ends on `/plan`. `/onboarding` is the older household setup; only the plan's subtitle (✎) links to it.
+- `app/page.tsx`: `/` is the first-run flow. After the name it goes to `/onboarding` (household questions, from main), whose summary returns to `/?at=home`, which redirects to `/plan`. Returning users with setup done go straight to `/plan`. The plan's subtitle (✎) also links to `/onboarding`.
 - `first-run/first-run.tsx`: phases boot → splash → language → features → name → home (`home` = `router.replace('/plan')`); splash timeline; persistent header; bowl progress (Continue on language fills 1, Continue on name fills 2 and 3).
 - `first-run/thali.tsx`: logo SVG and its colours (`THALI`); props `filled`, `assemble` (splash build), `initialFilled`.
-- `first-run/screens.tsx`: Language, Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view.)
+- `first-run/screens.tsx`: Language, Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
 - `first-run/features/`: carousel (`features-screen.tsx`), HTML mocks of Cart, Spin and Savings (`mocks.tsx`), `phone-frame.tsx`.
 - `first-run/ui.tsx`: Screen, Heading, PrimaryButton, Choice (radio in label), BackButton.
 - `first-run/storage.ts`: localStorage key `mealapp.first-run.v1` {language, name, age?, completed}; in-memory fallback when storage throws. `completed` → returning users get a ~0.3 s splash, then `/plan`.

@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import type { Diet, MealSlot, OnboardingDraft, OnboardingStepId, PortionSize } from '@mealapp/core';
-import { formatPaise, people, t } from '@/i18n';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ALL_WEEKDAYS, GOALS, type Diet, type Goal, type MealSlot, type OnboardingDraft, type OnboardingStepId, type PortionSize, type Weekday } from '@mealapp/core';
+import { formatPaise } from '@/i18n';
+import { useI18n } from '@/i18n/use-i18n';
 import { SLOTS } from './draft-store';
 import { Choice, Icon, Label, PrimaryButton } from './ui';
 
@@ -28,6 +29,26 @@ function StepForm({ title, body, valid = true, submitLabel, onSubmit, children }
   );
 }
 
+const toggle = <T,>(list: readonly T[], x: T, order: readonly T[]): T[] =>
+  order.filter((o) => (o === x ? !list.includes(o) : list.includes(o)));
+
+// ─── Goals ──────────────────────────────────────────────────────────────────────────────────────
+
+function GoalsStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
+  const [goals, setGoals] = useState<Goal[]>(draft.goals ?? []);
+  return (
+    <StepForm title={t('goals.title')} body={t('goals.body')} valid={goals.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, goals })}>
+      <fieldset className="space-y-2.5">
+        <legend className="sr-only">{t('goals.title')}</legend>
+        {GOALS.map((g) => (
+          <Choice key={g} type="checkbox" name="goals" label={t(`goals.${g}`)} hint={t(`goals.${g}.hint`)} checked={goals.includes(g)} onChange={() => setGoals(toggle(goals, g, GOALS))} />
+        ))}
+      </fieldset>
+    </StepForm>
+  );
+}
+
 // ─── Household ──────────────────────────────────────────────────────────────────────────────────
 
 const SIZES: readonly PortionSize[] = ['small', 'medium', 'large'];
@@ -35,6 +56,7 @@ const MAX_PEOPLE = 12;
 
 /** How many people first; then one portion choice per person, starting at medium. */
 function MembersStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
   const [members, setMembers] = useState<PortionSize[]>(draft.members ?? []);
   const setPortion = (person: number, size: PortionSize) => setMembers((m) => m.map((x, i) => (i === person ? size : x)));
 
@@ -90,6 +112,7 @@ export const DEFAULT_BUDGET_PAISE = 1800 * RUPEE;
 const PRESETS = [1200 * RUPEE, DEFAULT_BUDGET_PAISE, 2500 * RUPEE];
 
 function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t, people } = useI18n();
   const [paise, setPaise] = useState(draft.budget_per_person_weekly_paise ?? DEFAULT_BUDGET_PAISE);
   const size = draft.members?.length ?? 1;
   const fill = ((paise - BUDGET.min) / (BUDGET.max - BUDGET.min)) * 100;
@@ -135,25 +158,64 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
 
 const DIETS: readonly Diet[] = ['veg', 'egg', 'nonveg'];
 
-function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
-  const [diet, setDiet] = useState(draft.diet);
+/** Which days they don't eat egg or meat: none to start, tap to mark one. */
+function DayPicker({ diet, days, onChange, reveal }: { diet: 'egg' | 'nonveg'; days: Weekday[]; onChange: (d: Weekday[]) => void; reveal: boolean }) {
+  const { t } = useI18n();
+  const box = useRef<HTMLFieldSetElement>(null);
+  // It opens under the last choice, which on a small phone is behind the Continue button.
+  useEffect(() => {
+    if (reveal) box.current?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [reveal]);
   return (
-    <StepForm title={t('diet.title')} body={t('diet.body')} valid={diet !== undefined} submitLabel={submitLabel}
-      onSubmit={() => { if (diet) onAnswer({ ...draft, diet }); }}>
+    <fieldset ref={box} className="step-in scroll-mb-32 px-3 pb-3 text-leaf-ink">
+      <legend className="px-2 pt-1 text-[0.9375rem] font-semibold">{t(`diet.days.${diet}`)}</legend>
+      <div className="mt-3 grid grid-cols-7 rounded-[1.25rem] bg-card/70 p-[3px]">
+        {ALL_WEEKDAYS.map((d) => (
+          <label key={d} className="relative flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-[1.0625rem] transition-colors has-checked:bg-coral has-checked:text-coral-ink motion-reduce:transition-none has-focus-visible:outline-2 has-focus-visible:outline-leaf-ink">
+            <input type="checkbox" aria-label={t(`day.${d}`)} checked={days.includes(d)} onChange={() => onChange(toggle(days, d, ALL_WEEKDAYS))} className="absolute inset-0 cursor-pointer opacity-0" />
+            <span aria-hidden className="whitespace-nowrap text-xs font-semibold leading-5 [&:is(:lang(ta),:lang(te),:lang(kn))]:text-[0.6875rem]">{t(`day.${d}.short`)}</span>
+            {/* A cross as well as coral: about 1 in 12 men can't tell red from green. */}
+            <span aria-hidden className="grid size-3 place-items-center">
+              {days.includes(d) ? <Icon name="cross" className="size-3.5" /> : <span className="size-1.5 rounded-full bg-leaf-muted/45" />}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p aria-live="polite" className="mt-3 min-h-[2.625rem] px-2 text-sm leading-normal text-leaf-muted">{days.length === 0 ? t('diet.days.hint')
+          : days.length === ALL_WEEKDAYS.length ? t('diet.days.all')
+          : <strong className="font-semibold text-leaf-ink">{t('done.diet.veg_days', { days: days.map((d) => t(`day.${d}`)).join(', ') })}</strong>}</p>
+    </fieldset>
+  );
+}
+
+function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
+  const [diet, setDiet] = useState(draft.diet);
+  const [vegDays, setVegDays] = useState<Weekday[]>(draft.veg_days ?? []);
+  const submit = () => {
+    if (!diet) return;
+    const next: OnboardingDraft = { ...draft, diet };
+    if (diet === 'veg') delete next.veg_days;
+    else next.veg_days = vegDays;
+    onAnswer(next);
+  };
+  return (
+    <StepForm title={t('diet.title')} body={t('diet.body')} valid={diet !== undefined && (diet === 'veg' || vegDays.length < ALL_WEEKDAYS.length)} submitLabel={submitLabel} onSubmit={submit}>
       <fieldset className="space-y-2.5">
         <legend className="sr-only">{t('diet.title')}</legend>
         {DIETS.map((d) => (
-          <Choice key={d} type="radio" name="diet" label={t(`diet.${d}`)} hint={t(`diet.${d}.hint`)} checked={diet === d} onChange={() => setDiet(d)} />
+          <div key={d} className="rounded-3xl has-checked:bg-leaf">
+            <Choice type="radio" name="diet" label={t(`diet.${d}`)} hint={t(`diet.${d}.hint`)} checked={diet === d} onChange={() => setDiet(d)} />
+            {d !== 'veg' && diet === d && <DayPicker diet={d} days={vegDays} onChange={setVegDays} reveal={draft.diet !== d} />}
+          </div>
         ))}
       </fieldset>
     </StepForm>
   );
 }
 
-const toggle = <T,>(list: readonly T[], x: T, order: readonly T[]): T[] =>
-  order.filter((o) => (o === x ? !list.includes(o) : list.includes(o)));
-
 function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
   const [slots, setSlots] = useState<MealSlot[]>(draft.slots ?? ['breakfast', 'lunch', 'dinner']);
   return (
     <StepForm title={t('slots.title')} body={t('slots.body')} valid={slots.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, slots })}>
@@ -168,6 +230,7 @@ function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
 }
 
 export const STEPS: Readonly<Record<OnboardingStepId, (p: StepProps) => ReactNode>> = {
+  goals: GoalsStep,
   members: MembersStep,
   budget: BudgetStep,
   diet: DietStep,

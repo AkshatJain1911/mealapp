@@ -46,7 +46,6 @@ export function LanguageScreen({ lang, onPick, onContinue, delay }: {
       <Heading ref={heading} className="mt-4 text-[clamp(2.5rem,12vw,2.875rem)] leading-[1.1]">
         <Crossfade lang={lang} text={ft(lang, 'greeting')} />
       </Heading>
-      {/* TODO(i18n): translate the subtitle. */}
       <p className="mt-2 text-[15px] leading-snug text-muted">{ft(lang, 'language.subtitle')}</p>
       <fieldset className="mt-6">
         <legend className="sr-only">{ft(lang, 'language.legend')}</legend>
@@ -89,7 +88,6 @@ export function NameScreen({ lang, name, age, onName, onAge, onContinue }: {
       onSubmit={() => valid && onContinue()}
       footer={<PrimaryButton type="submit" disabled={!valid}><span lang={lang}>{ft(lang, 'continue')}</span></PrimaryButton>}
     >
-      {/* TODO(i18n): translate this screen's heading and labels. */}
       <Heading ref={heading} className="mt-3 text-[clamp(1.75rem,8.2vw,2rem)] leading-[1.08]">{ft(lang, 'name.title')}</Heading>
       <div className="mt-6 rounded-[26px] bg-sky px-5 pt-4 pb-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-sky-ink">
         <label htmlFor="first-run-name" className="block text-[13px] font-semibold text-sky-ink/75">{ft(lang, 'name.label')}</label>

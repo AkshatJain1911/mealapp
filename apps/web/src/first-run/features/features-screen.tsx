@@ -59,7 +59,6 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
       scroll={false}
       footer={
         <PrimaryButton onClick={onContinue}>
-          {/* TODO(i18n): translate. */}
           <span className="flex items-center gap-2">
             {ft(lang, 'features.get_started')}
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -90,7 +89,6 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
               transition={{ duration: 0.24 }}
               aria-hidden={i !== index}
             >
-              {/* TODO(i18n): translate the feature captions. */}
               {i === 0 ? (
                 <Heading ref={heading} className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1]">{ft(lang, s.title)}</Heading>
               ) : (

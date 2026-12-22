@@ -3,20 +3,31 @@
 //
 // Neither home state nor cuisines is asked. The planner still honours both if they are ever set; an
 // onboarded household has `cuisines: []` (no preference: every region's dishes, a mixed cereal regime).
-import type { Diet, Household, MealSlot, PortionSize } from './types';
+import type { Diet, Household, MealSlot, PortionSize, Weekday } from './types';
 
-export type OnboardingStepId = 'members' | 'budget' | 'diet' | 'slots';
+/**
+ * What the household wants help with; any number of them. Collected so the app can lead with what matters
+ * to them. Nothing in the planner reads it yet.
+ */
+export type Goal = 'budget' | 'order_less' | 'decide' | 'cook' | 'groceries';
+export const GOALS: readonly Goal[] = ['budget', 'order_less', 'decide', 'cook', 'groceries'];
+
+export type OnboardingStepId = 'goals' | 'members' | 'budget' | 'diet' | 'slots';
 
 /** What onboarding has collected so far. `undefined` = not asked yet. */
 export interface OnboardingDraft {
+  /** Empty = skipped. */
+  goals?: Goal[];
   members?: PortionSize[];
   budget_per_person_weekly_paise?: number;
   diet?: Diet;
+  /** Part of the diet question, for egg and nonveg only: days with no meat, fish or egg. */
+  veg_days?: Weekday[];
   slots?: MealSlot[];
 }
 
 /** Every question, in the order it is asked. */
-export const ONBOARDING_ORDER: readonly OnboardingStepId[] = ['members', 'budget', 'diet', 'slots'];
+export const ONBOARDING_ORDER: readonly OnboardingStepId[] = ['goals', 'members', 'budget', 'diet', 'slots'];
 
 const isAnswered = (d: OnboardingDraft, step: OnboardingStepId): boolean =>
   (step === 'budget' ? d.budget_per_person_weekly_paise : d[step]) !== undefined;
@@ -39,8 +50,17 @@ export function canVisitStep(d: OnboardingDraft, step: OnboardingStepId): boolea
   return next === null || ONBOARDING_ORDER.indexOf(step) <= ONBOARDING_ORDER.indexOf(next);
 }
 
+/** The household to plan for; null until every question is answered. */
+export function householdFromDraft(d: OnboardingDraft, who: Pick<Household, 'id' | 'wa_number'>): Household | null {
+  const { members, budget_per_person_weekly_paise, diet, slots } = d;
+  if (nextOnboardingStep(d) !== null || !members || budget_per_person_weekly_paise === undefined || !diet || !slots) return null;
+  const base = { ...who, members, slots, budget_per_person_weekly_paise, cuisines: [] };
+  return diet === 'veg' ? { ...base, diet } : { ...base, diet, veg_days: d.veg_days ?? [] };
+}
+
 /** i18n keys for each step. */
 export const ONBOARDING_PROMPT_KEY: Readonly<Record<OnboardingStepId, string>> = {
+  goals: 'onboarding.goals',
   members: 'onboarding.members',
   budget: 'onboarding.budget',
   diet: 'onboarding.diet',

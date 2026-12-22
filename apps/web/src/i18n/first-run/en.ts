@@ -6,7 +6,7 @@ export const en = {
   'splash.skip': 'Skip intro',
   'language.subtitle': 'Pick the language you think about food in.',
   'language.legend': 'Language',
-  'name.title': 'Who are we cooking for?',
+  'name.title': 'What’s your name?',
   'name.label': 'Your name',
   'age.label': 'Your age',
   'age.optional': 'Optional',

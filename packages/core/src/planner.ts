@@ -1,6 +1,6 @@
 import { isPulseCourse, type Dish, type Kitchen } from '@mealapp/data';
 import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Theme, Week, Weekday } from './types';
-import { CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
+import { ALL_WEEKDAYS, CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
 import {
   RICE_MEALS_PER_WEEK, cerealRegime, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek, riceMealsPerWeek,
 } from './household';
@@ -89,6 +89,9 @@ const W = {
   noise: 1.0,            // random preference per dish, for variety between seeds
   repeat: 0.8,           // per earlier day this dish was cooked this week
   nonvegUrgency: 2.0,    // pulls non-veg in while the household is below its weekly minimum
+  // Added on the last day a household with veg days can eat it: the day they chose beats the day's theme
+  // and the weekend's signature special. Without it Saturday-only households got meat in 4 weeks of 10.
+  nonvegLastChance: 4.0,
   riceUrgency: 2.0,      // pulls rice in while below the region's weekly rice target
   riceAfterRice: -1.5,   // rice the day after a rice day: spread the week's rice meals out
   paneerUrgency: 2.0,    // pulls paneer in while a veg household is below its one sitting
@@ -354,6 +357,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const poolCosts = pool.filter((d) => d.course !== 'standalone').map(costOf).sort((a, b) => a - b);
     const medianDish = poolCosts[Math.floor(poolCosts.length / 2)] || 1;
     const nonvegShort = Math.max(0, nonvegTarget.min - st.nonvegSittings);
+    // Veg days can't take it, so the pull grows over the days that can: a Wednesday-only household has one chance.
+    const nonvegDaysLeft = Math.max(1, ALL_WEEKDAYS.slice(di).filter((d) => !h.veg_days?.includes(d)).length);
     const riceShort = Math.max(0, riceTarget.min - st.riceMeals);
     const paneerShort = Math.max(0, paneerMin - st.paneerSittings);
     const pulseAhead = di > 0 && st.pulseG >= PULSE_STEER_G_PER_DAY * di;
@@ -374,7 +379,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (rice) score += (W.riceUrgency * riceShort) / (7 - di) + (meal.slot === 'dinner' && !carriesTheme ? rw.riceDinner : 0) +
         (st.lastRiceDay === di - 1 && fewRice ? W.riceAfterRice : 0);
       if (base?.kind === 'roti' && meal.slot !== 'breakfast') score += rw.roti;
-      if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / (7 - di);
+      if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / nonvegDaysLeft + (h.veg_days?.length && nonvegDaysLeft === 1 ? W.nonvegLastChance : 0);
       if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / (7 - di);
       if (!carried && ds.some((d) => d.course === 'dal' && varieties(d).includes(EVERYDAY_DAL))) score += W.everydayDal;
       if (meal.shape === 'thali' && ds[0]!.course === 'dal' && (varieties(ds[0]!).includes(EVERYDAY_DAL)

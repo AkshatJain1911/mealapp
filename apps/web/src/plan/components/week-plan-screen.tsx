@@ -4,6 +4,7 @@ import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useReducer, useRef, useState } from 'react';
+import { clearDraft } from '@/app/onboarding/draft-store';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
@@ -104,7 +105,7 @@ function Plan() {
   const devTools = process.env.NODE_ENV === 'development' && (
     <button
       type="button"
-      onClick={() => { clearProfile(); clearPlan(); router.replace('/'); }}
+      onClick={() => { clearProfile(); clearDraft(); clearPlan(); router.replace('/'); }}
       className="mx-auto mt-4 h-11 rounded-full border-0 bg-white px-5 text-[14px] font-semibold text-[#14140F]"
     >
       {pt('dev.restart')}
