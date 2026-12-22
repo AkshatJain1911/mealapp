@@ -5,7 +5,7 @@ import { formatPaise, t } from '@/i18n';
 import { MONTHS_SHORT, WEEKDAYS_EN, WEEKDAYS_SHORT, pt, type PlanKey } from '@/i18n/plan';
 import { mealOf, pickKey, skipKey } from './keys';
 import { planSource as src } from './source';
-import type { Alternative, DayDishes, MealSlot, PlanDish, PlanHousehold, PlanState, SwapSlot } from './types';
+import type { Alternative, DayDishes, MealSlot, PlanBase, PlanDish, PlanHousehold, PlanState, SwapSlot } from './types';
 
 export const DAY_COLORS = ['#B8E0A8', '#C5D9F2', '#FAD2BC', '#DCD2F0', '#F6E2A0', '#B8E0A8', '#C5D9F2'] as const;
 
@@ -80,6 +80,8 @@ export interface RowModel {
   name: string;
   meta: string;
   plate: { dish: PlanDish; carry: boolean } | null;
+  /** The meal opened up like the lunch card. null when it is skipped: a tap adds it back instead. */
+  card: { label: string; detail: string; base: PlanBase | null } | null;
   action: { type: 'swap'; slot: SwapSlot } | { type: 'restore'; meal: MealSlot };
 }
 
@@ -93,8 +95,15 @@ const skippedRow = (day: number, meal: MealSlot): RowModel => ({
   name: pt('row.skipped'),
   meta: pt('row.add_back'),
   plate: null,
+  card: null,
   action: { type: 'restore', meal },
 });
+
+const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
+
+/** Why this dish, in a word or two, or ''. */
+const tagOf = (d: PlanDish): string =>
+  d.in_season ? pt('swap.tag.season') : d.protein ? pt('swap.tag.protein') : d.light ? pt('swap.tag.light') : '';
 
 function dishRow(s: PlanState, day: number, slot: 'breakfast' | 'snack' | 'dinner'): RowModel | null {
   if (isSkipped(s, day, slot)) return skippedRow(day, slot);
@@ -103,17 +112,28 @@ function dishRow(s: PlanState, day: number, slot: 'breakfast' | 'snack' | 'dinne
   if (!dish) return null;
   const base = { focusKey: `${day}:${slot}`, label: pt(SLOT_LABEL[slot]), action: { type: 'swap' as const, slot } };
   if (slot === 'dinner' && d.carry) {
+    const meta = pt(isSkipped(s, day, 'lunch') ? 'row.cooked_fresh' : 'row.from_lunch', { base: d.dinner_base?.name ?? '' });
+    const mins = src.currentDish(s, day, 'dinner')?.prep_mins ?? 0;
     return {
       ...base,
       name: dish.name,
-      meta: pt(isSkipped(s, day, 'lunch') ? 'row.cooked_fresh' : 'row.from_lunch', { base: d.dinner_base?.name ?? '' }),
+      meta,
+      card: { label: pt('lunch.label', { meal: base.label, mins }), detail: meta, base: d.dinner_base },
       plate: { dish, carry: d.dinner_base?.rice !== true },
     };
   }
-  if (dish.prep_mins === 0) return { ...base, name: dish.name, meta: pt('row.leftovers'), plate: { dish, carry: false } };
+  if (dish.prep_mins === 0) {
+    const meta = pt('row.leftovers');
+    return { ...base, name: dish.name, meta, card: { label: base.label, detail: meta, base: null }, plate: { dish, carry: false } };
+  }
   const mins = pt('row.mins', { mins: dish.prep_mins });
   const meta = dish.side ? pt('row.with', { meta: mins, side: dish.side.name }) : mins;
-  return { ...base, name: dish.name, meta: s.picks[pickKey(day, slot)] ? pt('row.pick', { meta }) : meta, plate: { dish, carry: false } };
+  const card = {
+    label: pt('lunch.label', { meal: base.label, mins: dish.prep_mins }),
+    detail: dish.side ? pt('lunch.sides', { sides: dish.side.name }) : capital(tagOf(dish)),
+    base: slot === 'dinner' ? d.dinner_base : null,
+  };
+  return { ...base, name: dish.name, meta: s.picks[pickKey(day, slot)] ? pt('row.pick', { meta }) : meta, card, plate: { dish, carry: false } };
 }
 
 export function mealRows(s: PlanState, day: number): { before: RowModel[]; after: RowModel[] } {
@@ -131,6 +151,8 @@ export function mealRows(s: PlanState, day: number): { before: RowModel[]; after
 
 export interface LunchModel {
   label: string;
+  /** The same meal as a closed row. */
+  row: { label: string; name: string; meta: string };
   items: { slot: 'dal' | 'sabzi'; dish: PlanDish }[];
   sides: string;
   dishes: DayDishes;
@@ -144,8 +166,14 @@ export function lunchModel(s: PlanState, day: number): LunchModel | null {
   if (d.dal) items.push({ slot: 'dal', dish: d.dal });
   if (d.sabzi) items.push({ slot: 'sabzi', dish: d.sabzi });
   const sides = joinAnd([d.base?.name, ...d.sides.map((x) => x.name)].filter((x): x is string => !!x));
+  const mins = pt('row.mins', { mins: lunchMinutes(d) });
   return {
     label: pt('lunch.label', { meal: pt(SLOT_LABEL[d.main]), mins: lunchMinutes(d) }),
+    row: {
+      label: pt(SLOT_LABEL[d.main]),
+      name: joinAnd(items.map((i, k) => (k ? low(i.dish.name) : i.dish.name))),
+      meta: sides ? pt('row.with', { meta: mins, side: sides }) : mins,
+    },
     items, sides: sides && pt('lunch.sides', { sides }), dishes: d,
   };
 }
@@ -217,7 +245,7 @@ export function filterAlternatives(alts: readonly Alternative[], current: PlanDi
 }
 
 export function optionMeta(d: PlanDish): string {
-  const tag = d.in_season ? pt('swap.tag.season') : d.protein ? pt('swap.tag.protein') : d.light ? pt('swap.tag.light') : '';
+  const tag = tagOf(d);
   const mins = pt('row.mins', { mins: d.prep_mins });
   return tag ? `${mins}, ${tag}` : mins;
 }

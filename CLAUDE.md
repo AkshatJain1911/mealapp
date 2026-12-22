@@ -197,7 +197,7 @@ Accompaniment   id (dahi|salad|papad|sambar|coconut-chutney|green-chutney), name
 - `regions[]` lets one dish serve several cuisine choices without duplicating it (poha is West and
   North; upma South and North). `pan_indian` stands alone and is in every pool.
 - `course` is what a dish is at the thali: `dal` (dal tadka, moong, masoor, kadhi, sambar, rasam: the
-  wet pulse dish, which decides the base), `legume` (rajma, chole: whole-legume curries that take the
+  wet pulse dish, which decides the base), `legume` (rajma, chole, matki usal: whole-legume curries that take the
   dal's place and decide the base the same way, but are not dals, so the no-dal-at-a-roti-lunch rule
   does not touch chole-puri), or `sabzi` (vegetables, paneer, soya, egg, meat, fish). Every cuisine has
   at least three dals, four veg sabzis and two veg specials, enforced by test.
@@ -273,7 +273,7 @@ Week      week_of (Monday, IST), days: Day[7]
 ```
 Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slots[] (subset of
             breakfast|lunch|dinner|snack, chosen once at setup), budget_per_person_weekly_paise, diet,
-            veg_days?, cuisines: (north|south|east|west)[], food_region?, home_state?,
+            veg_days?, cuisines: (north|south|east|west)[], kitchens?: Kitchen[], food_region?, home_state?,
             themes?: { weekday: theme | null }, leftovers_day?: weekday | null
 ```
 
@@ -284,19 +284,25 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
 
 - `members`: one entry per person; household size is `members.length`. Onboarding hint: adult man
   large (1.0), adult woman medium (0.85), child small (0.6).
-- `cuisines`: **not asked at onboarding** (founder decision, Dec 2026), so onboarded households have an
-  empty list. Empty = no preference = all. Pan-India dishes are always in the pool. East covers
+- `cuisines` and `kitchens`: **asked at onboarding again** (founder decision, late Dec 2026, reversing the earlier one
+  to drop the question). The choices (`CUISINE_CHOICES`, any number) are North Indian, Punjabi, South Indian,
+  Maharashtrian, Gujarati, Bengali, or a bit of everything, which is preselected and stored as an empty list. The
+  answer is optional, so households set up before it stay set up. A broad choice (North, South Indian) is just its
+  region. A narrow one takes its region's dishes and favours its kitchen through `kitchens` (`cuisineFit`, a
+  weighting): one kitchen alone is too few dishes for a week, so a Maharashtrian week is about 70% Maharashtrian,
+  a Gujarati or Punjabi one about half. Swaps list chosen cuisines first and still offer everything.
+  Punjabi stays `mixed`, not wheat-led: a cuisine choice is not a home state. Empty = no preference = all. Pan-India dishes are always in the pool. East covers
   Bengal, Odisha, Bihar and the North-East.
 - `food_region` (rice_led | wheat_led | mixed) is not asked at onboarding, and neither is `home_state`. It is derived from
-  `home_state` when known (see Cereal regime), else from cuisines (South or East only → rice_led,
+  `home_state` when known (see Cereal regime), else from the cuisine choice (South or East only → rice_led,
   anything else, North included → mixed), unless overridden. Only `home_state` can make a household
   wheat-led: North covers UP, Delhi, Bihar and MP, which are mixed.
 - `home_state` (optional): the state the household's food comes from, not the city it lives in. Sets
   the cereal regime, the non-veg frequency and the Punjab/Rajasthan/Haryana veg default. **Not asked at
   onboarding** (founder decision, Dec 2026: the question and its Punjab/Haryana/Rajasthan follow-up were
-  removed). The planner still supports it, but every onboarded household uses the fallback, and with no cuisines
-  either that is always `mixed`.
-- Onboarding asks five things, in order: goals, members, budget, diet, slots (`core/onboarding.ts`), then opens the
+  removed). The planner still supports it, but every onboarded household uses the fallback: rice-led for
+  South Indian and Bengali choices alone, `mixed` for the rest.
+- Onboarding asks six things, in order: goals, members, budget, diet, cuisines, slots (`core/onboarding.ts`), then opens the
   week. There is no summary page (founder decision, Dec 2026); the plan's pencil reopens the questions, filled in.
   Goals (`budget`, `order_less`, `decide`, `cook`, `groceries`; pick any, skippable) are stored only: the
   planner does not read them yet.
@@ -462,8 +468,8 @@ The rice/wheat binary was wrong: Bihar runs 5.5 kg rice and 5 kg wheat per perso
 - **Non-veg** defaults to 1 sitting a week, set by state. Kerala, Goa, Assam, Bengal and the
   North-East get 2–3×. Punjab, Rajasthan and Haryana default the household to vegetarian outright
   (a pre-selection; the user's choice wins). Implemented, but it needs `home_state`, which onboarding no
-  longer asks. With veg days set, the pull toward it counts only the days that can take it, and on the last
-  such day it beats the theme, so a household that eats meat only on Saturday gets it. Without `home_state`, an
+  longer asks (a Bengali-only cuisine choice does give 2–3×). The pull toward it counts only the days that can take it, and on the last
+  such day (Sunday without veg days) it beats the theme, so a household that eats meat only on Saturday gets it. Without `home_state`, an
   East-only cuisine choice reads as 2–3×; Kerala and Goa need `home_state`.
 - **Diet defaults**: North and Central households default to vegetarian; surface non-veg prominently
   in the South, East and North-East (Hindu vegetarianism is 71% in the North, 18% in the East).
@@ -566,8 +572,9 @@ koraishutir kochuri (fresh peas, `season_only`: winter).
 
 ### Evening snack — implemented
 
-An optional fourth eating occasion. Eleven seeded snacks (chaas, roasted chana, chai with makhana, cut
-fruit, sundal, dhokla, poha chivda, sprouts chaat, peanut chaat, bhel, jhal muri), each at most twice a
+An optional fourth eating occasion. Eighteen seeded snacks (chaas, roasted chana, chai with makhana, cut
+fruit, sundal, dhokla, poha chivda, sprouts chaat, peanut chaat, bhel, jhal muri, masala corn, banana shake,
+lassi, aloo chaat, roasted shakarkandi, khakhra with chai, kothimbir vadi), each at most twice a
 week and never two days running. Each has a `snack_form`, and forms rotate the same way (at most twice
 a week, never two days running), so a week is not four chaats. Kanda poha stays a breakfast; chivda is
 poha's chai-time form. Quantities are estimates.
@@ -583,6 +590,13 @@ bhurji; regional sabzis so every cuisine fills a thali (beans poriyal, cabbage t
 roast, begun bhaja, labra, sev tameta, batata bhaji); one-pots (moong dal khichdi, veg pulao, bisi
 bele bath, tehri); specials (veg biryani, misal pav, alur dom; rajma is also a special); plain dosa;
 eleven snacks; puri and makki di roti as bases.
+Late Dec 2026, 35 more (145 in all; quantities are estimates that someone who cooks should check): non-veg
+(kadai chicken, keema matar, mutton curry, chicken pulao, Kolhapuri chicken, prawn masala, Goan fish curry, fish
+fry, shorshe maach), egg (anda curry, Kerala egg roast, anda paratha, boiled eggs and toast), Maharashtrian (varan,
+pithla, matki usal, a `legume`; bharli vangi, bhendi bhaji, thalipeeth, masale bhat), Gujarati (kadhi, bateta nu
+shaak, undhiyu, winter only), Bengali (bhaja moong dal, aloo posto, shukto, chhanar dalna, bhuni khichuri) and
+seven snacks. Meat and fish have their own places in the planner's shortlists, and a day that nothing on the
+shortlists fits is retried with longer ones: with more dishes, some weeks otherwise had no valid day and threw.
 Not yet added: aloo shimla mirch, aloo beans, kaddu, lauki kofta (with a dal it breaks the 120-minute cap).
 
 ### Weekly essentials (counts against the budget) — partly built
@@ -629,7 +643,7 @@ Settled:
 - **Budget** is a ceiling; the spend band is removed.
 - **Rice cap** is regional: unlimited when rice-led, one a day otherwise.
 - **Household composition** uses large/medium/small portions per member.
-- **Region** comes from `home_state` when known, else from `cuisines` (neither is asked at onboarding, so `mixed`), overridable via
+- **Region** comes from `home_state` when known, else from `cuisines` (asked; `home_state` is not), overridable via
   `food_region`. Not asked separately.
 
 Open:
@@ -641,9 +655,9 @@ Open:
    with estimated yields (chicken curry cut 0.75, cauliflower 0.65…). 55 g egg = one egg per sitting.
 4. **Essentials quantities.** Only milk is measured. Curd, fruit, eggs, bread and tea/coffee need
    figures, and eggs can't go to veg households.
-5. **Neither `home_state` nor `cuisines` is asked, so every household gets the same plan style**: dishes
-   from all regions in one week, a mixed regime (3–5 rice meals) and 1×/week non-veg. South and East
-   homes are no longer rice-led. In particular, Kerala and Goa get the
+5. **`home_state` is not asked, and "a bit of everything" is the default cuisine**: a household that
+   keeps it gets dishes from all regions in one week, a mixed regime (3–5 rice meals) and 1×/week non-veg,
+   wherever it is from. In particular, Kerala and Goa get the
    1×/week non-veg default; Punjab, Haryana and Rajasthan are read as mixed (3–5 rice meals a week, not
    2–3) and get no veg pre-selection; Delhi and UP can get dal with roti at lunch. Watch for this in user
    feedback.

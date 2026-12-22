@@ -1,4 +1,4 @@
-import type { Accompaniment, Base, Dish, DishType, Ingredient, MealSlot, PriceSeed, Region } from '@mealapp/data';
+import type { Accompaniment, Base, Dish, DishType, Ingredient, Kitchen, MealSlot, PriceSeed, Region } from '@mealapp/data';
 
 export type { MealSlot };
 
@@ -78,7 +78,7 @@ export type IndianState =
   | 'maharashtra' | 'manipur' | 'meghalaya' | 'mizoram' | 'nagaland' | 'odisha' | 'punjab' | 'rajasthan'
   | 'sikkim' | 'tamil-nadu' | 'telangana' | 'tripura' | 'uttar-pradesh' | 'uttarakhand' | 'west-bengal';
 
-/** Onboarding cuisine choices. Empty selection = no preference = all. Pan-India dishes are always in. */
+/** The regions a household's dishes come from. Empty = no preference = all. Pan-India dishes are always in. */
 export type Cuisine = 'north' | 'south' | 'east' | 'west';
 
 /**
@@ -107,6 +107,11 @@ export type Household = HouseholdDiet & {
   /** Collected per person (how people think about it); all maths runs on × members. */
   budget_per_person_weekly_paise: number;
   cuisines: Cuisine[];                           // [] = no preference
+  /**
+   * Kitchens to favour within those regions (Punjabi within North). A weighting, never a filter: one
+   * kitchen alone is too few dishes for a week under the variety caps. Unset = the whole region equally.
+   */
+  kitchens?: Kitchen[];
   /** Not asked at onboarding; derived from home_state, else cuisines, unless set. */
   food_region?: FoodRegion;
   /**

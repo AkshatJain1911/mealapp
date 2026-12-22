@@ -14,6 +14,7 @@ export const PORTION = {
   paneer_g: 40,
   egg_pieces: 1,                // 55 g
   meat_g: 100,
+  mutton_g: 80,
   fish_g: 100,
   veg_g: { leafy: 150, gourd: 200, root: 100, regular: 115 } satisfies Record<VegDensity, number>,
 } as const;
@@ -67,7 +68,7 @@ function edibleTarget(i: Ingredient): number {
     case 'pulse': return PORTION.pulse_g;
     case 'paneer': return PORTION.paneer_g;
     case 'egg': return PORTION.egg_pieces;
-    case 'meat': return PORTION.meat_g;
+    case 'meat': return i.id === 'mutton' ? PORTION.mutton_g : PORTION.meat_g;
     case 'fish': return PORTION.fish_g;
     case 'vegetable': return PORTION.veg_g[i.veg_density ?? 'regular'];
     default: throw new Error(`'${i.id}' is not a primary ingredient`);

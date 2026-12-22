@@ -82,5 +82,13 @@ export const cook: CookCatalogue = {
     eggs: 'अंडे',
     chicken: 'चिकन',
     fish: 'मछली',
+    mutton: 'मटन',
+    'chicken-keema': 'चिकन कीमा',
+    prawns: 'झींगा',
+    'sweet-corn': 'स्वीट कॉर्न',
+    shakarkandi: 'शकरकंदी',
+    khakhra: 'खाखरा',
+    matki: 'मटकी (मोठ)',
+    posto: 'खसखस',
   },
 };
