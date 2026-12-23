@@ -1,4 +1,6 @@
 import { pt } from '@/i18n/plan';
+import type { Addon } from '@/store/doc';
+import { addonLines } from '@/wants/view';
 import { isUnplanned } from '../from-today';
 import type { PlanState, SwapSlot } from '../types';
 import { dayInfo, dayMeta, lunchModel, lunchText, mealRows, soakFor, type RowModel } from '../view';
@@ -16,9 +18,11 @@ export interface DayViewHandlers {
 }
 
 /** One day: its theme and cooking time, the soak reminder, breakfast, the thali lunch, snack, dinner. */
-export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
+export function DayView({ plan, day, anim, reminded, devTools, handlers, addons = [] }: {
   plan: PlanState;
   day: number;
+  /** "Just me" portions: shown under their meal. */
+  addons?: readonly Addon[];
   /** 'wp-a' / 'wp-b' alternate to replay the rise-in on each change; '' on first paint. */
   anim: string;
   reminded: boolean;
@@ -27,8 +31,16 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
 }) {
   const info = dayInfo(plan, day);
   const soak = soakFor(plan, day);
-  const rows = mealRows(plan, day);
-  const lunch = lunchModel(plan, day);
+  const withAddons = (r: RowModel): RowModel => {
+    const meal = r.action.type === 'swap' ? r.action.slot : r.action.meal;
+    const x = addonLines(addons, day, meal);
+    return x.length ? { ...r, meta: [r.meta, ...x].filter(Boolean).join('. ') } : r;
+  };
+  const raw = mealRows(plan, day);
+  const rows = { before: raw.before.map(withAddons), after: raw.after.map(withAddons) };
+  const lunch0 = lunchModel(plan, day);
+  const lunchExtra = addonLines(addons, day, 'lunch');
+  const lunch = lunch0 && lunchExtra.length ? { ...lunch0, sides: [lunch0.sides, ...lunchExtra].join('. ') } : lunch0;
   const next = day + 1 < plan.week.days.length ? day + 1 : null;
   const press = (row: RowModel, key: string) => (row.action.type === 'swap' ? handlers.onSwap(row.action.slot, key) : handlers.onRestore(row));
 

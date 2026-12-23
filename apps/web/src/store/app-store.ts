@@ -18,6 +18,8 @@
 import { currentMoment } from '@/clock/clock';
 import { withBaseline } from '@/groceries/week-need';
 import { planSource } from '@/plan/source';
+// Registers standing.apply: repeats and ways of eating "from now on" go onto each new week.
+import '@/wants/apply';
 import { BACKUP_KEY, DOC_KEY, UNREADABLE_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, migrateV1, parseDoc, rollover, type AppDoc, type FreshFor } from './doc';
 
 export interface UndoToken {

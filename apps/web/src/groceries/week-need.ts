@@ -14,8 +14,9 @@ import type { GroceryItem, GroceryList } from './types';
 type Recipes = AppDoc['recipes'];
 const { household } = planSource.getWeekPlan();
 
+/** Add-ons to buy for: a note (a plate made differently) buys nothing. */
 export const listAddons = (addons: readonly Addon[]): ListAddon[] =>
-  addons.map((a) => {
+  addons.filter((a) => a.note === undefined).map((a) => {
     const [d, s] = a.key.split(':');
     return { day: Number(d), slot: s as MealSlot, dish_id: a.dish_id };
   });

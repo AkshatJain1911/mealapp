@@ -21,7 +21,7 @@ import { altNeeds, comparisonOf } from '@/groceries/week-need';
 import { formatPaise } from '@/i18n';
 import { sendOrder } from '@/home/order';
 import { appStore, type UndoToken } from '@/store/app-store';
-import { freshPlan, planOf, withPlan, type AppDoc } from '@/store/doc';
+import { freshPlan, planOf, standing, withPlan, type AppDoc } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
 import type { MyRecipe } from '@/recipes/types';
@@ -98,7 +98,7 @@ function Plan() {
     appStore.update((d) => {
       if (d.week.plan) return d;
       const fresh = freshPlan(moment.monday, freshFor, d.never);
-      return withPlan(d, planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight));
+      return standing.apply(withPlan(d, planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight)));
     });
   }, [plan === null, moment]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!plan || !moment) return null;
@@ -306,6 +306,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
             <DayView
               plan={s.plan}
               day={s.day}
+              addons={doc.week.addons}
               anim={anim}
               reminded={s.reminded[s.day] === true}
               devTools={devTools}
@@ -388,7 +389,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
           />
         )}
         {buyOpen && <BuySheet key="buy" items={toBuy} spare={spare} onSend={sendNew} onClose={() => setBuyOpen(false)} />}
-        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} recipes={recipes} onClose={close} />}
+        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} recipes={recipes} addons={doc.week.addons} onClose={close} />}
       </AnimatePresence>
     </div>
   );

@@ -8,6 +8,7 @@ import { low } from '@/groceries/text';
 import type { PlanDish } from '@/plan/types';
 import { REFERENCE_STEPS } from './steps/reference-steps';
 import { PLACEHOLDER_STEPS } from './steps/placeholder-steps';
+import { NO_OG_SUFFIX, WANT_STEPS, noOgSteps } from '@/wants/placeholder';
 
 export type Mood = 'all' | 'quick' | 'light' | 'spicy';
 export const MOODS: readonly Mood[] = ['all', 'quick', 'light', 'spicy'];
@@ -34,9 +35,14 @@ export function fitsMood(d: PlanDish, mood: Mood): boolean {
   return true;
 }
 
-/** Cooking steps: the design's for 16 dishes, PLACEHOLDER for the rest. Empty for the leftovers night. */
+/**
+ * Cooking steps: the design's for 16 dishes, PLACEHOLDER for the rest (and for dishes picked in "Want
+ * something specific?"). A no-onion-or-garlic version is its dish's steps after one line on what to
+ * leave out. Empty for the leftovers night.
+ */
 export function appSteps(id: string): readonly string[] {
-  return REFERENCE_STEPS[id] ?? PLACEHOLDER_STEPS[id] ?? [];
+  if (id.endsWith(NO_OG_SUFFIX)) return noOgSteps(appSteps(id.slice(0, -NO_OG_SUFFIX.length)));
+  return REFERENCE_STEPS[id] ?? PLACEHOLDER_STEPS[id] ?? WANT_STEPS[id] ?? [];
 }
 
 /** Ingredient ids in the catalogue recipe (as bought). */

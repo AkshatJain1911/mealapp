@@ -9,10 +9,11 @@
  *  - everything else (the "never" list, ratings, my recipes, money saved, repeats, ways of eating) is
  *    kept across weeks.
  */
+import type { Meal } from '@mealapp/core';
 import { NO_PICKS, type Picks } from '@/groceries/compare';
 import type { StoreId } from '@/groceries/store/types';
 import { planSource as src } from '@/plan/source';
-import type { PlanState, SwapSlot } from '@/plan/types';
+import type { PlanState } from '@/plan/types';
 import { isRecipe, type MyRecipe } from '@/recipes/types';
 
 export const DOC_KEY = 'mealapp.v2';
@@ -89,22 +90,31 @@ export interface Order {
   home?: Record<string, number>;
 }
 
-/** "Just me": one portion of a dish added to a meal, for one person. `by`: a pick, or a way of eating. */
+/**
+ * "Just me": one portion of a dish added to a meal, for one person. `by`: a pick, or a way of eating.
+ * With `note`, nothing is added: it tells the cook how to make that person's plate of `dish_id`
+ * ("Your dal tadka, made without onion or garlic"), and buys nothing.
+ */
 export interface Addon {
   key: MealKey;
   dish_id: string;
   by: 'want' | WayKey;
+  note?: string;
 }
 
 export type WayKey = 'protein' | 'light' | 'sugar' | 'jain' | 'vrat' | 'gluten';
 export type Who = 'all' | 'me';
 
-/** One meal a way of eating changed for everyone: `from` → `to`. Turn off puts `from` back if `to` is still there. */
+/**
+ * One meal a way of eating changed for everyone, whole: `before` → `after` (a dish, a base, or the
+ * whole meal on a vrat day). Turn off puts `before` back only where the meal is still `after`, so
+ * the user's own swaps since then stay.
+ */
 export interface WayChange {
   day: number;
-  slot: SwapSlot;
-  from: string;
-  to: string;
+  meal: 'breakfast' | 'lunch' | 'snack' | 'dinner';
+  before: Meal;
+  after: Meal;
 }
 
 /** The way of eating on this week, and exactly what it changed. */
@@ -112,8 +122,10 @@ export interface ActiveWay {
   key: WayKey;
   who: Who;
   span: 'week' | 'always';
+  /** Vrat: the fasting day (Monday = 0), which the household picks. Null for every other way. */
+  day: number | null;
   changes: WayChange[];
-  /** Dishes the user unticked: left as they were. */
+  /** Meals the user unticked (`day:meal`): left as they were. */
   dropped: string[];
 }
 
@@ -144,6 +156,9 @@ export interface Repeat {
 export interface StandingWay {
   key: WayKey;
   who: Who;
+  /** Vrat: the weekday of the fast. */
+  day: number | null;
+  /** Dishes the user unticked (by dish id, so it carries to new weeks). */
   dropped: string[];
 }
 
@@ -339,20 +354,31 @@ function cleanRecipes(v: unknown): Record<string, MyRecipe> {
 
 const WAY_KEYS: readonly string[] = ['protein', 'light', 'sugar', 'jain', 'vrat', 'gluten'];
 const isWho = (v: unknown) => v === 'all' || v === 'me';
-const SLOTS: readonly string[] = ['breakfast', 'dal', 'sabzi', 'snack', 'dinner'];
 
 /** The v3 parts of a week. A bad entry is dropped, never the rest of the week. */
 function cleanAddons(v: unknown): Addon[] {
   if (!Array.isArray(v)) return [];
   return v.filter((a): a is Addon => obj(a) && typeof a.key === 'string' && typeof a.dish_id === 'string' && !!src.dish(a.dish_id) &&
-    (a.by === 'want' || WAY_KEYS.includes(a.by as string)));
+    (a.by === 'want' || WAY_KEYS.includes(a.by as string)) && (a.note === undefined || typeof a.note === 'string'));
+}
+
+const MEALS: readonly string[] = ['breakfast', 'lunch', 'snack', 'dinner'];
+/** A core Meal, checked as far as the plan needs: its shape and the ids it names. */
+function isMeal(v: unknown): v is Meal {
+  if (!obj(v) || !MEALS.includes(v.slot as string)) return false;
+  if (v.shape === 'leftovers') return true;
+  if (v.shape === 'standalone') return typeof v.dish_id === 'string';
+  if (v.shape === 'plate') return typeof v.dish_id === 'string' && typeof v.base_id === 'string';
+  if (v.shape === 'thali') return typeof v.dal_id === 'string' && typeof v.sabzi_id === 'string' && typeof v.base_id === 'string';
+  return false;
 }
 
 function cleanWay(v: unknown): ActiveWay | null {
   if (!obj(v) || !WAY_KEYS.includes(v.key as string) || !isWho(v.who) || (v.span !== 'week' && v.span !== 'always')) return null;
   const changes = Array.isArray(v.changes) ? v.changes.filter((c): c is WayChange => obj(c) && Number.isInteger(c.day) &&
-    SLOTS.includes(c.slot as string) && typeof c.from === 'string' && typeof c.to === 'string') : [];
-  return { key: v.key as WayKey, who: v.who as Who, span: v.span, changes, dropped: isStrings(v.dropped) ? v.dropped : [] };
+    MEALS.includes(c.meal as string) && isMeal(c.before) && isMeal(c.after)) : [];
+  const day = Number.isInteger(v.day) && (v.day as number) >= 0 && (v.day as number) <= 6 ? (v.day as number) : null;
+  return { key: v.key as WayKey, who: v.who as Who, span: v.span, day, changes, dropped: isStrings(v.dropped) ? v.dropped : [] };
 }
 
 function cleanSavings(v: unknown): SavingEntry[] {
@@ -375,7 +401,8 @@ function cleanRepeats(v: unknown): Repeat[] {
 
 function cleanWays(v: unknown): StandingWay[] {
   if (!Array.isArray(v)) return [];
-  return v.filter((w): w is StandingWay => obj(w) && WAY_KEYS.includes(w.key as string) && isWho(w.who) && isStrings(w.dropped));
+  return v.filter((w): w is StandingWay => obj(w) && WAY_KEYS.includes(w.key as string) && isWho(w.who) && isStrings(w.dropped))
+    .map((w) => ({ key: w.key, who: w.who, day: Number.isInteger(w.day) ? w.day : null, dropped: w.dropped }));
 }
 
 /** A week as saved (v2 or v3) with every v3 field present. Key order: the v2 fields, then the v3 ones. */

@@ -9,7 +9,7 @@
  * - Moving forward through setup replaces, so Back never walks into a finished step.
  */
 import type { useRouter } from 'next/navigation';
-import { appStore } from '@/store/app-store';
+import { appStore, type UndoToken } from '@/store/app-store';
 import type { AppDoc } from '@/store/doc';
 import { GROCERIES_SETUP, PLAN_SETUP, setupStep, type OpenStep } from './flow';
 
@@ -111,12 +111,32 @@ export function tagSetupUrl(on: boolean): void {
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}`);
 }
 
-// ─── A message for the next page (the demo-payment note, shown on home) ───
+// ─── A message for the next page (the demo-payment note, a change made on /want), shown on home ───
 
-let flash: string | null = null;
-export const setFlash = (text: string): void => { flash = text; };
-export function takeFlash(): string | null {
+export interface Flash { text: string; undo: UndoToken | null }
+let flash: Flash | null = null;
+/** `undo`: the change it reports, so home's toast can offer Undo (while nothing has changed since). */
+export const setFlash = (text: string, undo: UndoToken | null = null): void => { flash = { text, undo }; };
+export function takeFlash(): Flash | null {
   const f = flash;
   flash = null;
   return f;
+}
+
+/**
+ * Back to `parent` after finishing on a page that pushed `depth` entries of its own (a /want result
+ * opened from /want): a real history back over all of them when the page was pushed from its parent,
+ * so the phone's back button doesn't walk into the finished page; otherwise a replace.
+ */
+export function leaveTo(router: Router, parent: string, depth: number): void {
+  const here = window.location.pathname;
+  const parents = readParents();
+  if (parents[here] === pathOf(parent)) {
+    delete parents[here];
+    writeParents(parents);
+    if (depth > 0) window.history.go(-(depth + 1));
+    else router.back();
+    return;
+  }
+  router.replace(parent);
 }

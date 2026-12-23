@@ -161,6 +161,9 @@ const hi = {
   'cook.dinner': 'रात का खाना',
   'cook.phulka': 'फुल्का',
   'cook.both': '{dish} दोपहर और रात, दोनों के लिए बनाएं।',
+  'cook.extra': 'एक व्यक्ति के लिए अलग से: {dish} (एक प्लेट)',
+  'cook.extra.no_og': 'एक प्लेट {dish} बिना प्याज़ और लहसुन',
+  'cook.extra.note': 'एक व्यक्ति के लिए: {note}', // TODO(i18n): the note itself is English (wants/placeholder.ts)
   'cook.recipe': '{dish}: हमारी रेसिपी',
   'cook.recipe.ingredients': 'सामग्री ({n} लोगों के लिए):',
   'cook.recipe.ingredients.one': 'सामग्री (1 व्यक्ति के लिए):',

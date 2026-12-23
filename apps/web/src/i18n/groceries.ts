@@ -122,6 +122,7 @@ const en = {
   'uses.every_meal': 'almost every meal',
   'uses.lunch_dinner': '{names}, {day} lunch and dinner',
   'uses.on_day': '{names} on {day}',
+  'uses.for_you': '{name} for you', // new: a "just me" portion
   'uses.on_two': '{names} on {a} and {b}',
   'uses.every_day': '{names} every day',
   'uses.on_n': '{names} on {n} days',

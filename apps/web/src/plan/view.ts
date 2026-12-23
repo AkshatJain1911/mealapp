@@ -5,6 +5,7 @@ import { formatPaise, t } from '@/i18n';
 import { MONTHS_SHORT, WEEKDAYS_EN, WEEKDAYS_HI, WEEKDAYS_SHORT, ph, pt, type PlanKey } from '@/i18n/plan';
 import { scaleLine, stepHasAmount } from '@/recipes/scale';
 import type { MyRecipe } from '@/recipes/types';
+import type { Addon } from '@/store/doc';
 import { MOCK_COSTS } from './mock-data';
 import { mealOf, pickKey, skipKey } from './keys';
 import { planSource as src } from './source';
@@ -253,6 +254,8 @@ export function swapHeader(s: PlanState, day: number, slot: SwapSlot, bought = f
 export interface CookRow {
   slot: string;
   food: string;
+  /** "Just me" at this meal: one plate made differently, or one portion of another dish. */
+  extra?: string[];
   plate: { kind: 'mini'; dish: PlanDish; carry: boolean } | { kind: 'thali'; dishes: DayDishes };
 }
 
@@ -297,7 +300,16 @@ function cookRecipes(d: DayDishes, on: (m: MealSlot) => boolean, n: number, reci
   return out;
 }
 
-export function cookMenu(s: PlanState, day: number, h: PlanHousehold, recipes: Readonly<Record<string, MyRecipe>> = {}): CookMenu {
+/** What one person has differently at a meal, for the cook (Hindi). */
+function extrasFor(addons: readonly Addon[], day: number, slot: MealSlot): string[] {
+  return addons.filter((a) => a.key === `${day}:${slot}`).map((a) => {
+    const dish = src.dish(a.dish_id)?.name_hi ?? a.dish_id;
+    if (a.note === undefined) return ph('cook.extra', { dish });
+    return a.by === 'jain' ? ph('cook.extra.no_og', { dish }) : ph('cook.extra.note', { note: a.note });
+  });
+}
+
+export function cookMenu(s: PlanState, day: number, h: PlanHousehold, recipes: Readonly<Record<string, MyRecipe>> = {}, addons: readonly Addon[] = []): CookMenu {
   const d = dayDishes(s, day);
   const n = h.members.length;
   const rows: CookRow[] = [];
@@ -313,6 +325,11 @@ export function cookMenu(s: PlanState, day: number, h: PlanHousehold, recipes: R
     rows.push({ slot: ph('cook.dinner'), food, plate: { kind: 'mini', dish: d.dinner, carry: d.carry } });
   }
   const both = d.carry && d.sabzi && on('lunch') && on('dinner');
+  const slotOf: Record<string, MealSlot> = { [ph('cook.breakfast')]: 'breakfast', [ph('cook.lunch')]: 'lunch', [ph('cook.snack')]: 'snack', [ph('cook.dinner')]: 'dinner' };
+  for (const r of rows) {
+    const x = extrasFor(addons, day, slotOf[r.slot]!);
+    if (x.length) r.extra = x;
+  }
   return {
     day: dayInfo(s, day).hi,
     people: ph(n === 1 ? 'cook.people.one' : 'cook.people.other', { n }),
@@ -324,7 +341,7 @@ export function cookMenu(s: PlanState, day: number, h: PlanHousehold, recipes: R
 
 /** The menu as a WhatsApp message. */
 export function cookText(m: CookMenu): string {
-  const lines = [m.day, m.people, '', ...m.rows.map((r) => `${r.slot}: ${r.food}`)];
+  const lines = [m.day, m.people, '', ...m.rows.flatMap((r) => [`${r.slot}: ${r.food}`, ...(r.extra ?? []).map((x) => `  + ${x}`)])];
   if (m.note) lines.push('', m.note);
   for (const r of m.recipes) {
     lines.push('', `*${r.title}*`, r.ingredients_title, ...r.ingredients.map((x) => `- ${x}`), r.steps_title, ...r.steps.map((x, k) => `${k + 1}. ${x}`));

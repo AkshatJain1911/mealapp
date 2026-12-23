@@ -17,19 +17,20 @@ import type { PlanState } from '@/plan/types';
 import { CATALOG_ORDER, GROUPS, amount, basicRank, displayOf, packLabels, tintOf } from './catalog';
 import { PLACEHOLDER_DISHES, PLACEHOLDER_INGREDIENTS, PLACEHOLDER_PRICES } from './placeholder-data';
 import { joinAnd, low } from './text';
+import { WANT_INGREDIENTS, WANT_PRICES, WANT_RECIPES } from '@/wants/placeholder';
 import type { GroceryItem, GroceryList } from './types';
 
 /** The dataset plus the placeholder recipes, as core wants it. */
 export const CATALOGUE: Catalogue = buildCatalogue(
-  [...dishes, ...PLACEHOLDER_DISHES],
+  [...dishes, ...PLACEHOLDER_DISHES, ...WANT_RECIPES],
   bases,
-  [...ingredients, ...PLACEHOLDER_INGREDIENTS],
-  [...priceSeeds, ...PLACEHOLDER_PRICES],
+  [...ingredients, ...PLACEHOLDER_INGREDIENTS, ...WANT_INGREDIENTS],
+  [...priceSeeds, ...PLACEHOLDER_PRICES, ...WANT_PRICES],
   accompaniments,
 );
 
-const PLACEHOLDER_DISH_IDS = new Set(PLACEHOLDER_DISHES.map((d) => d.id));
-const PLACEHOLDER_ING_IDS = new Set(PLACEHOLDER_INGREDIENTS.map((i) => i.id));
+const PLACEHOLDER_DISH_IDS = new Set([...PLACEHOLDER_DISHES, ...WANT_RECIPES].map((d) => d.id));
+const PLACEHOLDER_ING_IDS = new Set([...PLACEHOLDER_INGREDIENTS, ...WANT_INGREDIENTS].map((i) => i.id));
 
 /** Only `members` matters for quantities; the rest is what core's Household type requires. */
 function householdOf(members: readonly PortionSize[]): Household {
@@ -43,7 +44,7 @@ function householdOf(members: readonly PortionSize[]): Household {
 
 type UseKind = 'dish' | 'base' | 'side';
 /** One reason an item is on the list: a dish (or base, or side) on a day, at these meals. */
-export interface Use { kind: UseKind; id: string; day: number; slots: MealSlot[] }
+export interface Use { kind: UseKind; id: string; day: number; slots: MealSlot[]; /** A "just me" portion. */ mine?: true }
 
 const BASE_NAMES: Readonly<Record<string, string>> = { phulka: 'phulka', 'plain-rice': 'rice', 'makki-roti': 'makki di roti', puri: 'puri' };
 const SIDE_NAMES: Readonly<Record<string, string>> = {
@@ -54,7 +55,8 @@ const SIDE_NAMES: Readonly<Record<string, string>> = {
 function nameOfUse(u: Use, cat: Catalogue): string {
   if (u.kind === 'base') return BASE_NAMES[u.id] ?? low(cat.bases.get(u.id)?.name ?? u.id);
   if (u.kind === 'side') return SIDE_NAMES[u.id] ?? u.id;
-  return low(planSource.dish(u.id)?.name ?? cat.dishes.get(u.id)?.name ?? u.id);
+  const name = low(planSource.dish(u.id)?.name ?? cat.dishes.get(u.id)?.name ?? u.id);
+  return u.mine ? gt('uses.for_you', { name }) : name;
 }
 
 /**
@@ -64,7 +66,7 @@ function nameOfUse(u: Use, cat: Catalogue): string {
 export function usesText(uses: readonly Use[], dayNames: readonly string[], cat: Catalogue): string {
   const groups = new Map<string, { name: string; kind: UseKind; first: number; days: Map<number, Set<MealSlot>> }>();
   for (const u of uses) {
-    const key = `${u.kind}:${u.id}`;
+    const key = `${u.kind}:${u.id}${u.mine ? ':mine' : ''}`;
     const g = groups.get(key) ?? { name: nameOfUse(u, cat), kind: u.kind, first: u.day, days: new Map() };
     const slots = g.days.get(u.day) ?? new Set<MealSlot>();
     u.slots.forEach((s) => slots.add(s));
@@ -193,7 +195,7 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     if (PLACEHOLDER_DISH_IDS.has(a.dish_id)) usedPlaceholders.add(a.dish_id);
     for (const x of dish.ingredients) {
       const ing = cat.ingredients.get(x.ingredient_id);
-      if (ing && x.qty_per_serving > 0) add(x.ingredient_id, x.qty_per_serving, { kind: 'dish', id: a.dish_id, day: a.day, slots: [a.slot] });
+      if (ing && x.qty_per_serving > 0) add(x.ingredient_id, x.qty_per_serving, { kind: 'dish', id: a.dish_id, day: a.day, slots: [a.slot], mine: true });
     }
   }
 

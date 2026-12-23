@@ -7,9 +7,12 @@ import {
   LEFTOVERS_ID, MOCK_BASES, MOCK_COSTS, MOCK_DISHES, MOCK_HOUSEHOLD, dinnerMeal, lunchMeal, mockInitialState,
 } from './mock-data';
 import { mealOf, pickKey, skipKey } from './keys';
+import { WANT_PLAN_DISHES } from '@/wants/placeholder';
 import type { Alternative, ChangeResult, DayDishes, PlanBase, PlanDish, PlanSource, PlanState, SwapSlot } from './types';
 
-const BY_ID = new Map(MOCK_DISHES.map((d) => [d.id, d]));
+// Dishes a household picked ("Want something specific?") are looked up here, but they are never in
+// MOCK_DISHES, so swaps, shuffle, "never" and new weeks never suggest them.
+const BY_ID = new Map([...MOCK_DISHES, ...WANT_PLAN_DISHES].map((d) => [d.id, d]));
 const BASES = new Map(Object.values(MOCK_BASES).map((b) => [b.id, b]));
 const ORDER = new Map(MOCK_DISHES.map((d, i) => [d.id, i]));
 

@@ -2,6 +2,7 @@
 
 import { pt } from '@/i18n/plan';
 import type { MyRecipe } from '@/recipes/types';
+import type { Addon } from '@/store/doc';
 import type { PlanHousehold, PlanState } from '../types';
 import { cookMenu, dayInfo, whatsappUrl } from '../view';
 import { MiniPlate } from './mini-plate';
@@ -9,15 +10,17 @@ import { CloseButton, Sheet } from './sheet';
 import { Thali } from './thali';
 
 /** The day's menu in Hindi, as the cook gets it, with a button that opens WhatsApp with it as text. */
-export function CookSheet({ plan, day, household, recipes, onClose }: {
+export function CookSheet({ plan, day, household, recipes, addons = [], onClose }: {
   plan: PlanState;
   day: number;
   household: PlanHousehold;
   /** The household's own recipes: those switched on go with the menu. */
   recipes: Readonly<Record<string, MyRecipe>>;
+  /** "Just me" portions and plates made differently, which the cook needs to know. */
+  addons?: readonly Addon[];
   onClose: () => void;
 }) {
-  const menu = cookMenu(plan, day, household, recipes);
+  const menu = cookMenu(plan, day, household, recipes, addons);
   return (
     <Sheet
       label={pt('cook.label')}
@@ -48,6 +51,7 @@ export function CookSheet({ plan, day, household, recipes, onClose }: {
                   <div className="min-w-0">
                     <div className="text-[14px] leading-[1.4] text-[#5A5A50]">{r.slot}</div>
                     <div className="text-[18px] leading-[1.4] font-bold">{r.food}</div>
+                    {r.extra?.map((x) => <div key={x} className="text-[15px] leading-[1.4] font-semibold text-[#2C5233]">{`+ ${x}`}</div>)}
                   </div>
                 </div>
               ))}

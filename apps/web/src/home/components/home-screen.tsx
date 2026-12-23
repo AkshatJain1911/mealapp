@@ -30,7 +30,7 @@ import { lunchText } from '@/plan/view';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
 import { ingredientsOfFor, ownStepsFor, recipeForList, recipeIngredients } from '@/recipes/use';
 import { appStore, type UndoToken } from '@/store/app-store';
-import { NO_ORDER, emptyWeek, freshPlan, planOf, withPlan, type AppDoc, type Need, type Rating } from '@/store/doc';
+import { NO_ORDER, emptyWeek, freshPlan, planOf, standing, withPlan, type AppDoc, type Need, type Rating } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
 import { choicesFor, haveFrom, haveWithoutPlan, tonightChoices, type Choices, type NewChoice } from '../choices';
 import { cookSteps } from '../cooking';
@@ -52,6 +52,10 @@ import { SavingsCard, type SavingsLine } from '@/savings/components/savings-card
 import { SavingsSheet } from '@/savings/components/savings-sheet';
 import { dinnerSaving, earnDinner, earnedTonight, orderingPrice, summary, unearnDinner } from '@/savings/model';
 import { st } from '@/i18n/savings';
+import { wt } from '@/i18n/want';
+import { needsChoice, removeRepeat, turnOffWay, wayText } from '@/wants/apply';
+import { WantCard, type OnRow } from '@/wants/components/want-card';
+import { addonLines } from '@/wants/view';
 
 const { household } = planSource.getWeekPlan();
 const PEOPLE = household.members.length;
@@ -191,8 +195,8 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   // ─── Toasts and Undo ───
   // A note from the page before (the demo payment), on each visit: Next keeps home mounted.
   useEffect(() => {
-    const text = takeFlash();
-    if (text) queueMicrotask(() => setToast({ id: toastId(), text, token: null }));
+    const f = takeFlash();
+    if (f) queueMicrotask(() => setToast({ id: toastId(), text: f.text, token: f.undo }));
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -560,7 +564,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
       <MealCard
         when={ht(`when.${slot}`)}
         name={cardView.name}
-        meta={cardView.meta}
+        meta={[cardView.meta, ...addonLines(week.addons, today, slot)].join('. ')}
         plate={plateOfView(cardView)}
         mine={dishes.some((d) => doc.recipes[d.id]?.on === true)}
         onSend={() => setOverlay({ type: 'send' })}
@@ -613,6 +617,21 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     : [];
   const doors = stored ? doorsText(stored, today, night, toBuy.length, needIds.length, order.status === 'bought') : null;
 
+  // ─── Want something specific? ───
+  const wantOn: OnRow[] = [];
+  const way = week.way;
+  if (way) {
+    const kept = way.changes.some((c) => JSON.stringify(plan?.week.days[c.day]?.meals[c.meal] ?? null) !== JSON.stringify(c.after));
+    wantOn.push({ id: 'way', text: wayText(way), onOff: () => act(turnOffWay, wt(kept ? 'toast.off_kept' : 'toast.off')) });
+  }
+  for (const r of doc.repeats) {
+    const dish = planSource.dish(r.dish_id);
+    if (!dish) continue;
+    wantOn.push({ id: r.id, text: wt('card.repeat', { dish: dish.name, who: r.who === 'me' ? ' for you' : '' }), onOff: () => act((d) => removeRepeat(d, r.id), wt('toast.repeat_off')) });
+  }
+  const choiceRows = plan ? needsChoice(doc, { day: today, minutes }) : [];
+  const wantCard = <WantCard on={wantOn} choice={choiceRows.length ? { n: new Set(choiceRows.map((r) => `${r.day}:${r.meal}`)).size, href: `/plan?day=${choiceRows[0]!.day}` } : null} />;
+
   // ─── Cooking mode ───
   const cookSlot = overlay?.type === 'cook' ? overlay.slot : null;
   const cookView = plan && cookSlot ? mealView(plan, today, cookSlot) : null;
@@ -656,7 +675,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         }
         // Back after a break: no plan, so setup isn't started; "See the plan" starts it.
         case 'noplan': return withWeek(withPlan(d, null), { tonight: null, out: {}, setup: null });
-        case 'fresh': return { ...withPlan(d, null), week: { ...emptyWeek(w.week_of, 'done'), plan: freshPlan(w.week_of, freshFor, d.never) } };
+        case 'fresh': return standing.apply({ ...withPlan(d, null), week: { ...emptyWeek(w.week_of, 'done'), plan: freshPlan(w.week_of, freshFor, d.never) } });
         default: return d;
       }
     });
@@ -686,6 +705,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
             {shownTask?.first && <TaskCard task={shownTask} />}
             {card}
             {shownTask && !shownTask.first && <TaskCard task={shownTask} />}
+            {wantCard}
             {tiles.length > 0 && <Tiles tiles={tiles} />}
             {doors && <Doors week={doors.week} shop={doors.shop} />}
             {DEV && (
@@ -722,7 +742,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
           />
         )}
         {overlay?.type === 'savings' && <SavingsSheet key="savings" s={money} people={PEOPLE} onClose={close} />}
-        {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} recipes={doc.recipes} onClose={close} />}
+        {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} recipes={doc.recipes} addons={week.addons} onClose={close} />}
         {overlay?.type === 'recipe' && (
           <RecipeSheet
             key="recipe"
