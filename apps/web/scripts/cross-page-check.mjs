@@ -41,6 +41,16 @@ try {
     await page.getByRole('checkbox').first().waitFor();
     return page.getByRole('checkbox').evaluateAll((els) => els.map((e) => ({ text: (e.textContent ?? '').replace(/\s+/g, ' ').trim(), on: e.getAttribute('aria-checked') === 'true' })));
   };
+  /** Tap a dish on /plan to swap it. Meals start closed: open the one that has it first. */
+  const tapDish = async (name) => {
+    const opened = await page.evaluate((n) => {
+      const b = [...document.querySelectorAll('button[aria-expanded="false"]')].find((x) => (x.getAttribute('aria-label') ?? '').toLowerCase().includes(n.toLowerCase()));
+      b?.click();
+      return !!b;
+    }, name);
+    if (opened) await page.waitForTimeout(400);
+    await page.locator('button:not([aria-expanded])').filter({ hasText: name }).first().click();
+  };
   const cardName = async () => (await page.getByRole('heading', { level: 2 }).first().textContent())?.trim();
 
   await page.goto(`${base}/onboarding`, { waitUntil: 'domcontentloaded' });
@@ -84,7 +94,7 @@ try {
 
   // ─── 2. Swap on /plan ───
   await go('Week');
-  await page.getByRole('button').filter({ hasText: picked }).first().click();
+  await tapDish(picked);
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
   const option = sheet.getByRole('button').filter({ hasText: /min/ }).first();
@@ -138,7 +148,7 @@ try {
     check(!!mush && mush.on, `/groceries asks for mushrooms (${mush?.text ?? 'missing'})`);
     // The same recipe from the dish's swap sheet on /plan
     await go('Week');
-    await page.getByRole('button').filter({ hasText: other }).first().click();
+    await tapDish(other);
     await page.getByRole('button', { name: 'My recipe' }).click();
     check(await page.getByRole('switch', { name: /Use my recipe/ }).isVisible(), '/plan opens the saved recipe from the swap sheet');
     await page.getByRole('button', { name: 'Close' }).last().click();

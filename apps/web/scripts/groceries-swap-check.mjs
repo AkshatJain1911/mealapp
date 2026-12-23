@@ -21,13 +21,14 @@ const savedWeek = (page) => page.evaluate(() => JSON.stringify(JSON.parse(localS
 
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  const storageState = await plannedState(browser, base);
+  // Monday 8:00 (dev clock), so today's lunch is still to come whatever the real time.
+  const storageState = await plannedState(browser, base, JSON.stringify({ weekday: 0, minutes: 480 }));
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, storageState });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => fail(`page error: ${e.message}`));
   const groceries = async () => {
     await page.getByRole('link', { name: /See groceries/ }).click();
-    await page.waitForURL('**/groceries');
+    await page.waitForURL('**/groceries**');
     return rows(page);
   };
   await page.goto(`${base}/plan`);
@@ -36,7 +37,7 @@ try {
   console.log(`before: ${before.length} rows`);
 
   await page.getByRole('button', { name: 'Back to your week' }).click();
-  await page.waitForURL('**/plan');
+  await page.waitForURL('**/plan**');
   await page.locator('button[aria-expanded="false"][aria-label^="Lunch:"]').click(); // meals start closed
   await page.locator('[data-focus-key$=":sabzi"]').first().click();
   await page.getByRole('dialog').getByRole('button', { name: /₹|Same/ }).first().click();
@@ -50,7 +51,7 @@ try {
   console.log(`changed:\n  ${changed.join('\n  ')}`);
 
   await page.getByRole('button', { name: 'Back to your week' }).click();
-  await page.waitForURL('**/plan');
+  await page.waitForURL('**/plan**');
   if ((await savedWeek(page)) !== weekAfter) fail('the plan lost the swap');
 
   await page.goto(`${base}/groceries`);

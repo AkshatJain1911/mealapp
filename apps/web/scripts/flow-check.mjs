@@ -56,7 +56,7 @@ const onPlanSetup = async (page) => {
   check(path(page).startsWith('/plan?setup=1'), `plan step: URL is ${path(page)}`);
   check(await visible(page.getByRole('heading', { name: 'Akshat’s week' })), 'plan step: title "Akshat’s week"');
   check(!(await visible(page.getByRole('button', { name: 'Back to home' }))), 'plan step: no back arrow');
-  check(await visible(page.getByText(/^About ₹/)), 'plan step: the total');
+  check(await visible(page.getByText(/^Est\. ₹/)), 'plan step: the total');
 };
 const onGroceriesSetup = async (page) => {
   await page.getByRole('button', { name: 'I’ll order later' }).waitFor();
@@ -88,11 +88,17 @@ const phoneBack = async (page) => {
   return path(page);
 };
 
-/** Finish onboarding the way a first-time user does: the last question, then the summary. */
+/** Finish onboarding the way a first-time user does: the last question starts the week's setup. */
 const finishOnboarding = async (page) => {
   await page.goto(`${base}/onboarding?step=slots`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Finish' }).click();
   await page.locator('form button[type=submit]').click();
+};
+/** Through every question with the answers kept, as ✎ shows them, until the page leaves onboarding. */
+const answerAll = async (page) => {
+  for (let i = 0; i < 8 && path(page).startsWith('/onboarding'); i++) {
+    await page.locator('form button[type=submit]').click();
+    await settle(page, 400);
+  }
 };
 
 const scenarios = {
@@ -235,18 +241,21 @@ const scenarios = {
     // Swap tomorrow's (Thursday's) lunch.
     await page.getByRole('button', { name: 'Thursday', exact: true }).click();
     await settle(page, 400);
+    // Lunch opens on a tap; its dal and sabzi are swapped from the open card.
+    await page.locator('button[aria-expanded="false"][aria-label^="Lunch"]').first().click();
+    await settle(page, 400);
     const lunchBtn = page.locator('[data-focus-key="3:sabzi"], [data-focus-key="3:dal"]').first();
     const oldName = ((await lunchBtn.textContent()) ?? '').trim();
     await lunchBtn.click();
     const dialog = page.getByRole('dialog');
     await dialog.waitFor();
-    const alt = dialog.locator('button:has-text("₹"), button:has-text("Same")').first();
-    const altName = ((await alt.locator('span.block').first().textContent()) ?? '').trim();
+    const alt = dialog.locator('button').filter({ has: page.locator('span.block') }).first();
+    const altName = ((await alt.locator('span.block.font-bold').first().textContent()) ?? '').trim();
     await alt.click();
     await settle(page);
     // Saved immediately: in the store before leaving the page.
     const saved = JSON.stringify((await store(page)).week.plan.picks);
-    check(saved.includes('3:'), `the swap is saved at once (${oldName} → ${altName})`);
+    check(saved.includes('3:') && altName !== '', `the swap is saved at once (${oldName} → ${altName})`);
     await page.getByRole('button', { name: 'Back to home' }).click();
     await onHome(page, 'back arrow from Your week');
     const after = (await page.getByRole('link', { name: /Your week/ }).textContent()) ?? '';
@@ -367,16 +376,19 @@ const scenarios = {
   },
 
   async editAnswers() {
-    // ✎ on the plan's subtitle: the onboarding summary, then back to the plan (arrow, Continue or phone back).
+    // ✎ on the plan's subtitle: the questions again with the answers filled in, then back to the plan
+    // (after the last answer, or with the phone's back button).
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
     const pencil = page.getByRole('link', { name: /people/ });
     await pencil.click();
     await page.locator('form button[type=submit]').waitFor();
-    check(path(page).startsWith('/onboarding?from=plan'), `✎ opens the answers (${path(page)})`);
-    await page.locator('form button[type=submit]').click();
+    check(path(page).startsWith('/onboarding?') && path(page).includes('from=plan'), `✎ opens the answers (${path(page)})`);
+    const before = JSON.stringify((await store(page)).week.plan);
+    await answerAll(page);
     await onPlanSetup(page);
+    check(JSON.stringify((await store(page)).week.plan) === before, 'the same answers keep the same week');
     await pencil.click();
     await page.locator('form button[type=submit]').waitFor();
     const back = await phoneBack(page);

@@ -27,7 +27,7 @@ const catalogueOf = (ds: readonly Dish[]): Catalogue => buildCatalogue(ds, bases
  */
 const CAT = buildCatalogue([...dishes, ...WANT_RECIPES], bases, [...ingredients, ...WANT_INGREDIENTS], [...priceSeeds, ...WANT_PRICES], accompaniments);
 const WANT_LOOK = new Map(WANT_PLAN_DISHES.map((d) => [d.id, d]));
-const INGREDIENTS = indexIngredients(ingredients);
+const INGREDIENTS = indexIngredients([...ingredients, ...WANT_INGREDIENTS]);
 const ORDER = new Map(dishes.map((d, i) => [d.id, i]));
 
 /** The leftovers night has no dish in core; on screen it is drawn and listed as this one. */

@@ -2,8 +2,9 @@
  * "Want something specific?": a picked dish, "Every Friday", and ways of eating, applied to the
  * shared document. Pure; every change goes through appStore.update, so Undo takes it back whole.
  *
- * - Everyone, a picked dish: at lunch it takes the sabzi's place and the dal stays (no sabzi: it goes
- *   next to the dal); at dinner it is the dinner, on its base. It is never carried into dinner: a
+ * - Everyone, a picked dish: at the day's main meal (lunch, or dinner when lunch isn't planned) it takes
+ *   the sabzi's place and the dal stays (no sabzi: it goes next to the dal); at a light dinner it is the
+ *   dinner, on its base. It is never carried into dinner: a
  *   dinner that ate the lunch sabzi keeps that sabzi, cooked fresh (it stays on the grocery list).
  *   So a veg household's fish touches only the meal it picked.
  * - Just me: one adult portion added to that meal (an add-on), shown on Home, /plan, the grocery list
@@ -56,15 +57,16 @@ const baseId = (b: 'rice' | 'roti' | 'none') => (b === 'rice' ? MOCK_BASES.rice.
 export function wantMeal(plan: PlanState, day: number, meal: 'lunch' | 'dinner', dishId: string): PlanState {
   const cur = plan.week.days[day]?.meals[meal];
   const base = baseOfWant(dishId);
+  const isMain = !!cur && src.dayDishes(plan, day).main === meal;
   let next: Meal;
-  if (meal === 'dinner' || !cur) {
+  if (!isMain || !cur) {
     next = base === 'none' ? { shape: 'standalone', slot: meal, dish_id: dishId } : { shape: 'plate', slot: meal, base_id: baseId(base), dish_id: dishId };
   } else if (cur.shape === 'thali') {
     next = { ...cur, sabzi_id: dishId };
   } else if (cur.shape === 'plate') {
     const one = src.dish(cur.dish_id);
     next = one?.kind === 'dal'
-      ? { shape: 'thali', slot: 'lunch', base_id: cur.base_id, dal_id: cur.dish_id, sabzi_id: dishId }
+      ? { shape: 'thali', slot: meal, base_id: cur.base_id, dal_id: cur.dish_id, sabzi_id: dishId }
       : { ...cur, dish_id: dishId };
   } else {
     next = base === 'none' ? { shape: 'standalone', slot: meal, dish_id: dishId } : { shape: 'plate', slot: meal, base_id: baseId(base), dish_id: dishId };
@@ -72,7 +74,7 @@ export function wantMeal(plan: PlanState, day: number, meal: 'lunch' | 'dinner',
   // A dinner that carried the lunch sabzi keeps it (its own Meal is unchanged), now cooked fresh.
   const skipped = { ...plan.skipped };
   delete skipped[key(day, meal)];
-  const picks = { ...plan.picks, [`${day}:${meal === 'lunch' ? 'sabzi' : 'dinner'}`]: true as const };
+  const picks = { ...plan.picks, [`${day}:${isMain ? 'sabzi' : 'dinner'}`]: true as const };
   return { ...setMeal(plan, day, meal, next), skipped, picks };
 }
 

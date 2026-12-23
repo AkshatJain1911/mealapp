@@ -289,7 +289,8 @@ export function validPlan(raw: unknown, weekOf: string): raw is PlanState {
     const dd = src.dayDishes(state, i);
     return Object.entries(d.meals).every(([slot, m]) => {
       if (!m) return true;
-      if (slot === 'lunch') return dd.dal !== null || dd.sabzi !== null;
+      // The day's main meal (lunch, or dinner when lunch isn't planned) sits in the dal and sabzi places.
+      if (slot === dd.main) return dd.dal !== null || dd.sabzi !== null;
       return dd[slot as 'breakfast' | 'snack' | 'dinner'] !== null;
     });
   });

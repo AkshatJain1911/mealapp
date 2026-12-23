@@ -6,13 +6,14 @@ const draft = JSON.stringify({
   slots: ['breakfast', 'lunch', 'snack', 'dinner'],
 });
 
-/** Playwright storage state after /plan has made this household's week. */
-export async function plannedState(browser, base) {
+/** Playwright storage state after /plan has made this household's week. `clock`: the dev clock, if any. */
+export async function plannedState(browser, base, clock = null) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addInitScript(([p, d]) => {
+  await ctx.addInitScript(([p, d, c]) => {
     localStorage.setItem('mealapp.first-run.v1', p);
     localStorage.setItem('mealapp.onboarding.v1', d);
-  }, [profile, draft]);
+    if (c) localStorage.setItem('mealapp.dev.clock', c);
+  }, [profile, draft, clock]);
   const page = await ctx.newPage();
   await page.goto(`${base}/plan`);
   await page.getByRole('link', { name: /See groceries/ }).waitFor({ timeout: 60000 });

@@ -67,11 +67,15 @@ try {
   await page.getByRole('link', { name: /^Your week/ }).click();
   await page.waitForURL('**/plan**');
   check(!(await page.getByText(/new items? to buy/).first().isVisible().catch(() => false)), 'no bar before any change');
-  await page.getByRole('button').filter({ hasText: 'Aloo methi' }).first().click();
+  // Today's (Monday's) lunch: open the card, tap the sabzi (the dal when there is none), pick a dish
+  // that needs something new ("Buy ₹…").
+  await page.locator('button[aria-expanded="false"][aria-label^="Lunch"]').first().click();
+  await page.waitForTimeout(400);
+  await page.locator('[data-focus-key="0:sabzi"], [data-focus-key="0:dal"]').first().click();
   const sheet = page.getByRole('dialog');
   await sheet.waitFor();
   await shot('02-swap-sheet');
-  await sheet.getByRole('button').filter({ hasText: 'Gajar matar' }).first().click();
+  await sheet.getByRole('button').filter({ hasText: /Buy ₹/ }).first().click();
   await page.waitForTimeout(500);
   const bar = page.getByRole('button', { name: /^Order ₹/ });
   check(await bar.waitFor({ timeout: 5000 }).then(() => true, () => false), 'the black bar shows after the swap');

@@ -130,6 +130,10 @@ main's real planner, onboarding wiring, dishes and cook languages met ui's share
 - **Next week** on Home is a real plan now (the "Placeholder" badge is gone).
 - **Plans without the loader** (rare, synchronous, ~1–2 s on a phone): Home's preview when this week has no plan, next week's preview on Sunday, and the store's new week on the first open of a week. Moving these behind a loader or a worker is the next speed fix.
 - `/groceries` with stale answers sends the user to `/plan` to plan again first.
+- **Dinner as the main meal**: on the day a week is planned after lunch, and every day for a household that doesn't plan lunch, main's planner puts dinner in the dal and sabzi places. ui's code assumed the main meal was lunch: the store threw such a week away on reload, Today showed no dinner, and "Want …" for everyone replaced the dinner thali whole. Today's "Not feeling this?" offered nothing for it, and a day trade could swap it with another day's light dinner. Now all of these treat that dinner as lunch is treated (the dal stays; it trades only with another main-meal dinner). Tested in `store/real-plan.test.ts`.
+- The protein tag read ingredients from the dataset only, so the vrat dishes (kuttu atta) threw on `/want?way=vrat`. It reads the want ingredients too; a test draws every dish in the catalogue.
+- **Cooking steps**: ui's steps (`home/steps/`) cover the design week; 98 of the 145 dataset dishes have none. Cooking mode and the recipe sheet show one honest step for them ("Cook the … the way you usually do. The app has no steps for it yet.") instead of an empty list. Writing those steps is content work for someone who cooks to review, like the 44 placeholders.
+- Browser scripts: main's onboarding has no summary, meals start closed (the scripts open the card first), and swaps pick the real planner's alternatives instead of the design week's names.
 
 ## Flow and navigation (`nav/`)
 

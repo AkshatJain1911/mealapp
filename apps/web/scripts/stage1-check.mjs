@@ -1,6 +1,7 @@
 // Stage 1 check: v1 → v2 migration in a real browser (a migrated household has finished setup, so
 // /plan is "Your week" with a back arrow to home), the week fitting without scrolling, and a swap on
-// /plan reaching /groceries, across a reload.
+// /plan reaching /groceries, across a reload. The v1 save is the design's week; the swap picks the real
+// planner's first alternative that costs more, so it needs something new.
 // Usage: node scripts/stage1-check.mjs [outDir] [baseUrl]   (dev server on :3001)
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,6 +40,12 @@ let failures = 0;
 const check = (ok, what) => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`);
   if (!ok) failures++;
+};
+/** Every grocery row's text: name then pack, e.g. "Methi3 bunches". */
+const rows = async (page) => {
+  const boxes = page.getByRole('checkbox');
+  await boxes.first().waitFor();
+  return boxes.evaluateAll((els) => els.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()));
 };
 const storage = (page) => page.evaluate(() => ({ v2: localStorage.getItem('mealapp.v2'), p1: localStorage.getItem('mealapp.plan.v1'), g1: localStorage.getItem('mealapp.groceries.v1') }));
 
@@ -92,10 +99,19 @@ try {
   await page.screenshot({ path: join(out, 'plan-week.png') });
 
   // ─── Swap on /plan, see it on /groceries, toast near the bottom ───
+  await page.goto(`${base}/groceries`, { waitUntil: 'networkidle' });
+  const listBefore = await rows(page);
+  await page.goto(`${base}/plan`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { level: 1 }).waitFor();
   await page.getByRole('button', { name: 'Day', exact: true }).click();
+  await page.locator('button[aria-expanded="false"][aria-label^="Lunch"]').first().click(); // meals start closed
+  await page.waitForTimeout(400);
   await page.getByRole('button', { name: 'Gajar matar', exact: true }).click();
   await page.waitForTimeout(500);
-  await page.getByRole('button', { name: /^Mooli ki sabzi/ }).click();
+  // The first alternative that needs something not yet on the list costs more ("+₹…").
+  const alt = page.getByRole('dialog').locator('button').filter({ has: page.locator('span.block.font-bold') }).filter({ hasText: /\+₹/ }).first();
+  const altName = ((await alt.locator('span.block.font-bold').first().textContent()) ?? '').trim();
+  await alt.click();
   await page.waitForTimeout(300);
   const toast = page.getByRole('status').filter({ hasText: 'Changed for lunch and dinner' });
   check(await toast.isVisible(), 'toast after swap');
@@ -106,9 +122,9 @@ try {
 
   await page.getByRole('button', { name: 'Back to home' }).click();
   await page.getByRole('link', { name: /^Groceries/ }).click();
-  await page.waitForURL('**/groceries');
-  await page.getByText('Mooli', { exact: false }).first().waitFor({ timeout: 10000 });
-  check(await page.getByText(/^Mooli/).first().isVisible(), '/groceries lists mooli after the swap');
+  await page.waitForURL('**/groceries**');
+  const listAfter = await rows(page);
+  check(JSON.stringify(listAfter) !== JSON.stringify(listBefore), `/groceries changed after the swap to ${altName}`);
   check(await page.getByRole('button', { name: 'Back to home' }).isVisible(), 'back arrow to home on /groceries');
   check(await page.getByRole('button', { name: 'I’ll order later' }).count() === 0, 'no "I’ll order later" after setup');
   await page.waitForTimeout(1500);
@@ -121,13 +137,12 @@ try {
     check(before === 'false', 'potatoes still unticked from v1');
   }
   await page.reload({ waitUntil: 'networkidle' });
-  await page.getByText(/^Mooli/).first().waitFor({ timeout: 10000 });
-  check(true, 'mooli still on the list after reload');
+  check(JSON.stringify(await rows(page)) === JSON.stringify(listAfter), 'the same list after reload');
   await page.getByRole('button', { name: 'Back to home' }).click();
   await page.getByRole('link', { name: /^Your week/ }).click();
-  await page.waitForURL('**/plan');
+  await page.waitForURL('**/plan**');
   await page.getByRole('heading', { level: 1 }).waitFor();
-  check(await page.getByRole('button', { name: 'Mooli ki sabzi', exact: true }).first().isVisible(), '/plan still shows the swap after reload');
+  check(await page.getByText(altName).first().isVisible(), `/plan still shows ${altName} after reload`);
 
   // 360×640
   await page.setViewportSize({ width: 360, height: 640 });

@@ -35,7 +35,7 @@ import { NO_ORDER, emptyWeek, freshPlan, planOf, standing, withPlan, type AppDoc
 import { useAppDoc } from '@/store/use-app-doc';
 import { choicesFor, haveFrom, haveWithoutPlan, tonightChoices, type Choices, type NewChoice } from '../choices';
 import { cookSteps } from '../cooking';
-import { baseIngredients, ingredientName, packCost, type Mood } from '../dishes';
+import { baseIngredients, ingredientName, isBasic, packCost, type Mood } from '../dishes';
 import {
   doorsText, hello, keepNote, mealKey, mealView, missedFact, missingFact, nextMeal, pickTask, recipeDishes, restTiles, slotPassed,
   soakFact, upcoming, type MainSlot, type MealView, type Task,
@@ -116,8 +116,8 @@ type ToastState = { id: number; text: string; token: UndoToken | null };
 
 export function plateOfView(v: MealView | null): PlateOf {
   if (!v) return { kind: 'empty' };
-  if (v.slot === 'lunch') return { kind: 'thali', dishes: v.dishes };
-  const dish = v.main ?? v.dishes[v.slot];
+  if (v.slot === v.dishes.main) return { kind: 'thali', dishes: v.dishes };
+  const dish = v.main ?? (v.slot === 'lunch' ? null : v.dishes[v.slot]);
   return dish ? { kind: 'dish', dish, carry: v.carry } : { kind: 'empty' };
 }
 
@@ -191,7 +191,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const mealIds = (slot: MainSlot): string[] => {
     const v = plan ? mealView(plan, today, slot) : null;
     if (!v) return [];
-    const base = slot === 'lunch' || v.carry ? baseIngredients(v.dishes.base?.id ?? 'phulka') : [];
+    const base = slot === v.dishes.main || v.carry ? baseIngredients(v.dishes.base?.id ?? 'phulka') : [];
     return [...v.cooked.flatMap((d) => ingredientsOf(d.id)), ...base];
   };
 
@@ -667,7 +667,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         case 'missing': {
           const slot = (p ? upcoming(p, today, minutes, w)[0] : null) ?? 'dinner';
           const v = p ? mealView(p, today, slot) : null;
-          const id = v?.cooked.flatMap((x) => ingredientsOf(x.id)).find((x) => x in allPacks);
+          const id = v?.cooked.flatMap((x) => ingredientsOf(x.id)).find((x) => x in allPacks && !isBasic(x));
           if (!id) return d;
           const bought = { ...allPacks };
           delete bought[id];

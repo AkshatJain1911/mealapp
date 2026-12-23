@@ -6,6 +6,7 @@
  *  - The leftovers night: warm up what's left.
  *  - A dish with the household's own recipe switched on uses that recipe: its ingredients first
  *    ("Get these ready"), then its steps as written.
+ *  - A dish with no written steps (most dataset dishes, for now) gets one step saying so.
  */
 import { ht } from '@/i18n/home';
 import type { PlanDish } from '@/plan/types';
@@ -30,7 +31,11 @@ export interface OwnSteps {
 
 function stepsFor(d: PlanDish, label: string | null, own: (id: string) => OwnSteps | null): CookStep[] {
   const mine = own(d.id);
-  if (!mine) return appSteps(d.id).map((text) => ({ dish: label, text }));
+  if (!mine) {
+    const app = appSteps(d.id);
+    // Most dataset dishes have no written steps yet (ui's steps cover the design week only).
+    return app.length ? app.map((text) => ({ dish: label, text })) : [{ dish: label, text: ht('cook.no_steps', { dish: d.name.toLowerCase() }) }];
+  }
   const out: CookStep[] = [];
   if (mine.ingredients.length) out.push({ dish: label, text: ht('cook.ready'), list: mine.ingredients });
   for (const s of mine.steps) out.push({ dish: label, text: s.text, ...(s.note ? { note: s.note } : {}) });
@@ -40,7 +45,7 @@ function stepsFor(d: PlanDish, label: string | null, own: (id: string) => OwnSte
 export function cookSteps(v: MealView, own: (id: string) => OwnSteps | null = () => null): CookStep[] {
   if (v.leftovers) return [{ dish: null, text: ht('cook.leftovers.1') }, { dish: null, text: ht('cook.leftovers.2') }];
   if (v.carry && v.main) return [{ dish: null, text: ht('cook.carry', { dish: v.main.name.toLowerCase() }) }, { dish: null, text: ht('cook.base.phulka') }];
-  if (v.slot === 'lunch') {
+  if (v.slot === v.dishes.main) {
     const two = v.cooked.length > 1;
     const steps = v.cooked.flatMap((d) => stepsFor(d, two ? d.name : null, own));
     const base = v.dishes.base;

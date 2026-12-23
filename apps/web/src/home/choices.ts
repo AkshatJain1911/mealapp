@@ -74,9 +74,10 @@ function split(alts: readonly PlanDish[], have: Have, ingredientsOf: (id: string
   return { home, fresh };
 }
 
+/** Where a meal's dish is swapped: the day's main meal (lunch, or dinner without lunch) in the dal or sabzi place. */
 export function swapSlotFor(p: PlanState, day: number, meal: MainSlot): SwapSlot | null {
-  if (meal !== 'lunch') return meal;
   const d = src.dayDishes(p, day);
+  if (meal !== d.main) return meal === 'lunch' ? null : meal;
   return d.sabzi ? 'sabzi' : d.dal ? 'dal' : null;
 }
 
@@ -94,7 +95,7 @@ export function choicesFor(a: {
   const trade: TradeChoice[] = [];
   for (const b of tradeDays(plan, day, meal, day, a.locked)) {
     const d = src.dayDishes(plan, b);
-    const dish = meal === 'lunch' ? d.sabzi ?? d.dal : d[meal];
+    const dish = meal === d.main ? d.sabzi ?? d.dal : meal === 'lunch' ? null : d[meal];
     if (dish && fitsMood(dish, mood)) trade.push({ day: b, dish });
   }
   const alts = slot ? src.getAlternatives(plan, day, slot).map((x) => x.dish).filter((x) => x.id !== LEFTOVERS_ID) : [];

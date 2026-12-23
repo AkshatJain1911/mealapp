@@ -83,7 +83,9 @@ try {
   await dev('Evening', 'Groceries bought');
   if (await page.getByRole('button', { name: 'We ate it' }).count()) await page.getByRole('button', { name: 'We ate it' }).click();
   await page.getByRole('button', { name: 'Start cooking' }).click();
-  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('dialog').last().waitFor();
+  const next = page.getByRole('button', { name: 'Next' });
+  if (await next.isVisible().catch(() => false)) await next.click(); // past the ingredients, to the first step
   await shot('06-cooking');
   await page.getByRole('button', { name: 'Stop cooking' }).click();
 

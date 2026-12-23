@@ -154,7 +154,7 @@ const en = {
   'rate.ok': 'It was okay',
   'rate.never': 'Never again',
   'week.sunday.title': 'Next week is ready to look at',
-  'week.sunday.text': 'Placeholder: the planner can’t make next week yet, so this is sample data.', // CHANGED: honest about the mock
+  'week.sunday.text': 'Planned for your household. You can change any of it before you order.', // the real planner since the merge with main
   'week.sunday.go': 'Look at next week',
   'week.sunday.alt': 'Remind me this evening',
   'week.noplan.title': 'Plan the rest of this week',
@@ -224,6 +224,7 @@ const en = {
 
   // Cooking mode
   'cook.step': 'Step {n} of {of}',
+  'cook.no_steps': 'Cook the {dish} the way you usually do. The app has no steps for it yet.',
   'cook.back': 'Back',
   'cook.next': 'Next',
   'cook.done': 'Done, let’s eat',

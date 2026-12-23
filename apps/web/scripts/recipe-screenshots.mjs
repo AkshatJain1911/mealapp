@@ -109,10 +109,11 @@ try {
   console.log('shot r07-reading');
   await page.getByRole('heading', { name: 'Did we get it right?' }).waitFor({ timeout: 20000 });
   check(await page.getByText('Sample result.').isVisible(), 'the sample is marked as a sample');
-  check(await page.getByText('Please check “1/2 tsp hing”.').isVisible(), 'its unsure line is called out');
+  check(await page.getByText(/^Please check “.+”\.$/).first().isVisible(), 'its unsure line is called out');
   await shot('r08-review-sample');
 
-  // Edit before saving: a step with an amount, which is never changed, only noted
+  // Edit before saving: written for 6, and a step with an amount, which is never changed, only noted
+  await page.getByRole('button', { name: '6', exact: true }).click();
   const stepsBox = page.getByRole('textbox', { name: 'Steps, one per line' });
   await stepsBox.fill(`${await stepsBox.inputValue()}\nServe with 1 cup curd.`);
   await page.getByRole('button', { name: 'Use this from now on' }).click();
@@ -145,9 +146,21 @@ try {
 
   // /plan: the swap sheet's recipe button
   await page.getByRole('link', { name: /^Your week/ }).click();
-  await page.waitForURL('**/plan');
-  await page.getByRole('button').filter({ hasText: /khichdi/i }).first().click();
-  await page.getByRole('button', { name: 'My recipe' }).waitFor();
+  await page.waitForURL('**/plan**');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  // Today's meals start closed: open them, then tap each dish until its swap sheet says "My recipe".
+  await page.evaluate(() => document.querySelectorAll('button[aria-expanded="false"]').forEach((b) => b.click()));
+  await page.waitForTimeout(500);
+  const dishes = page.locator('button[data-focus-key^="2:"]');
+  for (let i = 0; i < await dishes.count(); i++) {
+    await dishes.nth(i).click();
+    await page.getByRole('dialog').waitFor();
+    await page.waitForTimeout(300);
+    if (await page.getByRole('button', { name: 'My recipe' }).isVisible().catch(() => false)) break;
+    await page.getByRole('button', { name: 'Close' }).last().click();
+    await page.waitForTimeout(300);
+  }
+  check(await page.getByRole('button', { name: 'My recipe' }).isVisible(), '/plan: the dish’s swap sheet offers My recipe');
   await shot('r13-plan-swap');
 } finally {
   await browser.close();

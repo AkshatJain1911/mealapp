@@ -8,11 +8,16 @@ import { CATALOGUE } from '@/groceries/build-list';
 import { needFor, withBaseline } from '@/groceries/week-need';
 import { cookMessage } from '@/plan/cook-message';
 import { plannerSource as src } from '@/plan/planner-source';
+import { planFromToday } from '@/plan/from-today';
 import { cookExtras } from '@/plan/view';
 import { cook as hindi } from '@/i18n/cook/hi';
-import { applyWant } from '@/wants/apply';
+import { cookSteps } from '@/home/cooking';
+import { choicesFor } from '@/home/choices';
+import { mealView } from '@/home/model';
+import { canTrade } from '@/plan/trade';
+import { applyWant, wantMeal } from '@/wants/apply';
 import { createAppStore } from './app-store';
-import { DOC_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, freshPlan, withPlan, type AppDoc, type FreshFor } from './doc';
+import { DOC_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, freshPlan, parseDoc, withPlan, type AppDoc, type FreshFor } from './doc';
 
 const WEEK = '2026-12-21';
 const NEXT = '2026-12-28';
@@ -90,6 +95,78 @@ describe('just me, on the real planner', () => {
     expect(fish.uses).toMatch(/fish curry for you/);
     const menu = src.cookDay(d.week.plan!, 0);
     expect(cookMessage(menu, 'hi', hindi, cookExtras(menu, 0, d.recipes, d.week.addons))).toContain('फिश करी (एक प्लेट)');
+  });
+});
+
+describe('a saved week reads back as it was', () => {
+  const readsBack = (doc: AppDoc) => {
+    const r = parseDoc(JSON.stringify(doc), WEEK, freshFor);
+    expect(r.kind).toBe('ok');
+    expect(r.kind === 'ok' && r.doc.week.plan).toEqual(doc.week.plan);
+  };
+  it('a whole week', () => readsBack(planned()));
+  it('planned from Wednesday evening: that day has dinner only, and dinner is its main meal', () => {
+    const p = planFromToday(plan, 2, 19 * 60);
+    expect(p.week.days[2]!.meals.lunch).toBeUndefined();
+    expect(p.week.days[2]!.meals.dinner).toBeDefined();
+    readsBack(withPlan(emptyDoc(WEEK), p));
+  });
+  it('a household that plans dinner and no lunch', () => {
+    const h = { ...household, slots: ['breakfast', 'dinner'] as Household['slots'] };
+    readsBack(withPlan(emptyDoc(WEEK), src.makePlan(h, WEEK)));
+  });
+});
+
+describe('a day whose main meal is dinner (planned after lunch, or no lunch planned)', () => {
+  const evening = planFromToday(plan, 2, 19 * 60);
+  const noLunch = src.makePlan({ ...household, slots: ['breakfast', 'dinner'] }, WEEK);
+  const thaliDay = noLunch.week.days.findIndex((d) => d.meals.dinner?.shape === 'thali');
+
+  it('shows on Today with its dishes and how to cook them', () => {
+    for (const [p, day] of [[evening, 2], [noLunch, 0], [noLunch, thaliDay]] as const) {
+      const v = mealView(p, day, 'dinner');
+      expect(v).not.toBeNull();
+      expect(v!.cooked.length).toBeGreaterThan(0);
+      expect(cookSteps(v!).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('"Not feeling this?" offers other dishes for it', () => {
+    const c = choicesFor({ plan: evening, day: 2, meal: 'dinner', locked: () => false, mood: 'all', have: () => true, ingredientsOf: () => ['rice'] });
+    expect(c.slot === 'sabzi' || c.slot === 'dal').toBe(true);
+    expect(c.home.length).toBeGreaterThan(0);
+  });
+
+  it('trades only with a dinner that is also a main meal', () => {
+    for (let b = 3; b < 7; b++) expect(canTrade(evening, 2, b, 'dinner', () => false)).toBe(false);
+  });
+
+  it('a pick for everyone keeps its dal, as at lunch', () => {
+    expect(thaliDay).toBeGreaterThanOrEqual(0);
+    const before = noLunch.week.days[thaliDay]!.meals.dinner!;
+    const after = wantMeal(noLunch, thaliDay, 'dinner', 'fish-curry').week.days[thaliDay]!.meals.dinner!;
+    expect(after.shape).toBe('thali');
+    expect(after.shape === 'thali' && before.shape === 'thali' && after.dal_id).toBe(before.shape === 'thali' && before.dal_id);
+    expect(after.shape === 'thali' && after.sabzi_id).toBe('fish-curry');
+  });
+});
+
+describe('cooking mode on the real planner', () => {
+  it('every meal of the week has at least one real step, even a dish with no written steps', () => {
+    for (let day = 0; day < 7; day++) for (const slot of ['breakfast', 'lunch', 'snack', 'dinner'] as const) {
+      const v = mealView(plan, day, slot);
+      if (!v || v.leftovers) continue;
+      const steps = cookSteps(v);
+      expect(steps.length, `${day} ${slot}`).toBeGreaterThan(0);
+      expect(steps.every((x) => x.text.trim() !== ''), `${day} ${slot}`).toBe(true);
+    }
+  });
+});
+
+describe('the planner’s catalogue', () => {
+  it('can draw every dish in it, the household’s own picks included (kuttu poori for vrat)', () => {
+    for (const id of CATALOGUE.dishes.keys()) expect(() => src.dish(id), id).not.toThrow();
+    expect(src.dish('kuttu-poori-aloo')?.name).toBeTruthy();
   });
 });
 

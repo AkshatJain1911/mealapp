@@ -4,6 +4,7 @@
  * can check, and no leftover dinner breaks:
  *
  *  - the same meal on both days, neither skipped, cooked or eaten out, neither the leftovers night;
+ *  - it is the main meal on both days or on neither (a dinner is the main meal when lunch isn't planned);
  *  - a dinner that is the lunch sabzi carried forward never trades on its own;
  *  - lunches trade only between days whose dinners work the same way: both carried forward (the
  *    dinner goes with its lunch) or both their own dish;
@@ -65,6 +66,7 @@ function movable(s: PlanState, day: number, meal: MealSlot, locked: Locked): boo
 
 export function canTrade(s: PlanState, a: number, b: number, meal: MealSlot, locked: Locked): boolean {
   if (a === b || !movable(s, a, meal, locked) || !movable(s, b, meal, locked)) return false;
+  if ((src.dayDishes(s, a).main === meal) !== (src.dayDishes(s, b).main === meal)) return false;
   if (meal === 'lunch') {
     const ca = src.dayDishes(s, a).carry;
     if (ca !== src.dayDishes(s, b).carry) return false;
@@ -91,7 +93,8 @@ export function applyTrade(s: PlanState, a: number, b: number, meal: MealSlot): 
   }
   // The user's picks move with their dishes.
   const picks = { ...s.picks };
-  for (const slot of slots.flatMap((x) => SLOTS_OF[x])) {
+  const main = src.dayDishes(s, a).main;
+  for (const slot of slots.flatMap((x) => (x === main ? SLOTS_OF.lunch : SLOTS_OF[x]))) {
     const ka = pickKey(a, slot);
     const kb = pickKey(b, slot);
     const pa = picks[ka];

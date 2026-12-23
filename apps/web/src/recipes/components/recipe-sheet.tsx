@@ -245,7 +245,9 @@ function HomeView({ dish, own, people, onCamera, onType, onFlip, onEdit, onRemov
 }) {
   const using = !!own?.on;
   const chips = using ? scaledIngredients(own!, people) : [];
-  const steps: { text: string; note?: string }[] = using ? stepsWithNotes(own!, people) : appSteps(dish.id).map((text) => ({ text }));
+  const app = appSteps(dish.id);
+  const steps: { text: string; note?: string }[] = using ? stepsWithNotes(own!, people)
+    : app.length ? app.map((text) => ({ text })) : [{ text: ht('cook.no_steps', { dish: dish.name.toLowerCase() }) }];
   return (
     <div className="wp-scroll mt-4 flex min-h-0 flex-1 basis-0 flex-col gap-[10px] overflow-y-auto overscroll-contain">
       {!own && (

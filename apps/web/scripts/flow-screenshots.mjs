@@ -45,8 +45,8 @@ try {
     localStorage.setItem('mealapp.onboarding.v1', d);
     localStorage.setItem('mealapp.dev.clock', c);
   }, [PROFILE, DRAFT, clock(0, 8 * 60)]);
-  // Monday morning, so the whole week is planned, as in the design.
-  await page.goto(`${base}/onboarding`, { waitUntil: 'domcontentloaded' });
+  // Monday morning, so the whole week is planned, as in the design. The last answer starts the setup.
+  await page.goto(`${base}/onboarding?step=slots`, { waitUntil: 'domcontentloaded' });
   await page.locator('form button[type=submit]').click();
   await page.getByRole('link', { name: /See groceries/ }).waitFor();
   await shot('1-setup-day');

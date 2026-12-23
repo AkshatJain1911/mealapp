@@ -78,12 +78,14 @@ export function mealView(p: PlanState, day: number, slot: MealSlot): MealView | 
   if (!hasMeal(p, day, slot)) return null;
   const d = src.dayDishes(p, day);
   const base = { slot, dishes: d, carry: false, leftovers: false };
-  if (slot === 'lunch') {
+  // The day's main meal: lunch, or dinner when lunch isn't planned. Its dishes sit in the dal and sabzi places.
+  if (slot === d.main) {
     if (!d.dal && !d.sabzi) return null;
     const mins = lunchMinutes(d);
     const name = d.dal && d.sabzi ? ht('meal.and', { a: d.dal.name, b: lower(d.sabzi.name) }) : (d.dal ?? d.sabzi)!.name;
     return { ...base, name, meta: ht('meal.with', { mins, side: sidesOf(d) }), cooked: [d.dal, d.sabzi].filter((x): x is PlanDish => !!x), main: d.sabzi ?? d.dal, minutes: mins };
   }
+  if (slot === 'lunch') return null; // planned lunch is always the main meal
   const dish = d[slot];
   if (!dish) return null;
   if (slot === 'dinner' && isLeftovers(p, day)) {

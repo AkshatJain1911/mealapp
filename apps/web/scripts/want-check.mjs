@@ -87,7 +87,7 @@ try {
 
   await page.goto(`${base}/groceries`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'New for your changes' }).waitFor({ timeout: 8000 });
-  await page.getByRole('button', { name: /fish curry cut/i, expanded: false }).first().click();
+  await page.getByRole('button', { name: /fish, curry cut/i, expanded: false }).first().click();
   check(await page.getByText(/fish curry for you/i).first().isVisible(), 'groceries name the portion');
   await shot('08-groceries-fish-me');
 
