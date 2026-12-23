@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearDraft } from '@/app/onboarding/draft-store';
-import { DEV } from '@/clock/clock';
+import { DEV, currentMoment } from '@/clock/clock';
 import { useMoment } from '@/clock/use-moment';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
@@ -26,6 +26,7 @@ import { freshPlan, planOf, standing, withPlan, type AppDoc } from '@/store/doc'
 import { useAppDoc } from '@/store/use-app-doc';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
 import type { MyRecipe } from '@/recipes/types';
+import { replanWeek } from '@/wants/apply';
 import { planFromToday } from '../from-today';
 import { TOAST_MS, initialUi, reducer, type Action, type UiState } from '../reducer';
 import { planSource } from '../source';
@@ -72,7 +73,7 @@ function Screen() {
  * The plan comes from the shared store (Today, Week and Groceries all read and write it). With no plan
  * this week (a first-time user, or back after a break), it is planned from today, behind the loader.
  * New onboarding answers (the pencil) are a new household: the rest of the week is planned again for
- * them, and the days already gone stay as they were.
+ * them, and meals already past, cooked or eaten out stay as they were.
  *
  * Two versions (nav/flow.ts): during setup, "{name}'s week" with the total and "See groceries" and no
  * back arrow; after setup, opened from home, "Your week" with a back arrow and no total. Every change
@@ -104,12 +105,13 @@ function Plan({ household }: { household: Household }) {
     let timer = window.setTimeout(() => {
       const d = appStore.getDoc();
       const fresh = freshPlan(moment.monday, (weekOf, never) => planSource.makePlan(household, weekOf, never), d.never);
-      const made = keepPast(planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight), planOf(d), moment.weekday);
       timer = window.setTimeout(() => {
         appStore.update((cur) => {
           const p = cur.week.plan;
           if (p && sameHousehold(p.household, household)) return cur; // planned meanwhile (another tab)
-          return standing.apply(withPlan(cur, made));
+          const now = currentMoment();
+          if (p) return replanWeek(cur, fresh, { day: now.weekday, minutes: now.minutes });
+          return standing.apply(withPlan(cur, planFromToday(fresh, now.weekday, now.minutes, cur.week.tonight)));
         });
       }, Math.max(0, LOADER_MS - (Date.now() - start)));
     }, 100);
@@ -119,19 +121,6 @@ function Plan({ household }: { household: Household }) {
   if (needsPlan || !plan) return <PlanningLoader />;
   const today = plan.week.days.findIndex((d) => d.date === moment.iso);
   return <PlanBody doc={doc!} plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
-}
-
-/** A week planned again mid-week (new answers): the days already gone keep what they had. */
-function keepPast(made: PlanState, old: PlanState | null, today: number): PlanState {
-  if (!old || old.week.week_of !== made.week.week_of) return made;
-  const past = (k: string) => Number(k.split(':')[0]) < today;
-  const kept = <T,>(r: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(r).filter(([k]) => past(k)));
-  return {
-    ...made,
-    week: { ...made.week, days: made.week.days.map((d, i) => (i < today ? old.week.days[i]! : d)) },
-    picks: { ...kept(old.picks), ...made.picks },
-    skipped: { ...kept(old.skipped), ...made.skipped },
-  };
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);

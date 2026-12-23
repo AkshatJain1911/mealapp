@@ -7,7 +7,10 @@
  *  (d. Eating out is a button under the list.)
  * The mood buttons filter all three.
  */
-import { MOCK_DISHES, LEFTOVERS_ID } from '@/plan/mock-data';
+import { cuisineFit, dietAllows, effectiveDiet, seasonFit, seasonOf, type Household } from '@mealapp/core';
+import { dishes, type Dish } from '@mealapp/data';
+import { LEFTOVERS_ID } from '@/plan/mock-data';
+import { catalogue } from '@/plan/planner-source';
 import { planSource as src } from '@/plan/source';
 import { tradeDays, type Locked } from '@/plan/trade';
 import type { PlanDish, PlanState, SwapSlot } from '@/plan/types';
@@ -102,8 +105,16 @@ export function choicesFor(a: {
   return { slot, trade, ...split(alts, a.have, a.ingredientsOf, mood) };
 }
 
-/** "Just help me with tonight", with no plan: any dinner dish, never the "never" ones. */
-export function tonightChoices(a: { never: Readonly<Record<string, true>>; mood: Mood; have: Have; ingredientsOf: (id: string) => string[] }): Choices {
-  const pool = MOCK_DISHES.filter((d) => d.kind === 'dinner' && d.id !== LEFTOVERS_ID && !a.never[d.id]);
+/** "Just help me with tonight", with no plan: any dinner this household eats today, its cuisines first, never the "never" ones. */
+export function tonightChoices(a: { household: Household; date: string; never: Readonly<Record<string, true>>; mood: Mood; have: Have; ingredientsOf: (id: string) => string[] }): Choices {
+  const diet = effectiveDiet(a.household, a.date);
+  const season = seasonOf(a.date);
+  // Among equals, a dish from their own region before one eaten everywhere.
+  const isLocal = (d: Dish) => d.regions.some((r) => (a.household.cuisines as readonly string[]).includes(r));
+  const pool = dishes
+    // It is for tonight, so nothing that has to soak overnight first.
+    .filter((d) => d.meal_slots.includes('dinner') && d.course !== 'dal' && !d.occasion && !d.soak_overnight && dietAllows(diet, d.type) && cuisineFit(d, a.household) > -2 && seasonFit(d, season, catalogue) >= 0 && !a.never[d.id])
+    .sort((x, y) => cuisineFit(y, a.household) - cuisineFit(x, a.household) || Number(isLocal(y)) - Number(isLocal(x)))
+    .flatMap((d) => src.dish(d.id) ?? []);
   return { slot: 'dinner', trade: [], ...split(pool, a.have, a.ingredientsOf, a.mood) };
 }

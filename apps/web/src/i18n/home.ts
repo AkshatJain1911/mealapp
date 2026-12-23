@@ -235,6 +235,8 @@ const en = {
   'cook.base.rice': 'Cook the rice.',
   'cook.base.phulka': 'Make fresh phulka.',
   'cook.base.makki': 'Make the makki di roti.',
+  'cook.base.puri': 'Fry fresh puri.',
+  'cook.base.bhatura': 'Fry fresh bhatura.',
   'cook.carry': 'Warm up the {dish} from lunch.',
   'cook.leftovers.1': 'Warm up what’s left from the week.',
   'cook.leftovers.2': 'Make fresh phulka if you need it.',

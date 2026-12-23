@@ -22,6 +22,7 @@ import { slotPassed } from '@/home/model';
 import { WEEKDAYS_EN as WEEKDAYS_FULL, WEEKDAYS_SHORT } from '@/i18n/plan';
 import { wt } from '@/i18n/want';
 import { MOCK_BASES } from '@/plan/mock-data';
+import { replanFromNow } from '@/plan/from-today';
 import { planSource as src } from '@/plan/source';
 import type { PlanDish, PlanState } from '@/plan/types';
 import { standing, withPlan, type ActiveWay, type Addon, type AppDoc, type MealKey, type Repeat, type WayChange, type WayKey, type Who } from '@/store/doc';
@@ -296,19 +297,33 @@ export function needsChoice(doc: AppDoc, now: Now): WayRow[] {
 // ─── New weeks: repeats and "from now on" ──────────────────────────────────────────────────────
 
 /** A newly planned week gets the household's repeats and its standing way of eating. */
-export function standingApply(doc: AppDoc): AppDoc {
+export function standingApply(doc: AppDoc, now: Now = WEEK_START): AppDoc {
   let n = doc;
   // Only into a dinner still planned (a week planned from today leaves the past days skipped).
-  for (const r of doc.repeats) if (n.week.plan && isOpen(n, n.week.plan, WEEK_START, r.weekday, 'dinner')) n = applyWant(n, { dish_id: r.dish_id, who: r.who, day: r.weekday, meal: 'dinner' });
+  for (const r of doc.repeats) if (n.week.plan && isOpen(n, n.week.plan, now, r.weekday, 'dinner')) n = applyWant(n, { dish_id: r.dish_id, who: r.who, day: r.weekday, meal: 'dinner' });
   const s = doc.ways[0];
   if (s && n.week.plan) {
-    const rows = wayRows(n, s.key, s.who, WEEK_START, s.day);
+    const rows = wayRows(n, s.key, s.who, now, s.day);
     const dropped = rows.filter((r) => r.fromDish && s.dropped.includes(r.fromDish.id)).map((r) => r.id);
-    n = { ...applyWay({ ...n, ways: [] }, { key: s.key, who: s.who, span: 'always', dropped, now: WEEK_START, day: s.day }), ways: doc.ways };
+    n = { ...applyWay({ ...n, ways: [] }, { key: s.key, who: s.who, span: 'always', dropped, now, day: s.day }), ways: doc.ways };
   }
   return n;
 }
 standing.apply = standingApply;
+
+/**
+ * The household's answers changed: the rest of the week is planned again for them, with the repeats and
+ * the way of eating put back on top. Meals already past, cooked or eaten out stay as they were.
+ */
+export function replanWeek(doc: AppDoc, fresh: PlanState, now: Now): AppDoc {
+  const old = doc.week.plan;
+  if (!old) return doc;
+  const done = (day: number, meal: Slot) => doc.week.cooked[key(day, meal)] === true || doc.week.out[key(day, meal)] === true;
+  const plan = replanFromNow(old, fresh, now.day, now.minutes, done);
+  const way = doc.week.way;
+  const n = standingApply(withPlan({ ...doc, week: { ...doc.week, way: null, addons: doc.week.addons.filter((a) => a.by === 'want') } }, { ...plan, never: doc.never }), now);
+  return way?.span === 'week' ? applyWay(n, { key: way.key, who: way.who, span: 'week', dropped: [], now, day: way.day }) : n;
+}
 
 /** "High protein for everyone, this week" */
 export function wayText(w: Pick<ActiveWay, 'key' | 'who' | 'span' | 'day'>): string {

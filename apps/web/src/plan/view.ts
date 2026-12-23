@@ -305,7 +305,7 @@ export function cookExtras(day: CookDay, index: number, recipes: Readonly<Record
       if (!d) return [];
       const dish = { id: d.id, name: d.name, name_hi: d.name_hi };
       if (a.note === undefined) return [{ kind: 'dish', dish }];
-      return [a.by === 'jain' ? { kind: 'no_og', dish } : { kind: 'note', dish, note: a.note }];
+      return [a.by === 'jain' ? { kind: 'no_og', dish } : { kind: 'note', dish, id: `${a.by}:${a.dish_id}`, note: a.note }];
     });
     if (xs.length) byMeal[m.slot] = xs;
   }

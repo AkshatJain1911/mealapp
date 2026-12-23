@@ -19,6 +19,13 @@ export const cook: CookCatalogue = {
     ml: 'ml',
   },
   ingredients: {
+    'kuttu-atta': 'Kuttu atta',
+    'samak-rice': 'Samak rice',
+    mushroom: 'Mushrooms',
+    lobia: 'Lobia',
+    mooli: 'Mooli',
+    guava: 'Guava',
+    orange: 'Oranges',
     atta: 'Atta',
     'makki-atta': 'Makki atta',
     rice: 'Rice',

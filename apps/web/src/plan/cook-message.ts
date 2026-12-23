@@ -5,13 +5,15 @@
 import { translate } from '@/i18n';
 import type { CookCatalogue, CookExtraText, CookText } from '@/i18n/cook';
 import type { LanguageCode } from '@/i18n/first-run';
+import { NO_OG_SUFFIX } from '@/wants/placeholder';
 import type { CookAddon, CookDay, CookExtras, CookItem, CookQty } from './types';
 
-/** For a language without its own (only Hindi has them so far). Machine-written English. */
+/** English; the other languages have their own. Machine-written. */
 const EXTRA_EN: Readonly<Record<CookExtraText, string>> = {
   'extra.dish': 'For one person, also: {dish} (one plate)',
   'extra.no_og': 'One plate of {dish} without onion or garlic',
   'extra.note': 'For one person: {note}',
+  no_og: 'no onion or garlic',
   recipe: '{dish}: our recipe',
   'recipe.ingredients': 'Ingredients (for {n} people):',
   'recipe.ingredients.one': 'Ingredients (for 1 person):',
@@ -41,8 +43,10 @@ export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue, 
   const fill = (s: string, vars: Readonly<Record<string, string | number>>) => s.replace(/\{(\w+)\}/g, (whole, name: string) => String(vars[name] ?? whole));
   const tx = (key: CookText, vars: Readonly<Record<string, string | number>> = {}) => fill(c.text[key], vars);
   const ex = (key: CookExtraText, vars: Readonly<Record<string, string | number>> = {}) => fill(c.extra?.[key] ?? EXTRA_EN[key], vars);
-  const nameOf = (names: Readonly<Record<string, string>> | undefined, x: { id: string; name: string; name_hi: string }) =>
-    names?.[x.id] ?? (lang === 'hi' ? x.name_hi : x.name);
+  const nameOf = (names: Readonly<Record<string, string>> | undefined, x: { id: string; name: string; name_hi: string }) => {
+    const plain = x.id.endsWith(NO_OG_SUFFIX) ? names?.[x.id.slice(0, -NO_OG_SUFFIX.length)] : undefined;
+    return plain ? `${plain} (${ex('no_og')})` : names?.[x.id] ?? (lang === 'hi' ? x.name_hi : x.name);
+  };
   const list = (qs: readonly CookQty[]) => qs.flatMap((q) => {
     const name = c.ingredients[q.id];
     const amount = name && cookAmount(q, c.text);
@@ -50,7 +54,7 @@ export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue, 
   }).join(', ');
   function addonLine(a: CookAddon): string {
     const dish = nameOf(c.dishes, a.dish);
-    if (a.kind === 'note') return ex('extra.note', { note: a.note });
+    if (a.kind === 'note') return ex('extra.note', { note: c.notes?.[a.id] ?? a.note });
     return ex(a.kind === 'no_og' ? 'extra.no_og' : 'extra.dish', { dish });
   }
   const item = (d: CookItem): string[] => {

@@ -16,7 +16,7 @@ import type {
   Alternative, ChangeResult, CookDay, CookQty, DayDishes, DishKind, MealSlot, PickKey, PlanBase, PlanDish, PlanSource, PlanState, Side, SwapSlot,
 } from './types';
 import { BASE_VISUALS, visualFor } from './visuals';
-import { NO_OG_SUFFIX, WANT_INGREDIENTS, WANT_PLAN_DISHES, WANT_PRICES, WANT_RECIPES } from '@/wants/placeholder';
+import { NO_OG_SUFFIX, VRAT_MEALS, WANT_INGREDIENTS, WANT_PLAN_DISHES, WANT_PRICES, WANT_RECIPES } from '@/wants/placeholder';
 
 /** What the planner plans from: the dataset only. */
 const catalogueOf = (ds: readonly Dish[]): Catalogue => buildCatalogue(ds, bases, ingredients, priceSeeds, accompaniments);
@@ -159,7 +159,30 @@ function cooked(state: PlanState, index: number, day: Day): Day {
   return { ...day, meals };
 }
 
-const cookingOn = (state: PlanState, index: number, day: Day) => cookingFor(cooked(state, index, day), state.household, CAT);
+const hasOnionGarlic = (id: string) => CAT.dishes.get(id)?.ingredients.some((x) => x.ingredient_id === 'onion' || x.ingredient_id === 'garlic') ?? false;
+const isNoOg = (id: string) => id.endsWith(NO_OG_SUFFIX);
+
+/**
+ * What a day buys and cooks. A meal kept free of onion and garlic, or eaten on a vrat, has its salad
+ * and sambar made the same way. No-onion-or-garlic dishes only come from that way of eating for
+ * everyone, so in a week that has one, a meal whose dishes never had any counts too.
+ */
+export function cookingFrom(week: readonly Day[], day: Day, household: Household, cat: Catalogue): ReturnType<typeof cookingFor> {
+  const cooking = cookingFor(day, household, cat);
+  const noOgWeek = week.some((d) => Object.values(d.meals).some((m) => m && mealDishIds(m).some(isNoOg)));
+  const plain = (slot: MealSlot) => {
+    const ids = mealDishIds(day.meals[slot]!);
+    return ids.some((id) => isNoOg(id) || VRAT_MEALS.has(id)) || (noOgWeek && !ids.some(hasOnionGarlic));
+  };
+  return {
+    ...cooking,
+    accompaniments: cooking.accompaniments.map((a) => (plain(a.slot)
+      ? { ...a, quantities: new Map([...a.quantities].filter(([id]) => id !== 'onion' && id !== 'garlic')) }
+      : a)),
+  };
+}
+
+const cookingOn = (state: PlanState, index: number, day: Day) => cookingFrom(state.week.days, cooked(state, index, day), state.household, CAT);
 
 /** The week's shopping, re-listed: whole packs of perishables, plus this week's share of the staples. */
 const total = (state: PlanState): number =>
@@ -460,6 +483,11 @@ function dish(id: string): PlanDish | undefined {
   return d ? toPlanDish(d) : undefined;
 }
 
+function serve(slot: MealSlot, id: string): Meal {
+  const d = CAT.dishes.get(id);
+  return (d && oneDishMeals(slot, d, 'phulka')[0]) ?? { shape: 'standalone', slot, dish_id: id };
+}
+
 /** Whether a saved plan can still be shown: every dish and base in it exists. */
 function isUsable(state: PlanState): boolean {
   try {
@@ -471,7 +499,7 @@ function isUsable(state: PlanState): boolean {
 }
 
 export const plannerSource: PlanSource = {
-  makePlan, isUsable, dish, dayDishes, currentDish, getAlternatives, applySwap, skipMeal, restoreMeal, neverSuggest, shuffleDay, soakTonight, cookDay, total,
+  makePlan, isUsable, dish, serve, dayDishes, currentDish, getAlternatives, applySwap, skipMeal, restoreMeal, neverSuggest, shuffleDay, soakTonight, cookDay, total,
 };
 
 /** For tests: the catalogue the plan is built from. */

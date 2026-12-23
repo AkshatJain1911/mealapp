@@ -9,12 +9,14 @@ export interface CookCatalogue {
   dishes?: Readonly<Record<string, string>>;
   bases?: Readonly<Record<string, string>>;
   sides?: Readonly<Record<string, string>>;
-  /** "Just me" plates and the household's own recipes. Only Hindi has them so far; the rest fall back to English. */
-  extra?: Readonly<Partial<Record<CookExtraText, string>>>;
+  /** "Just me" plates and the household's own recipes. English is in cook-message.ts. */
+  extra?: Readonly<Record<CookExtraText, string>>;
+  /** A way of eating's note about one person's plate, by `way:dish`. English is in wants/placeholder.ts. */
+  notes?: Readonly<Record<string, string>>;
 }
 
 export type CookExtraText =
-  | 'extra.dish' | 'extra.no_og' | 'extra.note' | 'recipe' | 'recipe.ingredients' | 'recipe.ingredients.one' | 'recipe.steps' | 'recipe.step_note';
+  | 'extra.dish' | 'extra.no_og' | 'extra.note' | 'no_og' | 'recipe' | 'recipe.ingredients' | 'recipe.ingredients.one' | 'recipe.steps' | 'recipe.step_note';
 
 export type CookText =
   | 'intro' | 'one' | 'other' | 'mins' | 'sides' | 'both' | 'reheat' | 'leftovers' | 'soak' | 'veg' | 'usual' | 'g' | 'kg' | 'ml';
