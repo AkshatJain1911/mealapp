@@ -78,12 +78,11 @@ function Tick({ round, checked }: { round: boolean; checked: boolean }) {
   );
 }
 
-/** A plate that swells and turns when its choice is picked. No photo yet: an empty plate. */
-function Plate({ photo, checked, sizes, className }: { photo: StaticImageData | undefined; checked: boolean; sizes: string; className: string }) {
+/** A plate that swells and turns when its choice is picked. */
+function Plate({ photo, checked, sizes, className }: { photo: StaticImageData; checked: boolean; sizes: string; className: string }) {
   return (
     <span aria-hidden className={`pointer-events-none block rounded-full transition-transform duration-500 ease-[cubic-bezier(0.3,1.5,0.5,1)] motion-reduce:transition-none ${checked ? 'scale-[1.14] rotate-[24deg]' : ''} ${className}`}>
-      {photo ? <Image src={photo} alt="" sizes={sizes} className="size-full rounded-full" draggable={false} loading="eager" />
-        : <span className={`block size-full rounded-full border-2 ${checked ? 'border-paper/15 bg-paper/5' : 'border-ink/15 bg-ink/5'}`}><span className={`block size-full scale-[0.7] rounded-full border-2 ${checked ? 'border-paper/10' : 'border-ink/10'}`} /></span>}
+      <Image src={photo} alt="" sizes={sizes} className="size-full rounded-full" draggable={false} loading="eager" />
     </span>
   );
 }
@@ -91,7 +90,7 @@ function Plate({ photo, checked, sizes, className }: { photo: StaticImageData | 
 interface ChoiceProps { type: 'radio' | 'checkbox'; name: string; label: string; hint?: string; checked: boolean; onChange: () => void }
 
 /** A selectable row backed by a real radio or checkbox, so keyboards and screen readers get it free. */
-export function Choice({ type, name, label, hint, checked, onChange, photo }: ChoiceProps & { photo?: StaticImageData | undefined }) {
+export function Choice({ type, name, label, hint, checked, onChange, photo }: ChoiceProps & { photo: StaticImageData }) {
   return (
     <label className="relative flex min-h-[5.5rem] cursor-pointer items-center gap-4 rounded-[1.75rem] px-4 py-3">
       <input type={type} name={name} checked={checked} onChange={onChange} className="peer absolute inset-0 cursor-pointer opacity-0" />
@@ -109,7 +108,7 @@ export const choiceCard = `rounded-[1.75rem] ${cardLook}`;
 
 /** A tile in a two-column grid: a plate rising from its corner, or an icon. `wide` takes the full row. */
 export function Tile({ type, name, label, hint, checked, onChange, photo, icon, wide, i }: ChoiceProps & {
-  photo?: StaticImageData | undefined; icon?: keyof typeof PATHS; wide?: boolean; /** Place in the grid, for the staggered entrance. */ i: number;
+  photo?: StaticImageData; icon?: keyof typeof PATHS; wide?: boolean; /** Place in the grid, for the staggered entrance. */ i: number;
 }) {
   const size = icon ? 'min-h-[9rem]' : wide ? 'min-h-[7.5rem]' : 'min-h-[11.5rem]';
   return (
@@ -123,7 +122,7 @@ export function Tile({ type, name, label, hint, checked, onChange, photo, icon, 
       </span>
       {/* The gap keeps long text clear of the plate. */}
       {!icon && <span className={`mt-auto ${wide ? 'pt-3' : 'pt-9'}`}><Tick round={type === 'radio'} checked={checked} /></span>}
-      {!icon && <Plate photo={photo} checked={checked} sizes="128px" className={`absolute -z-[1] ${wide ? 'top-1/2 right-1 -mt-[4.25rem] size-34' : '-right-5 -bottom-9 size-30'}`} />}
+      {photo && <Plate photo={photo} checked={checked} sizes="128px" className={`absolute -z-[1] ${wide ? 'top-1/2 right-1 -mt-[4.25rem] size-34' : '-right-5 -bottom-9 size-30'}`} />}
     </label>
   );
 }

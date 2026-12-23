@@ -6,17 +6,26 @@ import { ALL_WEEKDAYS, CUISINE_CHOICES, GOALS, type CuisineChoice, type Diet, ty
 import thali from '@/first-run/welcome/thali.webp';
 import { formatPaise } from '@/i18n';
 import { useI18n } from '@/i18n/use-i18n';
+import chickenCurry from '@/photos/chicken-curry.webp';
+import dhokla from '@/photos/dhokla.webp';
 import dosa from '@/photos/dosa.webp';
+import eggCurry from '@/photos/egg-curry.webp';
 import khichdi from '@/photos/khichdi.webp';
+import luchi from '@/photos/luchi.webp';
 import palakPaneer from '@/photos/palak-paneer.webp';
+import paratha from '@/photos/paratha.webp';
 import pavBhaji from '@/photos/pav-bhaji.webp';
+import poha from '@/photos/poha.webp';
+import samosaChai from '@/photos/samosa-chai.webp';
 import { SLOTS } from './draft-store';
 import { Choice, Icon, Label, PrimaryButton, Tile, choiceCard } from './ui';
 
-/** Pictures for the choices. A missing one shows an empty plate. */
-const DIET_PHOTOS: Partial<Record<Diet, StaticImageData>> = { veg: palakPaneer };
-const CUISINE_PHOTOS: Partial<Record<CuisineChoice, StaticImageData>> = { punjabi: palakPaneer, south_indian: dosa, maharashtrian: pavBhaji };
-const SLOT_PHOTOS: Partial<Record<MealSlot, StaticImageData>> = { lunch: thali, dinner: khichdi };
+/** Pictures for the choices. Everyone sees the cuisines, vegetarians too: no meat, fish or egg there. */
+const DIET_PHOTOS: Readonly<Record<Diet, StaticImageData>> = { veg: palakPaneer, egg: eggCurry, nonveg: chickenCurry };
+const CUISINE_PHOTOS: Readonly<Record<CuisineChoice, StaticImageData>> = {
+  north_indian: paratha, punjabi: palakPaneer, south_indian: dosa, maharashtrian: pavBhaji, gujarati: dhokla, bengali: luchi,
+};
+const SLOT_PHOTOS: Readonly<Record<MealSlot, StaticImageData>> = { breakfast: poha, lunch: thali, snack: samosaChai, dinner: khichdi };
 
 export interface StepProps {
   draft: OnboardingDraft;
