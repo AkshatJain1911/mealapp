@@ -90,21 +90,21 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
               <m.span
                 key={shown}
                 lang={shown}
-                className="flex items-end px-1 font-semibold tracking-[-0.05em] text-balance [grid-area:1/1]"
-                // One size of box for every language, so nothing below moves. Tamil runs longest: smaller.
-                style={{ height: 'calc(var(--h) * 2.2)', lineHeight: shown === 'ta' ? 1.24 : 1.08, fontSize: `calc(var(--h) * ${shown === 'en' ? 1 : shown === 'ta' ? 0.76 : 0.88})`, '--h': 'clamp(2rem, min(12.4vw, 6vh), 3.4rem)' } as React.CSSProperties}
-                initial={reduce ? { opacity: 0 } : { y: 28, opacity: 0 }}
+                className="flex items-end px-1 font-semibold tracking-[-0.03em] whitespace-nowrap [grid-area:1/1]"
+                // One line in one size of box for every language, so nothing below moves.
+                style={{ height: '1.875rem', lineHeight: 1.3, fontSize: shown === 'en' ? '1.375rem' : '1.25rem' }}
+                initial={reduce ? { opacity: 0 } : { y: 14, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
-                exit={reduce ? { opacity: 0 } : { y: -20, opacity: 0, transition: { duration: 0.16, ease: 'easeIn' } }}
+                exit={reduce ? { opacity: 0 } : { y: -10, opacity: 0, transition: { duration: 0.16, ease: 'easeIn' } }}
                 transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
               >
-                <span className="max-w-[9.5em]">{ft(shown, 'language.title')}</span>
+                {ft(shown, 'language.title')}
               </m.span>
             </AnimatePresence>
           </span>
         </h1>
 
-        <fieldset className="relative mt-6">
+        <fieldset className="relative mt-3">
           <legend className="sr-only">{ft(lang, 'language.title')}</legend>
           <div className="grid grid-cols-4 gap-2">
             {LANGUAGES.map((l, i) => {
