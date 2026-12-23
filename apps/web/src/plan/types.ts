@@ -142,6 +142,29 @@ export interface CookDay {
   soak: CookQty[];
 }
 
+/** One person's food at a meal, for the cook: another dish (one plate), or the meal's dish made differently. */
+export type CookAddon =
+  | { kind: 'dish' | 'no_og'; dish: Named }
+  | { kind: 'note'; dish: Named; note: string };
+
+/** The household's own recipe for a dish on the day's menu, for the cook. */
+export interface CookRecipe {
+  dish: Named;
+  people: number;
+  /** How many people the recipe was written for. */
+  serves: number;
+  /** Already adjusted to `people`. */
+  ingredients: string[];
+  /** As written; `otherAmount`: it names an amount for `serves`, not `people`, so the message says so. */
+  steps: { text: string; otherAmount: boolean }[];
+}
+
+/** What the cook's message adds to the plan. */
+export interface CookExtras {
+  addons: Partial<Record<MealSlot, CookAddon[]>>;
+  recipes: CookRecipe[];
+}
+
 export interface Alternative {
   dish: PlanDish;
   /** Change in the whole week's total, re-totalled. A carried-forward sabzi counts twice. */
@@ -169,6 +192,8 @@ export interface PlanSource {
   makePlan(household: Household, weekOf: string, never?: PlanState['never']): PlanState;
   /** Whether a plan read from storage can still be shown. */
   isUsable(state: PlanState): boolean;
+  /** Any dish a plan can hold, including ones only a household's own pick puts there ("Want something specific?"). */
+  dish(id: string): PlanDish | undefined;
   dayDishes(state: PlanState, day: number): DayDishes;
   /** What the swap sheet is swapping (a carried-forward dinner reads as its sabzi, reheated). */
   currentDish(state: PlanState, day: number, slot: SwapSlot): PlanDish | null;

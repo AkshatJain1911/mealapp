@@ -4,18 +4,36 @@ import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion
 import type { Household } from '@mealapp/core';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearDraft } from '@/app/onboarding/draft-store';
+import { DEV } from '@/clock/clock';
+import { useMoment } from '@/clock/use-moment';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
-import { clearGroceries } from '@/groceries/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
-import { TOAST_MS, initialUi, reducer } from '../reducer';
-import { clearPlan, loadPlan, newPlan, savePlan } from '../storage';
-import type { PlanState } from '../types';
+import { BackArrow } from '@/nav/back-arrow';
+import { ONBOARDING_FROM_PLAN, inSetup } from '@/nav/flow';
+import { goBack, markStep, notePush, openGroceriesStep, tagSetupUrl, takeResumeGroceries } from '@/nav/nav';
+import { addedText, namesText } from '@/groceries/needs';
+import type { GroceryItem } from '@/groceries/types';
+import type { Offer } from '@/groceries/use-offer';
+import { useOffer } from '@/groceries/use-offer';
+import { altNeeds, comparisonOf } from '@/groceries/week-need';
+import { formatPaise } from '@/i18n';
+import { sendOrder } from '@/home/order';
+import { appStore, type UndoToken } from '@/store/app-store';
+import { freshPlan, planOf, standing, withPlan, type AppDoc } from '@/store/doc';
+import { useAppDoc } from '@/store/use-app-doc';
+import { RecipeSheet } from '@/recipes/components/recipe-sheet';
+import type { MyRecipe } from '@/recipes/types';
+import { planFromToday } from '../from-today';
+import { TOAST_MS, initialUi, reducer, type Action, type UiState } from '../reducer';
+import { planSource } from '../source';
+import { sameHousehold } from '../household';
+import type { PlanState, SwapSlot } from '../types';
 import { useHousehold } from '../use-household';
-import { subtitle, totals } from '../view';
-import { dayIndex, istToday } from '../week';
+import { subtitle, totals, type BuyNeeds } from '../view';
+import { BuySheet } from './buy-sheet';
 import { CookSheet } from './cook-sheet';
 import { DayStrip } from './day-strip';
 import { DayView } from './day-view';
@@ -44,32 +62,127 @@ function Screen() {
   useVisualViewportVars();
   return (
     <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
-      {/* New answers (edited from the pencil) are a new household: start again from storage. */}
-      {household && <PlanFor key={JSON.stringify(household)} household={household} />}
+      {/* null while hydrating (storage is read on the first client render, so a saved plan never flashes another). */}
+      {household && <Plan household={household} />}
     </div>
   );
 }
 
-/** The saved plan, or a new one behind the loader, which gets a first paint before planning blocks the page. */
-function PlanFor({ household }: { household: Household }) {
-  const [plan, setPlan] = useState(() => loadPlan(household));
+/**
+ * The plan comes from the shared store (Today, Week and Groceries all read and write it). With no plan
+ * this week (a first-time user, or back after a break), it is planned from today, behind the loader.
+ * New onboarding answers (the pencil) are a new household: the rest of the week is planned again for
+ * them, and the days already gone stay as they were.
+ *
+ * Two versions (nav/flow.ts): during setup, "{name}'s week" with the total and "See groceries" and no
+ * back arrow; after setup, opened from home, "Your week" with a back arrow and no total. Every change
+ * is saved as it is made, in both.
+ */
+function Plan({ household }: { household: Household }) {
+  const doc = useAppDoc();
+  const moment = useMoment();
+  const router = useRouter();
+  const plan = doc ? planOf(doc) : null;
+  const setup = doc ? inSetup(doc) : true;
+  const needsPlan = !!doc && !!moment && (!plan || !sameHousehold(plan.household, household));
+
+  // On each visit (Next keeps this route mounted, and re-runs effects when it is shown again).
   useEffect(() => {
-    if (plan) return;
+    if (!setup) {
+      tagSetupUrl(false);
+      return;
+    }
+    tagSetupUrl(true);
+    if (takeResumeGroceries()) openGroceriesStep(router);
+    else markStep('plan');
+  }, [setup, router]);
+
+  // The loader gets a first paint before planning blocks the page, and stays LOADER_MS in all.
+  useEffect(() => {
+    if (!needsPlan || !moment) return;
     const start = Date.now();
     let timer = window.setTimeout(() => {
-      const made = newPlan(household);
-      timer = window.setTimeout(() => setPlan(made), Math.max(0, LOADER_MS - (Date.now() - start)));
+      const d = appStore.getDoc();
+      const fresh = freshPlan(moment.monday, (weekOf, never) => planSource.makePlan(household, weekOf, never), d.never);
+      const made = keepPast(planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight), planOf(d), moment.weekday);
+      timer = window.setTimeout(() => {
+        appStore.update((cur) => {
+          const p = cur.week.plan;
+          if (p && sameHousehold(p.household, household)) return cur; // planned meanwhile (another tab)
+          return standing.apply(withPlan(cur, made));
+        });
+      }, Math.max(0, LOADER_MS - (Date.now() - start)));
     }, 100);
     return () => clearTimeout(timer);
-  }, [plan, household]);
-  if (plan) return <Plan initial={plan} />;
-  return <PlanningLoader />;
+  }, [needsPlan, moment?.monday, household]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!doc || !moment) return null;
+  if (needsPlan || !plan) return <PlanningLoader />;
+  const today = plan.week.days.findIndex((d) => d.date === moment.iso);
+  return <PlanBody doc={doc!} plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
 }
 
-function Plan({ initial }: { initial: PlanState }) {
+/** A week planned again mid-week (new answers): the days already gone keep what they had. */
+function keepPast(made: PlanState, old: PlanState | null, today: number): PlanState {
+  if (!old || old.week.week_of !== made.week.week_of) return made;
+  const past = (k: string) => Number(k.split(':')[0]) < today;
+  const kept = <T,>(r: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(r).filter(([k]) => past(k)));
+  return {
+    ...made,
+    week: { ...made.week, days: made.week.days.map((d, i) => (i < today ? old.week.days[i]! : d)) },
+    picks: { ...kept(old.picks), ...made.picks },
+    skipped: { ...kept(old.skipped), ...made.skipped },
+  };
+}
+
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const packs = (items: readonly GroceryItem[]) => Object.fromEntries(items.map((i) => [i.id, i.packs]));
+
+function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>>; setup: boolean }) {
   const router = useRouter();
-  const household = initial.household;
-  const [s, dispatch] = useReducer(reducer, null, () => initialUi(initial, dayIndex(initial.week.week_of, istToday())));
+  const household = plan.household;
+  const [ui, setUi] = useState<UiState>(() => ({ ...initialUi(plan), day: dayFromUrl() ?? today }));
+  const uiRef = useRef(ui);
+  // The Undo of the toast on screen: valid only while nothing else has changed since (appStore.canUndo).
+  const [undoTok, setUndoTok] = useState<{ id: number; token: UndoToken } | null>(null);
+  const undoRef = useRef(undoTok);
+  const s: UiState = { ...ui, plan };
+
+  const dispatch = useCallback((a: Action) => {
+    const cur: UiState = { ...uiRef.current, plan: planOf(appStore.getDoc()) ?? uiRef.current.plan };
+    if (a.type === 'undo') {
+      const t = undoRef.current;
+      if (t && cur.toast && t.id === cur.toast.id) appStore.undo(t.token);
+      undoRef.current = null;
+      setUndoTok(null);
+    }
+    const next = reducer(cur, a);
+    if (a.type !== 'undo' && next.plan !== cur.plan) {
+      const token = appStore.update((d) => withPlan(d, next.plan));
+      if (token && next.toast && next.toast !== cur.toast) {
+        undoRef.current = { id: next.toast.id, token };
+        setUndoTok(undoRef.current);
+      }
+    }
+    uiRef.current = next;
+    setUi(next);
+  }, []);
+
+  // A saved or removed recipe: its toast, whose Undo puts the recipes back (the plan is unchanged).
+  const recipeToast = useCallback((text: string, token: UndoToken | null) => {
+    dispatch({ type: 'recipeDone', text });
+    const id = uiRef.current.toast?.id;
+    if (token && id !== undefined) {
+      undoRef.current = { id, token };
+      setUndoTok(undoRef.current);
+    }
+  }, [dispatch]);
+
+  // "Tomorrow" on Today links to /plan?day=N. Next keeps this route mounted, so read it on each visit.
+  useEffect(() => {
+    const day = dayFromUrl();
+    if (day !== null && day !== uiRef.current.day) queueMicrotask(() => dispatch({ type: 'goDay', day }));
+  }, [dispatch]);
+
   const [name] = useState(() => loadProfile().name.trim());
   const [short, setShort] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
@@ -77,15 +190,11 @@ function Plan({ initial }: { initial: PlanState }) {
   const hadSheet = useRef(false);
 
   useEffect(() => {
-    savePlan(s.plan);
-  }, [s.plan]);
-
-  useEffect(() => {
     if (!s.toast) return;
     const id = s.toast.id;
     const timer = window.setTimeout(() => dispatch({ type: 'dismissToast', id }), TOAST_MS);
     return () => clearTimeout(timer);
-  }, [s.toast]);
+  }, [s.toast, dispatch]);
 
   // A new day or view starts at the top.
   useEffect(() => {
@@ -116,16 +225,64 @@ function Plan({ initial }: { initial: PlanState }) {
     return () => ro.disconnect();
   }, []);
 
-  const sheetOpen = s.sheet !== null;
+  // ─── Groceries after a change (groceries/needs.ts, the same comparison as Home and /groceries) ───
+  const { order, baseline, addons } = doc.week;
+  const cmp = useMemo(() => comparisonOf(doc), [doc.week.plan, order, baseline, addons, recipes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [buyOpen, setBuyOpen] = useState(false);
+  const barBtn = useRef<HTMLButtonElement>(null);
+  const hadBuy = useRef(false);
+  // Focus goes back to the bar's button when "For your new meals" closes (if the bar is still there).
+  useEffect(() => {
+    if (hadBuy.current && !buyOpen) requestAnimationFrame(() => barBtn.current?.focus({ preventScroll: true }));
+    hadBuy.current = buyOpen;
+  }, [buyOpen]);
+  // Before ordering: the total and "See groceries", with a green strip when a change moved the list.
+  const beforeOrder = order.status === 'none';
+  const showTotal = setup || beforeOrder;
+  const news = beforeOrder && cmp && (cmp.added.length || cmp.removed.length)
+    ? [cmp.added.length ? pt('news.added', { items: addedText(cmp.added) }) : '', cmp.removed.length ? pt('news.removed', { items: namesText(cmp.removed) }) : ''].filter(Boolean).join(' ')
+    : '';
+  // After buying: the black bar, collecting every change until it is ordered (gone again if undone).
+  // Not while an order waits for its answer: Home asks about that first.
+  const toBuy = useMemo(() => (order.status === 'bought' && cmp ? cmp.toBuy : []), [order.status, cmp]);
+  const spare = order.status === 'bought' && cmp ? cmp.spare : [];
+  const bar = order.status === 'bought' && (toBuy.length > 0 || spare.length > 0);
+  const offer = useOffer(toBuy, toBuy, bar && toBuy.length > 0);
+  const buyFor = useMemo(
+    () => (order.status === 'bought' ? (ids: readonly string[]): BuyNeeds => altNeeds(appStore.getDoc(), planOf(appStore.getDoc()) ?? plan, s.sheet?.type === 'swap' ? s.sheet.day : 0, s.sheet?.type === 'swap' ? s.sheet.slot : 'dinner', ids) : null),
+    [order.status, plan, s.sheet],
+  );
+
+  const sendNew = (ticked: readonly GroceryItem[], unticked: readonly GroceryItem[], o: Offer | null) => {
+    setBuyOpen(false);
+    const token = appStore.update((d) => {
+      const w = d.week;
+      const home = { ...(w.order.home ?? {}) };
+      for (const i of unticked) home[i.id] = (home[i.id] ?? 0) + i.packs;
+      let n: AppDoc = unticked.length ? { ...d, week: { ...w, order: { ...w.order, home } } } : d;
+      if (ticked.length && o) {
+        const sold = ticked.filter((i) => !o.missing.some((m) => m.id === i.id));
+        n = sendOrder(n, { store: o.store, items: packs(sold), missing: o.missing.map((m) => m.id), total_paise: o.total, at: new Date().toISOString(), saving_paise: 0, kind: 'extra' }, null);
+      }
+      return n;
+    });
+    recipeToast(ticked.length && o ? pt('toast.buy.sent', { store: o.name }) : pt('toast.buy.done'), token);
+  };
+
+  const sheetOpen = s.sheet !== null || buyOpen;
   const { total, under, over } = totals(s.plan, household);
   const anim = s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b';
   const isDay = s.view === 'day';
   const close = () => dispatch({ type: 'closeSheet' });
 
-  const devTools = process.env.NODE_ENV === 'development' && (
+  const recipeOpen = s.sheet?.type === 'recipe' ? recipeDish(s.plan, s.sheet.day, s.sheet.slot, recipes) : null;
+
+  const toast = s.toast && { ...s.toast, undo: s.toast.undo && undoTok?.id === s.toast.id && appStore.canUndo(undoTok.token) ? s.toast.undo : null };
+
+  const devTools = DEV && (
     <button
       type="button"
-      onClick={() => { clearProfile(); clearDraft(); clearPlan(); clearGroceries(); router.replace('/'); }}
+      onClick={() => { clearProfile(); clearDraft(); appStore.clear(); router.replace('/'); }}
       className="mx-auto mt-4 h-11 rounded-full border-0 bg-white px-5 text-[14px] font-semibold text-[#14140F]"
     >
       {pt('dev.restart')}
@@ -138,9 +295,16 @@ function Plan({ initial }: { initial: PlanState }) {
       <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 px-5 pt-5">
           <div className="flex items-center justify-between gap-3">
-            <h1 className="m-0 min-w-0 text-[28px] leading-[1.2] font-extrabold tracking-[-1.1px]">
-              {name ? pt('title.named', { name }) : pt('title.anon')}
-            </h1>
+            {setup ? (
+              <h1 className="m-0 min-w-0 text-[28px] leading-[1.2] font-extrabold tracking-[-1.1px]">
+                {name ? pt('title.named', { name }) : pt('title.anon')}
+              </h1>
+            ) : (
+              <div className="flex min-w-0 items-center gap-3">
+                <BackArrow label={pt('back.home')} onClick={() => goBack(router, '/')} />
+                <h1 className="m-0 min-w-0 text-[25px] leading-[1.2] font-extrabold tracking-[-1.1px] whitespace-nowrap max-[374px]:text-[22px] max-[374px]:tracking-[-0.9px]">{pt('title.anon')}</h1>
+              </div>
+            )}
             <div role="group" aria-label={pt('view.label')} className="flex shrink-0 rounded-[24px] bg-[#DEDCD4] p-1">
               {(['day', 'week'] as const).map((v) => {
                 const on = s.view === v;
@@ -159,7 +323,7 @@ function Plan({ initial }: { initial: PlanState }) {
               })}
             </div>
           </div>
-          <Link href="/onboarding" className="inline-flex h-11 items-center gap-[7px] text-[14px] font-medium text-[#5A5A50] no-underline">
+          <Link href={ONBOARDING_FROM_PLAN} onClick={() => notePush(ONBOARDING_FROM_PLAN)} className="inline-flex h-11 items-center gap-[7px] text-[14px] font-medium text-[#5A5A50] no-underline">
             {subtitle(s.plan, household)}
             <PencilIcon />
           </Link>
@@ -172,6 +336,7 @@ function Plan({ initial }: { initial: PlanState }) {
             <DayView
               plan={s.plan}
               day={s.day}
+              addons={doc.week.addons}
               anim={anim}
               reminded={s.reminded[s.day] === true}
               devTools={devTools}
@@ -187,12 +352,41 @@ function Plan({ initial }: { initial: PlanState }) {
           ) : (
             <WeekView plan={s.plan} onGo={(day) => dispatch({ type: 'goDay', day })} />
           )}
+          {/* No bar below after setup: the content clears the home indicator itself. */}
+          {!setup && <div aria-hidden="true" style={{ height: 'env(safe-area-inset-bottom)' }} />}
         </div>
 
-        <TotalBar total={total} under={under} over={over} />
+        {showTotal && news && (
+          <div role="status" className="-mb-[30px] shrink-0 rounded-t-[30px] bg-[#B8E0A8] px-[22px] pt-3 pb-[42px] text-[14px] leading-[1.4]">
+            <b>{pt('news.updated')}</b> {news}
+          </div>
+        )}
+        {showTotal && <TotalBar total={total} under={under} over={over} href={setup ? undefined : '/groceries'} />}
+        {!showTotal && bar && (
+          <div role="status" className="wp-a box-border shrink-0 rounded-t-[30px] bg-[#14140F] pt-4 pr-4 pl-5 text-[#EFEDE7]" style={{ paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[18px] leading-[1.2] font-extrabold tracking-[-0.4px]">
+                  {toBuy.length ? pt(toBuy.length === 1 ? 'bar.title.one' : 'bar.title.other', { n: toBuy.length }) : pt('bar.title.none')}
+                </div>
+                <div className="mt-[3px] text-[14px] leading-[1.35] text-[#BDBBB0]">
+                  {toBuy.length ? cap(namesText(toBuy)) : pt(spare.length === 1 ? 'bar.spare.one' : 'bar.spare.other', { items: cap(namesText(spare)) })}
+                </div>
+              </div>
+              <button
+                ref={barBtn}
+                type="button"
+                onClick={() => setBuyOpen(true)}
+                className="h-14 shrink-0 rounded-[28px] border-0 bg-[#B8E0A8] px-[22px] text-[16px] font-bold text-[#14140F]"
+              >
+                {toBuy.length && offer ? pt('bar.order', { amount: formatPaise(offer.total) }) : pt('bar.see')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      <UndoToast toast={s.toast} onUndo={() => dispatch({ type: 'undo' })} />
+      <UndoToast toast={toast} onUndo={() => dispatch({ type: 'undo' })} bottom={showTotal ? (news ? 166 : 106) : bar ? 112 : 24} />
 
       <AnimatePresence>
         {s.sheet?.type === 'swap' && (
@@ -209,11 +403,36 @@ function Plan({ initial }: { initial: PlanState }) {
             onPick={(dishId) => dispatch({ type: 'pick', dishId })}
             onSkip={() => dispatch({ type: 'skip' })}
             onNever={() => dispatch({ type: 'never' })}
+            mine={!!recipeDish(s.plan, s.sheet.day, s.sheet.slot, recipes)?.mine}
+            buyFor={buyFor}
+            onRecipe={() => dispatch({ type: 'openRecipe' })}
             onClose={close}
           />
         )}
-        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} onClose={close} />}
+        {s.sheet?.type === 'recipe' && recipeOpen && (
+          <RecipeSheet
+            key="recipe"
+            dishes={[recipeOpen.dish]}
+            people={household.members.length}
+            onToast={recipeToast}
+            onClose={() => dispatch({ type: 'closeRecipe' })}
+          />
+        )}
+        {buyOpen && <BuySheet key="buy" items={toBuy} spare={spare} onSend={sendNew} onClose={() => setBuyOpen(false)} />}
+        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} recipes={recipes} addons={doc.week.addons} onClose={close} />}
       </AnimatePresence>
     </div>
   );
+}
+
+/** The dish a swap sheet is about, and whether the household's own recipe for it is on. */
+function recipeDish(plan: PlanState, day: number, slot: SwapSlot, recipes: Readonly<Record<string, MyRecipe>>) {
+  const dish = planSource.currentDish(plan, day, slot);
+  return dish ? { dish, mine: recipes[dish.id]?.on === true } : null;
+}
+
+function dayFromUrl(): number | null {
+  const raw = new URLSearchParams(window.location.search).get('day');
+  const n = raw === null ? NaN : Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? n : null;
 }

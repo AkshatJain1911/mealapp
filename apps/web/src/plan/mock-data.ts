@@ -143,7 +143,8 @@ export const MOCK_HOUSEHOLD: Household = {
   budget_per_person_weekly_paise: 180000, // PLACEHOLDER: ₹5,400 for three
 };
 
-const WEEK_OF = '2026-12-28';
+/** The design's week. The app dates the mock week from the current Monday (IST); tests use this one. */
+export const DESIGN_WEEK_OF = '2026-12-28';
 const THEMES: readonly Theme[] = ['dal', 'protein', 'one_pot', 'stuffed_paratha', 'fun', 'special', 'special'];
 
 /** The design's week. Dinner 'carry' is the lunch sabzi again with fresh phulka. */
@@ -178,21 +179,22 @@ export function dinnerMeal(id: string, lunchSabzi: string | null): Meal {
   return { shape: 'standalone', slot: 'dinner', dish_id: id };
 }
 
-const addDays = (iso: string, n: number): string => {
+export const addDays = (iso: string, n: number): string => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
 
-export function mockInitialState(): PlanState {
+/** The design's dishes, dated from `weekOf` (a Monday). */
+export function mockInitialState(weekOf: string = DESIGN_WEEK_OF): PlanState {
   return {
     household: MOCK_HOUSEHOLD,
     week: {
-      week_of: WEEK_OF,
+      week_of: weekOf,
       days: PLAN.map((p, i) => {
         const lunch = lunchMeal(p.dal || null, p.sab || null);
         return {
-          date: addDays(WEEK_OF, i),
+          date: addDays(weekOf, i),
           theme: THEMES[i],
           meals: {
             breakfast: { shape: 'standalone', slot: 'breakfast', dish_id: p.b },

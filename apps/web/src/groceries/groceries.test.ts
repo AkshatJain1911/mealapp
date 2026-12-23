@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { MOCK_HOUSEHOLD as household, mockInitialState } from '@/plan/mock-data';
 import { mockPlanSource as planSource } from '@/plan/mock-source';
 import type { PlanState } from '@/plan/types';
-import { buildGroceryList as build, leftoverNote } from './build-list';
-import { NO_PICKS, cheapest, inCart, rowModel, screenModel, storeSum, sumsFor, type Picks, type QuoteState } from './compare';
-import { FIXTURE_CATALOGUE as CATALOGUE } from './placeholder-data';
+import { CATALOGUE, buildGroceryList as build, leftoverNote, type ListOptions } from './build-list';
+import { compareNeeds } from './needs';
+import { NO_PICKS, allBought, cheapest, inCart, rowModel, screenModel, storeSum, sumsFor, type Picks, type QuoteState } from './compare';
 import { REFERENCE_LIST } from './reference-list';
 import { shareRows, shareUrl } from './share';
 import { initialState, reducer, type GroceryState } from './state';
@@ -16,7 +16,7 @@ import type { GroceryList } from './types';
 
 // The design's fixed week. real-plan.test.ts runs the list on the real planner's weeks.
 const week = mockInitialState();
-const buildGroceryList = (p: PlanState, h: Parameters<typeof build>[1], cat = CATALOGUE) => build(p, h, cat);
+const buildGroceryList = (p: PlanState, h: Parameters<typeof build>[1], cat = CATALOGUE, opts?: ListOptions) => build(p, h, cat, opts);
 const list = buildGroceryList(week, household);
 const item = (l: GroceryList, id: string) => [...l.items, ...l.basics].find((i) => i.id === id);
 const STORES = ALL_STORES.map((id) => ({ id, name: MOCK_STORES[id].name }));
@@ -303,5 +303,36 @@ describe('money is integer paise', () => {
     }
     const plan: PlanState = week;
     expect(plan.week.days).toHaveLength(7);
+  });
+});
+
+describe('opened from home after buying', () => {
+  const all = Object.fromEntries(list.items.map((i) => [i.id, i.packs]));
+
+  it('everything bought: nothing left to order', () => {
+    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: all, sent: {} }, baseline: null }).list;
+    expect(after.items.every((i) => i.have)).toBe(true);
+    expect(inCart(after, NO_PICKS)).toEqual([]);
+    expect(allBought(after, NO_PICKS)).toBe(true);
+    // Ticking something again, or a basic, brings ordering back.
+    expect(allBought(after, { ...NO_PICKS, again: { [after.items[0]!.id]: true } })).toBe(false);
+    expect(allBought(after, { ...NO_PICKS, basics: { [after.basics[0]!.id]: true } })).toBe(false);
+  });
+
+  it('some bought: only what is still needed is counted, compared and ordered', async () => {
+    const some = { ...all };
+    delete some.potato;
+    delete some.onion;
+    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: some, sent: {} }, baseline: null }).list;
+    expect(allBought(after, NO_PICKS)).toBe(false);
+    expect(inCart(after, NO_PICKS).map((i) => i.id).sort()).toEqual(['onion', 'potato']);
+    const q = await quotesFor(after);
+    const m = screenModel({ list: after, picks: NO_PICKS, stores: STORES, quotes: q, selected: null, budget_paise: 540000, firstLoadDone: true });
+    expect(m.canOrder).toBe(true);
+    expect(m.me!.count).toBe(2);
+  });
+
+  it('nothing bought yet is not "all bought"', () => {
+    expect(allBought(list, NO_PICKS)).toBe(false);
   });
 });

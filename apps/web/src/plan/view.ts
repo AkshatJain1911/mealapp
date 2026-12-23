@@ -3,9 +3,12 @@
  */
 import { formatPaise, t } from '@/i18n';
 import { MONTHS_SHORT, WEEKDAYS_EN, WEEKDAYS_SHORT, pt, type PlanKey } from '@/i18n/plan';
+import { scaleLine, stepHasAmount } from '@/recipes/scale';
+import type { MyRecipe } from '@/recipes/types';
+import type { Addon } from '@/store/doc';
 import { mealOf, pickKey, skipKey } from './keys';
 import { planSource as src } from './source';
-import type { Alternative, DayDishes, MealSlot, PlanBase, PlanDish, PlanHousehold, PlanState, SwapSlot } from './types';
+import type { Alternative, CookAddon, CookDay, CookExtras, DayDishes, MealSlot, PlanBase, PlanDish, PlanHousehold, PlanState, SwapSlot } from './types';
 
 export const DAY_COLORS = ['#B8E0A8', '#C5D9F2', '#FAD2BC', '#DCD2F0', '#F6E2A0', '#B8E0A8', '#C5D9F2'] as const;
 
@@ -180,6 +183,7 @@ export function lunchModel(s: PlanState, day: number): LunchModel | null {
 
 /** The day's headline: its main meal, or breakfast or the snack for a household that plans neither lunch nor dinner. */
 export function lunchText(s: PlanState, day: number): string {
+  if (Object.keys(s.week.days[day]?.meals ?? {}).length === 0) return pt('week.unplanned');
   const d = dayDishes(s, day);
   if (!d.dal && !d.sabzi) return (d.breakfast ?? d.snack)?.name ?? '';
   if (isSkipped(s, day, d.main)) return pt(d.main === 'lunch' ? 'week.lunch_out' : 'week.dinner_out');
@@ -222,26 +226,43 @@ export function soakFor(s: PlanState, day: number): { what: string; meals: strin
 export type Filter = 'all' | 'quick' | 'light' | 'protein' | 'cheap';
 export const FILTERS: readonly Filter[] = ['all', 'quick', 'light', 'protein', 'cheap'];
 
-const matches: Record<Filter, (a: Alternative, current: PlanDish) => boolean> = {
+/**
+ * After buying, what each alternative would add to the shopping (dish id → items and cost). Then
+ * "Cheaper" becomes "Nothing to buy", and dishes needing nothing come first.
+ */
+export type BuyNeeds = ReadonlyMap<string, { items: readonly { name: string }[]; cost_paise: number }>;
+const needsNothing = (buy: BuyNeeds, a: Alternative) => (buy.get(a.dish.id)?.items.length ?? 0) === 0;
+
+const matchesFor = (buy: BuyNeeds | null): Record<Filter, (a: Alternative, current: PlanDish) => boolean> => ({
   all: () => true,
   quick: (a, cur) => a.dish.prep_mins < cur.prep_mins,
   light: (a) => a.dish.light,
   protein: (a) => a.dish.protein,
-  cheap: (a) => a.delta_paise < 0,
-};
+  cheap: (a) => (buy ? needsNothing(buy, a) : a.delta_paise < 0),
+});
 
 /** Filters that would show something (the active one always stays, so it can't vanish under you). */
-export function visibleFilters(alts: readonly Alternative[], current: PlanDish, active: Filter): Filter[] {
+export function visibleFilters(alts: readonly Alternative[], current: PlanDish, active: Filter, buy: BuyNeeds | null = null): Filter[] {
+  const matches = matchesFor(buy);
   return FILTERS.filter((f) => f === active || alts.some((a) => matches[f](a, current)));
 }
 
 /** The active filter's options, then the search on top of them. */
-export function filterAlternatives(alts: readonly Alternative[], current: PlanDish, filter: Filter, query: string): Alternative[] {
-  let out = alts.filter((a) => matches[filter](a, current));
+export function filterAlternatives(alts: readonly Alternative[], current: PlanDish, filter: Filter, query: string, buy: BuyNeeds | null = null): Alternative[] {
+  let out = alts.filter((a) => matchesFor(buy)[filter](a, current));
   if (filter === 'quick') out = [...out].sort((x, y) => x.dish.prep_mins - y.dish.prep_mins);
-  if (filter === 'cheap') out = [...out].sort((x, y) => x.delta_paise - y.delta_paise);
+  if (filter === 'cheap' && !buy) out = [...out].sort((x, y) => x.delta_paise - y.delta_paise);
+  // After buying, dishes you already have everything for come first (stable within each half).
+  if (filter === 'all' && buy) out = [...out].sort((x, y) => Number(!needsNothing(buy, x)) - Number(!needsNothing(buy, y)));
   const q = query.trim().toLowerCase();
   return q ? out.filter((a) => a.dish.name.toLowerCase().includes(q)) : out;
+}
+
+/** "25 min, you have everything" / "25 min, needs carrots, peas", after buying. */
+export function buyMeta(d: PlanDish, need: { items: readonly { name: string }[] } | undefined): string {
+  const mins = pt('row.mins', { mins: d.prep_mins });
+  const items = need?.items ?? [];
+  return items.length ? pt('swap.meta.needs', { mins, items: items.map((i) => low(i.name.replace(/\s*\(.*\)\s*/, ''))).join(', ') }) : pt('swap.meta.have', { mins });
 }
 
 export function optionMeta(d: PlanDish): string {
@@ -255,7 +276,7 @@ export function formatDelta(paise: number): string {
   return `${paise < 0 ? '−' : '+'}${formatPaise(Math.abs(paise))}`;
 }
 
-export function swapHeader(s: PlanState, day: number, slot: SwapSlot): { title: string; note: string; meal: string } | null {
+export function swapHeader(s: PlanState, day: number, slot: SwapSlot, bought = false): { title: string; note: string; meal: string } | null {
   const cur = src.currentDish(s, day, slot);
   if (!cur) return null;
   const d = dayDishes(s, day);
@@ -264,9 +285,44 @@ export function swapHeader(s: PlanState, day: number, slot: SwapSlot): { title: 
   const full = dayInfo(s, day).full;
   return {
     title: pt('swap.title', { dish: low(cur.name) }),
-    note: linked ? pt('swap.note.linked', { day: full }) : pt('swap.note', { day: full, meal }),
+    note: linked ? pt('swap.note.linked', { day: full }) : pt(bought ? 'swap.note.bought' : 'swap.note', { day: full, meal }),
     meal,
   };
+}
+
+// ─── For the cook, beyond the plan ──────────────────────────────────────────────────────────────
+
+/**
+ * What the cook's message adds to the plan (cook-message.ts writes the words): "just me" portions and
+ * plates made differently, by meal, and the household's own recipes for dishes on the day's menu.
+ */
+export function cookExtras(day: CookDay, index: number, recipes: Readonly<Record<string, MyRecipe>> = {}, addons: readonly Addon[] = []): CookExtras {
+  const n = day.people;
+  const byMeal: CookExtras['addons'] = {};
+  for (const m of day.meals) {
+    const xs = addons.filter((a) => a.key === `${index}:${m.slot}`).flatMap((a): CookAddon[] => {
+      const d = src.dish(a.dish_id);
+      if (!d) return [];
+      const dish = { id: d.id, name: d.name, name_hi: d.name_hi };
+      if (a.note === undefined) return [{ kind: 'dish', dish }];
+      return [a.by === 'jain' ? { kind: 'no_og', dish } : { kind: 'note', dish, note: a.note }];
+    });
+    if (xs.length) byMeal[m.slot] = xs;
+  }
+  const seen = new Set<string>();
+  const own: CookExtras['recipes'] = [];
+  for (const m of day.meals)
+    for (const d of m.dishes) {
+      const r = recipes[d.id];
+      if (seen.has(d.id) || !r?.on) continue;
+      seen.add(d.id);
+      own.push({
+        dish: { id: d.id, name: d.name, name_hi: d.name_hi }, people: n, serves: r.serves,
+        ingredients: r.ingredients.map((l) => scaleLine(l, r.serves, n)),
+        steps: r.steps.map((t) => ({ text: t, otherAmount: r.serves !== n && stepHasAmount(t) })),
+      });
+    }
+  return { addons: byMeal, recipes: own };
 }
 
 // ─── Totals ───────────────────────────────────────────────────────────────────────────────────

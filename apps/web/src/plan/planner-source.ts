@@ -16,10 +16,18 @@ import type {
   Alternative, ChangeResult, CookDay, CookQty, DayDishes, DishKind, MealSlot, PickKey, PlanBase, PlanDish, PlanSource, PlanState, Side, SwapSlot,
 } from './types';
 import { BASE_VISUALS, visualFor } from './visuals';
+import { NO_OG_SUFFIX, WANT_INGREDIENTS, WANT_PLAN_DISHES, WANT_PRICES, WANT_RECIPES } from '@/wants/placeholder';
 
+/** What the planner plans from: the dataset only. */
 const catalogueOf = (ds: readonly Dish[]): Catalogue => buildCatalogue(ds, bases, ingredients, priceSeeds, accompaniments);
-const CAT = catalogueOf(dishes);
-const INGREDIENTS = indexIngredients(ingredients);
+/**
+ * What every plan is read, checked and costed with: the dataset plus the recipes only a household's
+ * own pick puts in a plan ("Want something specific?", no-onion-or-garlic versions) and the design
+ * week's (plans saved before the real planner). Swaps, shuffle and new weeks offer only `dishes`.
+ */
+const CAT = buildCatalogue([...dishes, ...WANT_RECIPES], bases, [...ingredients, ...WANT_INGREDIENTS], [...priceSeeds, ...WANT_PRICES], accompaniments);
+const WANT_LOOK = new Map(WANT_PLAN_DISHES.map((d) => [d.id, d]));
+const INGREDIENTS = indexIngredients([...ingredients, ...WANT_INGREDIENTS]);
 const ORDER = new Map(dishes.map((d, i) => [d.id, i]));
 
 /** The leftovers night has no dish in core; on screen it is drawn and listed as this one. */
@@ -53,9 +61,14 @@ const highProtein = (d: Dish) => isProteinDish(d, CAT) ||
     d.ingredients.some((x) => x.qty_per_serving >= 25 && CAT.ingredients.get(x.ingredient_id)?.food_group === 'pulse'));
 
 function toPlanDish(d: Dish, date?: string): PlanDish {
-  const [color, fleck, shape = 'bowl'] = visualFor(d.id);
+  // A no-onion-or-garlic version looks like its dish; a picked dish keeps its own drawing and name.
+  const og = d.id.endsWith(NO_OG_SUFFIX);
+  const of = og ? d.id.slice(0, -NO_OG_SUFFIX.length) : d.id;
+  const want = WANT_LOOK.get(of);
+  const [color, fleck, shape = 'bowl'] = want ? [want.color, want.fleck, want.shape] : visualFor(of);
+  const name = want ? (og ? `${want.name}, no onion or garlic` : want.name) : displayName(d.name);
   return {
-    id: d.id, name: displayName(d.name), name_hi: d.name_hi, kind: kindOf(d), prep_mins: d.prep_mins, color, fleck, shape,
+    id: d.id, name, name_hi: d.name_hi, kind: kindOf(d), prep_mins: d.prep_mins, color, fleck, shape,
     light: d.weight === 'light', protein: highProtein(d), paneer: isPaneer(d),
     in_season: date !== undefined && seasonFit(d, seasonOf(date), CAT) === 1,
   };
@@ -440,6 +453,13 @@ function cookDay(state: PlanState, index: number): CookDay {
   };
 }
 
+/** Any dish a plan can hold, as the screens draw it. */
+function dish(id: string): PlanDish | undefined {
+  if (id === LEFTOVERS_ID) return LEFTOVERS;
+  const d = CAT.dishes.get(id);
+  return d ? toPlanDish(d) : undefined;
+}
+
 /** Whether a saved plan can still be shown: every dish and base in it exists. */
 function isUsable(state: PlanState): boolean {
   try {
@@ -451,7 +471,7 @@ function isUsable(state: PlanState): boolean {
 }
 
 export const plannerSource: PlanSource = {
-  makePlan, isUsable, dayDishes, currentDish, getAlternatives, applySwap, skipMeal, restoreMeal, neverSuggest, shuffleDay, soakTonight, cookDay, total,
+  makePlan, isUsable, dish, dayDishes, currentDish, getAlternatives, applySwap, skipMeal, restoreMeal, neverSuggest, shuffleDay, soakTonight, cookDay, total,
 };
 
 /** For tests: the catalogue the plan is built from. */

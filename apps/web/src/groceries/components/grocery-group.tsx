@@ -17,7 +17,8 @@ export interface RowHandlers {
  * card in place of its rows. Other groups count what's being bought ("10 of 12").
  */
 export function GroceryGroup({ id, rows, open, local, handlers, onLocal, onSendVeg, onPutBack }: {
-  id: GroupId;
+  /** 'new': "New for your changes", shown first. */
+  id: GroupId | 'new';
   rows: readonly RowModel[];
   open: string | null;
   local: boolean;

@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@mealapp/core": "*",
     "@mealapp/data": "*",
     "framer-motion": "^15.0.3",

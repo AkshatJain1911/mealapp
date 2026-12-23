@@ -18,6 +18,16 @@ export const cook: CookCatalogue = {
     kg: 'किलो',
     ml: 'मि.ली.',
   },
+  extra: {
+    'extra.dish': 'एक व्यक्ति के लिए अलग से: {dish} (एक प्लेट)',
+    'extra.no_og': 'एक प्लेट {dish} बिना प्याज़ और लहसुन',
+    'extra.note': 'एक व्यक्ति के लिए: {note}', // TODO(i18n): the note itself is English (wants/placeholder.ts)
+    recipe: '{dish}: हमारी रेसिपी',
+    'recipe.ingredients': 'सामग्री ({n} लोगों के लिए):',
+    'recipe.ingredients.one': 'सामग्री (1 व्यक्ति के लिए):',
+    'recipe.steps': 'विधि:',
+    'recipe.step_note': '(यह मात्रा {n} लोगों के लिए है)',
+  },
   ingredients: {
     atta: 'आटा',
     'makki-atta': 'मक्की का आटा',

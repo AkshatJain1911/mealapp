@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { pt } from '@/i18n/plan';
+import type { Addon } from '@/store/doc';
+import { addonLines } from '@/wants/view';
+import { isUnplanned } from '../from-today';
 import type { PlanState, SwapSlot } from '../types';
 import { dayInfo, dayMeta, lunchModel, lunchText, mealRows, soakFor, type RowModel } from '../view';
 import { ArrowIcon, SendIcon, ShuffleIcon } from './icons';
@@ -16,9 +19,11 @@ export interface DayViewHandlers {
 }
 
 /** One day: its theme and cooking time, the soak reminder, breakfast, the thali lunch, snack, dinner. */
-export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
+export function DayView({ plan, day, anim, reminded, devTools, handlers, addons = [] }: {
   plan: PlanState;
   day: number;
+  /** "Just me" portions: shown under their meal. */
+  addons?: readonly Addon[];
   /** 'wp-a' / 'wp-b' alternate to replay the rise-in on each change; '' on first paint. */
   anim: string;
   reminded: boolean;
@@ -29,8 +34,16 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
   const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
   const info = dayInfo(plan, day);
   const soak = soakFor(plan, day);
-  const rows = mealRows(plan, day);
-  const lunch = lunchModel(plan, day);
+  const withAddons = (r: RowModel): RowModel => {
+    const meal = r.action.type === 'swap' ? r.action.slot : r.action.meal;
+    const x = addonLines(addons, day, meal);
+    return x.length ? { ...r, meta: [r.meta, ...x].filter(Boolean).join('. ') } : r;
+  };
+  const raw = mealRows(plan, day);
+  const rows = { before: raw.before.map(withAddons), after: raw.after.map(withAddons) };
+  const lunch0 = lunchModel(plan, day);
+  const lunchExtra = lunch0 ? addonLines(addons, day, lunch0.dishes.main) : [];
+  const lunch = lunch0 && lunchExtra.length ? { ...lunch0, sides: [lunch0.sides, ...lunchExtra].join('. ') } : lunch0;
   const next = day + 1 < plan.week.days.length ? day + 1 : null;
   const press = (row: RowModel, key: string) => (row.action.type === 'swap' ? handlers.onSwap(row.action.slot, key) : handlers.onRestore(row));
 
@@ -70,6 +83,11 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers }: {
         </div>
       )}
 
+      {isUnplanned(plan, day) && (
+        <div className="rounded-[24px] bg-white px-5 py-4 text-[15px] leading-[1.4] text-[#3F3F36]">
+          {pt('day.unplanned', { day: dayInfo(plan, plan.week.days.findIndex((_, i) => !isUnplanned(plan, i))).full })}
+        </div>
+      )}
       {rows.before.map(meal)}
       {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} open={open[lunchKey] === true} onToggle={() => toggle(lunchKey)} onSwap={handlers.onSwap} />}
       {rows.after.map(meal)}

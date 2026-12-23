@@ -4,11 +4,13 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import { loadCookCatalogue, type CookCatalogue } from '@/i18n/cook';
 import { LANGUAGES, type LanguageCode } from '@/i18n/first-run';
 import { pt } from '@/i18n/plan';
+import type { MyRecipe } from '@/recipes/types';
+import type { Addon } from '@/store/doc';
 import { loadCookLanguage, saveCookLanguage } from '../cook-language';
 import { cookMessage, whatsappUrl } from '../cook-message';
 import { planSource } from '../source';
 import type { PlanState } from '../types';
-import { dayInfo } from '../view';
+import { cookExtras, dayInfo } from '../view';
 import { CloseButton, Sheet } from './sheet';
 
 /** WhatsApp's own *bold* and _italic_, drawn the way the cook will see them. */
@@ -18,8 +20,17 @@ function Formatted({ text }: { text: string }) {
   ));
 }
 
-/** The day's message exactly as the cook gets it, in the language picked here, and a button that opens WhatsApp with it. */
-export function CookSheet({ plan, day, onClose }: { plan: PlanState; day: number; onClose: () => void }) {
+/**
+ * The day's message exactly as the cook gets it, in the language picked here, and a button that opens
+ * WhatsApp with it. "Just me" plates and the household's own recipes (switched on) go with it.
+ */
+export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
+  plan: PlanState;
+  day: number;
+  recipes?: Readonly<Record<string, MyRecipe>>;
+  addons?: readonly Addon[];
+  onClose: () => void;
+}) {
   const [lang, setLang] = useState<LanguageCode>(loadCookLanguage);
   const [loaded, setLoaded] = useState<{ lang: LanguageCode; catalogue: CookCatalogue } | null>(null);
   const [failed, setFailed] = useState<LanguageCode | null>(null);
@@ -35,8 +46,9 @@ export function CookSheet({ plan, day, onClose }: { plan: PlanState; day: number
   }, [lang, tries]);
 
   const menu = useMemo(() => planSource.cookDay(plan, day), [plan, day]);
+  const extras = useMemo(() => cookExtras(menu, day, recipes, addons), [menu, day, recipes, addons]);
   // Never offer the last language's text under a newly picked one.
-  const message = loaded?.lang === lang ? cookMessage(menu, lang, loaded.catalogue) : null;
+  const message = loaded?.lang === lang ? cookMessage(menu, lang, loaded.catalogue, extras) : null;
 
   const pick = (l: LanguageCode) => {
     setLang(l);

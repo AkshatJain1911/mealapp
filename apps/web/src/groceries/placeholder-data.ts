@@ -1,7 +1,8 @@
 /**
- * TEST FIXTURE, never imported by the app. The tests run on the design's fixed week (plan/mock-data.ts),
- * which has dishes packages/data lacks; this gives them recipes. The real planner only uses dishes from
- * packages/data. Each recipe and price here is a guess, not research.
+ * The design's fixed week (plan/mock-data.ts) has dishes packages/data lacks; this gives them recipes.
+ * The tests run on that week. The real planner never plans or suggests these dishes, but they are in
+ * its catalogue (through wants/placeholder.ts), so a plan saved before the real planner arrived still
+ * reads, costs and lists. Each recipe and price here is a guess, not research.
  *
  * Gaps, as of Dec 2026:
  *  - 18 plan dishes have no recipe in packages/data: listed in PLACEHOLDER_DISHES below. Two of them
@@ -16,10 +17,10 @@ import type { DishKind } from '@/plan/types';
 const AS_OF = '2026-12-23';
 const SOURCE = 'PLACEHOLDER: grocery screen, not researched';
 
-type Row = readonly [string, number];
+export type Row = readonly [string, number];
 const rows = (r: readonly Row[]): DishIngredient[] => r.map(([ingredient_id, qty_per_serving]) => ({ ingredient_id, qty_per_serving }));
 
-const veg = (
+export const veg = (
   id: string, name: string, name_hi: string, pack: number, paise: number, extra: Partial<Ingredient> = {},
 ): { ingredient: Ingredient; price: PriceSeed } => ({
   ingredient: {
@@ -42,7 +43,7 @@ export const PLACEHOLDER_INGREDIENTS: readonly Ingredient[] = PLACEHOLDER.map((x
 export const PLACEHOLDER_PRICES: readonly PriceSeed[] = PLACEHOLDER.map((x) => x.price);
 
 /** A dish shaped from the plan's kind: a dal or legume curry, a dry or gravy sabzi, or a standalone. */
-function dish(id: string, name: string, name_hi: string, kind: DishKind, prep_mins: number, ingredients: readonly Row[], extra: Partial<Dish> = {}): Dish {
+export function dish(id: string, name: string, name_hi: string, kind: DishKind, prep_mins: number, ingredients: readonly Row[], extra: Partial<Dish> = {}): Dish {
   const standalone = kind === 'breakfast' || kind === 'dinner' || kind === 'snack';
   const texture = standalone ? 'standalone' : kind === 'dry' ? 'dry' : 'gravy';
   return {
@@ -58,7 +59,7 @@ function dish(id: string, name: string, name_hi: string, kind: DishKind, prep_mi
   };
 }
 
-const MASALA: readonly Row[] = [['oil', 10], ['cumin-seeds', 1], ['turmeric', 0.5], ['red-chilli-powder', 0.8], ['coriander-powder', 1.5], ['garam-masala', 0.5], ['salt', 2]];
+export const MASALA: readonly Row[] = [['oil', 10], ['cumin-seeds', 1], ['turmeric', 0.5], ['red-chilli-powder', 0.8], ['coriander-powder', 1.5], ['garam-masala', 0.5], ['salt', 2]];
 const CHAI: readonly Row[] = [['milk', 100], ['tea', 2], ['sugar', 6]];
 
 /** Plan dishes with no recipe in packages/data. Quantities per adult, as purchased: PLACEHOLDERS. */

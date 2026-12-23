@@ -8,6 +8,7 @@ import {
 } from '@mealapp/core';
 import { savedLanguage } from '@/first-run/storage';
 import { LanguageContext, useI18n } from '@/i18n/use-i18n';
+import { goBack, startSetup } from '@/nav/nav';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
 import { TopBar } from './ui';
@@ -23,9 +24,13 @@ function screenFor(requested: string | null, d: OnboardingDraft): OnboardingStep
   return step && canVisitStep(d, step) ? step : (nextOnboardingStep(d) ?? ONBOARDING_ORDER[0]!);
 }
 
-// Each step is a history entry, so Android's back button walks back through the questions.
+/**
+ * Each step is a history entry, so Android's back button walks back through the questions. Opened
+ * from the plan (?from=plan, the pencil, to change an answer) it stays one entry: Back returns to the plan.
+ */
+const fromPlan = () => new URLSearchParams(window.location.search).get('from') === 'plan';
 const go = (screen: OnboardingStepId, how: 'pushState' | 'replaceState' = 'pushState') =>
-  window.history[how](null, '', `?step=${screen}`);
+  window.history[fromPlan() ? 'replaceState' : how](null, '', `?step=${screen}${fromPlan() ? '&from=plan' : ''}`);
 
 export function OnboardingShell({ children }: { children?: React.ReactNode }) {
   const { lang } = useI18n();
@@ -67,7 +72,9 @@ function Questions() {
     if (!next) go(screen, 'replaceState');
     saveDraft(d);
     if (next) go(next);
-    else router.push('/plan');
+    // From the plan: back to it, which plans the rest of the week for the new answers. First time: the week's setup starts at the plan.
+    else if (fromPlan()) goBack(router, '/plan');
+    else startSetup(router);
   };
   const previous = stepBefore(screen);
   // Only these two have a sensible answer without the user. When changing answers, Skip leaves the goals as they are.
@@ -83,7 +90,7 @@ function Questions() {
         <TopBar
           step={ONBOARDING_ORDER.indexOf(screen) + 1} total={TOTAL}
           // Before the first question is the intro's name screen, or the plan when changing answers.
-          onBack={() => (previous ? go(previous, 'replaceState') : router.replace(setUp ? '/plan' : '/?at=name'))}
+          onBack={() => (previous ? go(previous, 'replaceState') : fromPlan() ? goBack(router, '/plan') : router.replace(setUp ? '/plan' : '/?at=name'))}
           onSkip={skipped && (() => answer(skipped))}
         />
         <div className="step-in flex flex-1 flex-col">

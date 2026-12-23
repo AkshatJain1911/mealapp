@@ -3,9 +3,21 @@
  * Weights are the batch the grocery list buys, so what the cook is told to use is what is in the kitchen.
  */
 import { translate } from '@/i18n';
-import type { CookCatalogue, CookText } from '@/i18n/cook';
+import type { CookCatalogue, CookExtraText, CookText } from '@/i18n/cook';
 import type { LanguageCode } from '@/i18n/first-run';
-import type { CookDay, CookItem, CookQty } from './types';
+import type { CookAddon, CookDay, CookExtras, CookItem, CookQty } from './types';
+
+/** For a language without its own (only Hindi has them so far). Machine-written English. */
+const EXTRA_EN: Readonly<Record<CookExtraText, string>> = {
+  'extra.dish': 'For one person, also: {dish} (one plate)',
+  'extra.no_og': 'One plate of {dish} without onion or garlic',
+  'extra.note': 'For one person: {note}',
+  recipe: '{dish}: our recipe',
+  'recipe.ingredients': 'Ingredients (for {n} people):',
+  'recipe.ingredients.one': 'Ingredients (for 1 person):',
+  'recipe.steps': 'Method:',
+  'recipe.step_note': '(this amount is for {n} people)',
+};
 
 const DAY_KEYS = ['day.mon', 'day.tue', 'day.wed', 'day.thu', 'day.fri', 'day.sat', 'day.sun'] as const;
 /** Less than this is seasoning (tempering dal, a spoon of besan): the cook doesn't need it spelled out. */
@@ -25,9 +37,10 @@ export function cookAmount({ id, qty, unit }: CookQty, text: CookCatalogue['text
   return n >= 1000 && unit === 'g' ? `${n / 1000} ${text.kg}` : `${n} ${text[unit]}`;
 }
 
-export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue): string {
-  const tx = (key: CookText, vars: Readonly<Record<string, string | number>> = {}) =>
-    c.text[key].replace(/\{(\w+)\}/g, (whole, name: string) => String(vars[name] ?? whole));
+export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue, extras: CookExtras = { addons: {}, recipes: [] }): string {
+  const fill = (s: string, vars: Readonly<Record<string, string | number>>) => s.replace(/\{(\w+)\}/g, (whole, name: string) => String(vars[name] ?? whole));
+  const tx = (key: CookText, vars: Readonly<Record<string, string | number>> = {}) => fill(c.text[key], vars);
+  const ex = (key: CookExtraText, vars: Readonly<Record<string, string | number>> = {}) => fill(c.extra?.[key] ?? EXTRA_EN[key], vars);
   const nameOf = (names: Readonly<Record<string, string>> | undefined, x: { id: string; name: string; name_hi: string }) =>
     names?.[x.id] ?? (lang === 'hi' ? x.name_hi : x.name);
   const list = (qs: readonly CookQty[]) => qs.flatMap((q) => {
@@ -35,6 +48,11 @@ export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue):
     const amount = name && cookAmount(q, c.text);
     return amount ? [`${name} ${amount}`] : [];
   }).join(', ');
+  function addonLine(a: CookAddon): string {
+    const dish = nameOf(c.dishes, a.dish);
+    if (a.kind === 'note') return ex('extra.note', { note: a.note });
+    return ex(a.kind === 'no_og' ? 'extra.no_og' : 'extra.dish', { dish });
+  }
   const item = (d: CookItem): string[] => {
     const name = `*${nameOf(c.dishes, d)}*`;
     if (d.reheat) return [name, tx('reheat')];
@@ -60,6 +78,7 @@ export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue):
       const qty = list(m.base.quantities).replace(`${shown} `, '');
       lines.push(`*${shown}*${qty ? ` (${qty})` : ''}`);
     }
+    for (const a of extras.addons[m.slot] ?? []) lines.push(`+ ${addonLine(a)}`);
     if (m.sides.length)
       lines.push(tx('sides', {
         items: m.sides.map((s) => {
@@ -69,6 +88,14 @@ export function cookMessage(day: CookDay, lang: LanguageCode, c: CookCatalogue):
       }));
     blocks.push(lines);
   }
+  for (const r of extras.recipes)
+    blocks.push([
+      `*${ex('recipe', { dish: nameOf(c.dishes, r.dish) })}*`,
+      ex(r.people === 1 ? 'recipe.ingredients.one' : 'recipe.ingredients', { n: r.people }),
+      ...r.ingredients.map((x) => `- ${x}`),
+      ex('recipe.steps'),
+      ...r.steps.map((x, k) => `${k + 1}. ${x.text}${x.otherAmount ? ` ${ex('recipe.step_note', { n: r.serves })}` : ''}`),
+    ]);
   const soak = list(day.soak);
   if (soak) blocks.push([`*${tx('soak')}*`, soak]);
   if (day.meals.some((m) => !m.leftovers)) blocks.push([tx('usual')]);

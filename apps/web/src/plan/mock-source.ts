@@ -7,9 +7,15 @@ import {
   LEFTOVERS_ID, MOCK_BASES, MOCK_COSTS, MOCK_DISHES, dinnerMeal, lunchMeal, mockInitialState,
 } from './mock-data';
 import { mealOf, pickKey, skipKey } from './keys';
+import { NO_OG_SUFFIX, WANT_PLAN_DISHES, noOgPlan } from '@/wants/placeholder';
+import { catalogue } from './planner-source';
 import type { Alternative, ChangeResult, DayDishes, PlanBase, PlanDish, PlanSource, PlanState, SwapSlot } from './types';
 
-const BY_ID = new Map(MOCK_DISHES.map((d) => [d.id, d]));
+// Dishes a household picked ("Want something specific?") are looked up here, but they are never in
+// MOCK_DISHES, so swaps, shuffle, "never" and new weeks never suggest them. No-onion-or-garlic
+// versions exist wherever the catalogue has that recipe.
+const PICKABLE = [...MOCK_DISHES, ...WANT_PLAN_DISHES];
+const BY_ID = new Map([...PICKABLE, ...PICKABLE.filter((d) => catalogue.dishes.has(`${d.id}${NO_OG_SUFFIX}`)).map(noOgPlan)].map((d) => [d.id, d]));
 const BASES = new Map(Object.values(MOCK_BASES).map((b) => [b.id, b]));
 const ORDER = new Map(MOCK_DISHES.map((d, i) => [d.id, i]));
 
@@ -207,8 +213,8 @@ function soakTonight(state: PlanState, day: number): { what: string[]; meals: Me
   return dal && SOAKED.has(dal.id) ? { what: [dal.name.toLowerCase()], meals: ['lunch'] } : null;
 }
 
-export const mockPlanSource: PlanSource & { dish(id: string): PlanDish | undefined } = {
-  makePlan: mockInitialState,
+export const mockPlanSource: PlanSource = {
+  makePlan: (household, weekOf, never = {}) => ({ ...mockInitialState(weekOf), household, never }),
   isUsable: () => true,
   dish: (id) => BY_ID.get(id),
   soakTonight,

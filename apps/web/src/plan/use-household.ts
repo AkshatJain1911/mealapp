@@ -2,9 +2,7 @@ import { householdFromDraft, type Household } from '@mealapp/core';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
 import { useDraft } from '@/app/onboarding/draft-store';
-
-/** There is no account yet, so the household on this phone has no id or WhatsApp number. */
-const LOCAL = { id: 'local', wa_number: '' } as const;
+import { LOCAL } from './household';
 
 /** The household the onboarding answers describe. null while hydrating, and while sending unfinished setups back to the start. */
 export function useHousehold(): Household | null {

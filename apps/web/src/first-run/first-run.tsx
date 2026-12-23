@@ -4,6 +4,7 @@ import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m, useR
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSetupDone } from '@/app/onboarding/draft-store';
+import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
@@ -28,12 +29,19 @@ const ALL: BowlFill = [true, true, true];
 const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 
 /**
- * The household questions live at /onboarding, between the name screen and home (the week plan, /plan).
- * Finishing them opens /plan. Their back arrow comes back here with ?at=name, which skips the splash.
+ * The household questions live at /onboarding, between the name screen and home. Its first question's
+ * back arrow comes back here with ?at=name. Finishing it starts the week's setup (/plan, then
+ * /groceries); see nav/flow.ts. Home sends an unfinished setup back to its step.
  */
 const SETUP_URL = '/onboarding';
+/** The splash plays once per page load: coming back to home from Your week or Groceries goes straight in. */
+let splashShown = false;
 function entryPhase(p: FirstRunProfile): Phase {
-  return p.completed && new URLSearchParams(window.location.search).get('at') === 'name' ? 'name' : 'splash';
+  const at = new URLSearchParams(window.location.search).get('at');
+  if (!p.completed) return 'splash';
+  if (at === 'name') return 'name';
+  if (isSetupDone() && splashShown) return 'home';
+  return 'splash';
 }
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -48,8 +56,8 @@ export function FirstRun() {
   );
 }
 
-/** Done with first run: the week plan. Restarting onboarding is a dev-only button on /plan. */
-const DONE_ROUTE = '/plan';
+/** Where onboarding leads. Restarting onboarding is a dev-only button on /plan. */
+const PLAN_ROUTE = '/plan';
 
 function Flow() {
   const router = useRouter();
@@ -90,12 +98,12 @@ function Flow() {
   }, [phase, quick, leaveSplash]);
 
   useEffect(() => {
-    router.prefetch(DONE_ROUTE);
+    router.prefetch(PLAN_ROUTE);
   }, [router]);
 
   useEffect(() => {
-    if (phase === 'home') router.replace(DONE_ROUTE);
-  }, [phase, router]);
+    if (phase === 'home') splashShown = true;
+  }, [phase]);
 
   // Browser chrome follows the screen: mint while the splash is up.
   useEffect(() => {
@@ -111,6 +119,9 @@ function Flow() {
     setFilled((n) => Math.max(n, 1));
     setPhase('features');
   };
+  // Home. During an unfinished setup it sends the user back to that step instead.
+  if (phase === 'home') return <HomeScreen />;
+
   const continueFromName = () => {
     const done: FirstRunProfile = { ...profile, name: profile.name.trim(), completed: true };
     saveProfile(done);
@@ -137,7 +148,7 @@ function Flow() {
                     <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
                   </m.div>
                 ) : (
-                  <m.span key="word" className="text-[17px] font-extrabold tracking-[-0.03em]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, delay: phase === 'home' ? 0 : 0.5 }}>
+                  <m.span key="word" className="text-[17px] font-extrabold tracking-[-0.03em]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, delay: 0.5 }}>
                     {t('app.name')}
                   </m.span>
                 )}

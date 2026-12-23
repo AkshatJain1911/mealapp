@@ -25,6 +25,8 @@ export interface Picks {
   basics: Readonly<Record<string, true>>;
   /** Veg and fruit go to the sabziwala instead. */
   local: boolean;
+  /** Ticked again after being bought ("Already have it" items the user wants more of). */
+  again?: Readonly<Record<string, true>>;
 }
 
 export const NO_PICKS: Picks = { off: {}, qty: {}, basics: {}, local: false };
@@ -38,11 +40,16 @@ export interface StoreRef {
 
 export const qtyOf = (p: Picks, id: string): number => p.qty[id] ?? 1;
 export const isOn = (p: Picks, item: GroceryItem): boolean =>
-  item.section === 'basic' ? p.basics[item.id] === true : p.off[item.id] !== true;
+  item.have ? p.again?.[item.id] === true : item.section === 'basic' ? p.basics[item.id] === true : p.off[item.id] !== true;
 
 /** What goes in the cart: ticked items (veg and fruit not, when they go to the sabziwala), and ticked basics. */
 export function inCart(list: GroceryList, p: Picks): GroceryItem[] {
   return list.items.filter((i) => isOn(p, i) && !(p.local && i.section === 'veg')).concat(list.basics.filter((b) => isOn(p, b)));
+}
+
+/** Every item on the list is bought this week, and nothing is ticked again or added from the basics. */
+export function allBought(list: GroceryList, p: Picks): boolean {
+  return list.items.length > 0 && list.items.every((i) => i.have) && inCart(list, p).length === 0;
 }
 
 export interface StoreSum {
@@ -130,6 +137,10 @@ export interface ScreenModel {
   orderText: string;
   best: StoreId | null;
   me: StoreSum | null;
+  /** "You save ₹X compared with …" as the heading says it, paise; 0 when it says no saving. Counted once the order is confirmed. */
+  saving_paise: number;
+  /** The app that saving is compared with. */
+  saving_vs: StoreId | null;
 }
 
 export function screenModel(args: {
@@ -164,6 +175,8 @@ export function screenModel(args: {
 
   let head: string;
   let sub: string;
+  let saving_paise = 0;
+  let saving_vs: StoreId | null = null;
   if (allFailed) {
     head = gt('head.failed_all');
     sub = gt('sub.failed_all');
@@ -190,6 +203,10 @@ export function screenModel(args: {
     sub = far === undefined ? only
       : sums.get(far)!.total === me.total ? gt('sub.tie', { store: nameOf(far) })
         : gt('sub.save', { amount: rs(sums.get(far)!.total - me.total), store: nameOf(far) });
+    if (far !== undefined && sums.get(far)!.total > me.total) {
+      saving_paise = sums.get(far)!.total - me.total;
+      saving_vs = far;
+    }
     // An app that looks lower only because it is missing something is named, with what it's missing.
     const bait = order.find((n) => sums.has(n) && sums.get(n)!.missing.length > me.missing.length && sums.get(n)!.total < me.total);
     if (bait !== undefined) {
@@ -245,7 +262,7 @@ export function screenModel(args: {
     empty, allFailed, total, better, calm, share,
     canOrder: allFailed || (!empty && me !== null && me.count > 0),
     orderText: allFailed ? gt('retry') : gt('order', { store: shop }),
-    best, me,
+    best, me, saving_paise, saving_vs,
   };
 }
 

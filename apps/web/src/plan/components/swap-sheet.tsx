@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { pt, type PlanKey } from '@/i18n/plan';
 import { planSource as src } from '../source';
 import type { PlanState, SwapSlot } from '../types';
-import { filterAlternatives, formatDelta, optionMeta, swapHeader, visibleFilters, type Filter } from '../view';
+import { formatPaise } from '@/i18n';
+import { buyMeta, filterAlternatives, formatDelta, optionMeta, swapHeader, visibleFilters, type BuyNeeds, type Filter } from '../view';
 import { MiniPlate } from './mini-plate';
 import { CloseButton, Sheet } from './sheet';
 
@@ -17,23 +18,29 @@ const FILTER_LABEL: Record<Filter, PlanKey> = {
  * when the visible screen is short (an on-screen keyboard is up): while searching, the sheet then
  * takes the full height and hides its two action buttons, so results stay visible above the keyboard.
  */
-export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQuery, onPick, onSkip, onNever, onClose }: {
+export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor, onFilter, onQuery, onPick, onSkip, onNever, onRecipe, onClose }: {
   plan: PlanState;
   day: number;
   slot: SwapSlot;
   filter: Filter;
   query: string;
   short: boolean;
+  /** The household's own recipe for the current dish is on. */
+  mine: boolean;
+  /** After buying: what each alternative would add to the shopping. Null before ordering. */
+  buyFor: ((dishIds: readonly string[]) => BuyNeeds) | null;
   onFilter: (f: Filter) => void;
   onQuery: (q: string) => void;
   onPick: (dishId: string) => void;
   onSkip: () => void;
   onNever: () => void;
+  onRecipe: () => void;
   onClose: () => void;
 }) {
   const alts = useMemo(() => src.getAlternatives(plan, day, slot), [plan, day, slot]);
   const current = src.currentDish(plan, day, slot);
-  const header = swapHeader(plan, day, slot);
+  const buy = useMemo(() => (buyFor ? buyFor(alts.map((a) => a.dish.id)) : null), [buyFor, alts]);
+  const header = swapHeader(plan, day, slot, !!buy);
   const list = useRef<HTMLDivElement>(null);
   const blurTimer = useRef(0);
   const [searching, setSearching] = useState(false);
@@ -45,8 +52,8 @@ export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQ
   }, [query, filter]);
 
   if (!current || !header) return null;
-  const filters = visibleFilters(alts, current, filter);
-  const options = filterAlternatives(alts, current, filter, query);
+  const filters = visibleFilters(alts, current, filter, buy);
+  const options = filterAlternatives(alts, current, filter, query, buy);
 
   return (
     <Sheet
@@ -61,6 +68,18 @@ export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQ
             <div className="min-w-0 flex-1 basis-0">
               <h2 className="m-0 text-[25px] leading-[1.15] font-extrabold tracking-[-0.9px]">{header.title}</h2>
               <p className="mt-[5px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{header.note}</p>
+              {!compact && (
+                <button
+                  type="button"
+                  onClick={onRecipe}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  className="mt-[10px] flex h-11 items-center gap-2 rounded-[22px] border-0 px-4 text-[14px] font-bold text-[#14140F]"
+                  style={{ background: mine ? '#B8E0A8' : '#FFFFFF' }}
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" stroke="#14140F" strokeWidth="2.2" strokeLinejoin="round" /><path d="M9 9h6M9 13h6" stroke="#14140F" strokeWidth="2.2" strokeLinecap="round" /></svg>
+                  {pt(mine ? 'swap.my_recipe' : 'swap.recipe', { dish: current.name })}
+                </button>
+              )}
             </div>
             <CloseButton onClose={onClose} />
           </div>
@@ -77,7 +96,7 @@ export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQ
                   className="h-11 shrink-0 rounded-[22px] border-0 px-4 text-[14px] font-bold"
                   style={{ background: on ? '#14140F' : '#FFFFFF', color: on ? '#EFEDE7' : '#14140F' }}
                 >
-                  {pt(FILTER_LABEL[f])}
+                  {pt(f === 'cheap' && buy ? 'swap.filter.nothing' : FILTER_LABEL[f])}
                 </button>
               );
             })}
@@ -95,11 +114,17 @@ export function SwapSheet({ plan, day, slot, filter, query, short, onFilter, onQ
                   <MiniPlate dish={o.dish} size={56} />
                   <span className="min-w-0 flex-1 basis-0">
                     <span className="block text-[17px] leading-[1.25] font-bold tracking-[-0.4px]">{o.dish.name}</span>
-                    <span className="mt-[2px] block text-[13px] text-[#5A5A50]">{optionMeta(o.dish)}</span>
+                    <span className="mt-[2px] block text-[13px] text-[#5A5A50]">{buy ? buyMeta(o.dish, buy.get(o.dish.id)) : optionMeta(o.dish)}</span>
                   </span>
-                  <span className="shrink-0 text-[14px] font-bold" style={{ color: o.delta_paise < 0 ? '#2C5233' : '#5A5A50' }}>
-                    {formatDelta(o.delta_paise)}
-                  </span>
+                  {buy ? (
+                    (buy.get(o.dish.id)?.items.length ?? 0) > 0 && (
+                      <span className="shrink-0 text-[14px] font-bold text-[#5A5A50]">{pt('swap.buy', { amount: formatPaise(buy.get(o.dish.id)!.cost_paise) })}</span>
+                    )
+                  ) : (
+                    <span className="shrink-0 text-[14px] font-bold" style={{ color: o.delta_paise < 0 ? '#2C5233' : '#5A5A50' }}>
+                      {formatDelta(o.delta_paise)}
+                    </span>
+                  )}
                 </button>
               ))}
               {options.length === 0 && <p className="mx-[6px] my-5 text-[15px] leading-[1.5] text-[#5A5A50]">{pt('swap.empty')}</p>}

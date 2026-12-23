@@ -52,6 +52,9 @@ export function saveDraft(d: OnboardingDraft): void {
   listeners.forEach((l) => l());
 }
 
+/** The saved answers, outside React (the app store plans new weeks with them). Browser only. */
+export const loadDraft = (): OnboardingDraft => read();
+
 /** Whether every household question is answered. Browser only. */
 export const isSetupDone = (): boolean => nextOnboardingStep(read()) === null;
 
