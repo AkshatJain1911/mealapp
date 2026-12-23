@@ -394,6 +394,20 @@
   }
 }
 
+@keyframes cart-rain {
+  from {
+    transform: translateY(-90px);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
 @layer components {
   .gr-in {
     animation: gr-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
@@ -416,6 +430,17 @@
     transform: none;
   }
 
+  /* The cart at the bottom (grocery-cart.tsx): the heap settles when something leaves, and everything
+     drops in when the page opens. */
+  .cart-lie {
+    transition: transform 320ms cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .cart-rain {
+    animation: cart-rain 420ms cubic-bezier(0.5, 0, 0.8, 0.6) both;
+    animation-delay: calc(200ms + var(--i) * 24ms);
+  }
+
   /* Ticks, greying and card changes. */
   .gr-t {
     transition: background-color 180ms, color 180ms, opacity 180ms, border-color 180ms;
@@ -435,10 +460,12 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .gr-in {
+    .gr-in,
+    .cart-rain {
       animation: none;
     }
 
+    .cart-lie,
     .gr-t,
     .cart-item,
     .gr-bar {

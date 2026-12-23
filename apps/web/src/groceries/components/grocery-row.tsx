@@ -39,7 +39,9 @@ export function GroceryRow({ row, open, onToggle, onMore, onLess, onPlus }: {
               <path d="M4 12.500 9.500 18 20 6.500" stroke="var(--color-paper)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
-          <GroceryIcon id={item.id} icon={item.icon} size={46} radius={16} tint={item.tint} className="gr-t" style={{ opacity: on ? 1 : 0.45 }} />
+          <span data-cart-src={item.id} className="shrink-0">
+            <GroceryIcon id={item.id} icon={item.icon} size={46} radius={16} tint={item.tint} className="gr-t" style={{ opacity: on ? 1 : 0.45 }} />
+          </span>
           <span className="min-w-0 flex-1 basis-0">
             <span className="gr-t block text-[16px] leading-[1.25] font-bold tracking-[-0.3px]" style={{ color: on ? 'var(--color-ink)' : 'var(--color-muted)' }}>
               {item.name}

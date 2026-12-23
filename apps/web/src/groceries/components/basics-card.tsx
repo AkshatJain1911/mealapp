@@ -22,6 +22,7 @@ export function BasicsCard({ basics, on, priceOf, onToggle }: {
           return (
             <button
               key={b.id}
+              data-cart-src={b.id}
               type="button"
               onClick={() => onToggle(b.id)}
               aria-pressed={ticked}

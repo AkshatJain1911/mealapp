@@ -4,7 +4,7 @@ import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { gt } from '@/i18n/groceries';
+import { gt, items as countText } from '@/i18n/groceries';
 import { introFontVar } from '@/first-run/intro-font';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import thali from '@/first-run/welcome/thali.webp';
@@ -31,6 +31,7 @@ import type { GroceryItem, GroceryList } from '../types';
 import { baselineNow, comparisonOf } from '../week-need';
 import { BasicsCard } from './basics-card';
 import { CartSheet } from './cart-sheet';
+import { GroceryCart } from './grocery-cart';
 import { GroceryGroup } from './grocery-group';
 import { Money } from './money';
 import { ShareListSheet } from './share-list-sheet';
@@ -232,6 +233,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   };
 
   const vegItems = list.items.filter((i) => i.section === 'veg' && isOn(s.picks, i));
+  const cartItems = inCart(list, s.picks);
   const sheetOpen = s.sheet !== null;
   const rows = (id: string) => list.items.filter((i) => i.section === id && !freshIds.has(i.id)).map((i) => rowModel(i, s.picks, stores, quotes, sel));
   const freshRows = fresh.map((i) => rowModel(i, s.picks, stores, quotes, sel));
@@ -250,6 +252,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   // The design has no CSS reset: text without its own line-height is "normal", not preflight's 1.5.
   return (
     <div
+      data-cart-host=""
       className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
@@ -335,6 +338,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
           </div>
         </div>
 
+        {!done && <GroceryCart items={cartItems} label={countText(cartItems.length)} />}
+
         {!done && (
         <div
           className="box-border shrink-0 rounded-t-[30px] bg-bar pt-[14px] pr-[14px] pl-5"
@@ -381,7 +386,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
         )}
       </div>
 
-      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 134}px + env(safe-area-inset-bottom))` }}>
+      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 236}px + env(safe-area-inset-bottom))` }}>
         {s.toast && (
           <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-ink px-5 py-2 text-[14px] leading-[1.35] font-semibold text-paper">
             {s.toast.text}
