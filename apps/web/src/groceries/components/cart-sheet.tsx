@@ -51,6 +51,7 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
             {list.slice(0, 21).map((i, n) => (
               <GroceryIcon
                 key={i.id}
+                id={i.id}
                 icon={i.icon}
                 size={44}
                 radius={15}

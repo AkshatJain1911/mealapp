@@ -105,7 +105,7 @@ export function BuySheet({ items, spare, onSend, onClose }: {
                       <path d="M4 12.5 9.5 18 20 6.5" stroke="var(--color-paper)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   </span>
-                  <GroceryIcon icon={i.icon} size={46} radius={16} tint="var(--color-paper)" />
+                  <GroceryIcon id={i.id} icon={i.icon} size={46} radius={16} tint="var(--color-paper)" />
                   <span className="min-w-0 flex-1 basis-0">
                     <span className="block text-[16px] tracking-[-0.3px]">{i.name}</span>
                     <span className="mt-[2px] block text-[13px] leading-[1.3] font-medium text-muted">{pt('buy.why', { pack: i.pack_label, uses: i.forText || i.uses })}</span>
