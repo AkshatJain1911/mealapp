@@ -1,21 +1,24 @@
 'use client';
 
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState, type Ref } from 'react';
 import { LANGUAGES, ft, type LanguageCode } from '@/i18n/first-run';
 import { Choice, PrimaryButton } from '../ui';
 
-/** How long each language's sentence is shown while nobody has touched the screen. */
+/** How long each language's question is shown while nobody has touched the screen. */
 const TOUR_MS = 2400;
 /** The tour plays once per visit, not again on coming back to this screen. */
 let toured = false;
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
+/** How long "What's cooking today?" has the screen to itself, its entrance included. */
+const HELLO_MS = 2500;
+
 /**
- * The first screen: the thali photo (drawn behind this by PlatePhoto), one sentence and the eight
- * languages that finish it ("Let's talk food in English"). The language's name in it has the colour of
- * its button. Until it is touched, the sentence goes once round the languages, its button outlined,
- * and the plate turns with it. Picking a language, or swiping the plate, turns the plate too.
+ * The first screen, over the thali photo (drawn behind this by PlatePhoto), in two moments: "What's
+ * cooking today?" alone, then, by itself or at a tap, the language question and its eight buttons.
+ * Until it is touched, that question goes once round the languages and the plate turns with it.
+ * Picking a language, or swiping the plate, turns the plate too.
  */
 export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
   lang: LanguageCode;
@@ -28,11 +31,15 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
   const heading = useRef<HTMLHeadingElement>(null);
   // One tour: every other language once, then back to the chosen one. Any touch or key ends it.
   const [stop, setStop] = useState<number | null>(() => (toured ? null : 0));
+  const [asking, setAsking] = useState(toured);
   useEffect(() => {
+    if (asking) toured = true;
     heading.current?.focus({ preventScroll: true });
-    toured = true;
-  }, []);
-  const touring = stop !== null && !reduce;
+    if (asking) return;
+    const id = window.setTimeout(() => setAsking(true), HELLO_MS);
+    return () => clearTimeout(id);
+  }, [asking]);
+  const touring = asking && stop !== null && !reduce;
   useEffect(() => {
     if (!touring) return;
     const id = window.setTimeout(() => {
@@ -56,8 +63,10 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
     onPick(LANGUAGES[(indexOf(lang) - by + LANGUAGES.length) % LANGUAGES.length]!.code);
   };
 
+  if (!asking) return <Hello key="hello" lang={lang} heading={heading} reduce={reduce} onSkip={() => setAsking(true)} />;
+
   return (
-    <section className="absolute inset-0 flex flex-col" onPointerDownCapture={() => setStop(null)} onKeyDownCapture={() => setStop(null)}>
+    <section key="ask" className="absolute inset-0 flex flex-col" onPointerDownCapture={() => setStop(null)} onKeyDownCapture={() => setStop(null)}>
       {/* Over the plate: swipe to turn it. */}
       <m.div
         className="min-h-0 flex-1 touch-pan-y"
@@ -75,9 +84,9 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
 
         {/* Read out once, in the chosen language; the changing copy is only for the eye. */}
         <h1 ref={heading} tabIndex={-1} className="relative focus:outline-none">
-          <span lang={lang} className="sr-only">{ft(lang, 'greeting')}. {ft(lang, 'welcome.title').replaceAll('*', '')}</span>
+          <span lang={lang} className="sr-only">{ft(lang, 'language.title')}</span>
           <span aria-hidden="true" className="grid">
-            <AnimatePresence initial={false}>
+            <AnimatePresence>
               <m.span
                 key={shown}
                 lang={shown}
@@ -89,14 +98,14 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
                 exit={reduce ? { opacity: 0 } : { y: -20, opacity: 0, transition: { duration: 0.16, ease: 'easeIn' } }}
                 transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
               >
-                <span className="max-w-[9.5em]">{ft(shown, 'welcome.title').split('*').map((part, i) => (i % 2 ? <span key={i} className="text-coriander">{part}</span> : part))}</span>
+                <span className="max-w-[9.5em]">{ft(shown, 'language.title')}</span>
               </m.span>
             </AnimatePresence>
           </span>
         </h1>
 
         <fieldset className="relative mt-6">
-          <legend className="sr-only">{ft(lang, 'language.subtitle')}</legend>
+          <legend className="sr-only">{ft(lang, 'language.title')}</legend>
           <div className="grid grid-cols-4 gap-2">
             {LANGUAGES.map((l, i) => {
               const on = l.code === lang;
@@ -107,10 +116,9 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
                     value={l.code}
                     checked={on}
                     onSelect={() => pick(l.code)}
-                    className={`glass relative grid min-h-[56px] flex-1 place-items-center rounded-[18px] ${on ? 'text-coriander-ink' : 'text-ink'}`}
+                    className={`glass relative grid min-h-[56px] flex-1 place-items-center rounded-[18px] ${on ? 'text-paper' : 'text-ink'}`}
                   >
-                    {on && <m.span layoutId={reduce ? undefined : 'language-on'} className="absolute inset-0 rounded-[18px] bg-coriander" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}
-                    <span className={`absolute inset-0 rounded-[18px] border-2 border-coriander transition-opacity duration-300 ${touring && l.code === shown && !on ? 'opacity-100' : 'opacity-0'}`} />
+                    {on && <m.span layoutId={reduce ? undefined : 'language-on'} className="absolute inset-0 rounded-[18px] bg-ink" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}
                     <span lang={l.code} className="relative text-[16px] font-semibold">{l.native}</span>
                   </Choice>
                 </m.div>
@@ -122,6 +130,34 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
           <PrimaryButton onClick={onContinue}><span lang={lang}>{ft(lang, 'continue')}</span></PrimaryButton>
         </m.div>
       </div>
+    </section>
+  );
+}
+
+/** "What's cooking today?", big and alone; the words come up one after the other. A tap moves on. */
+function Hello({ lang, heading, reduce, onSkip }: { lang: LanguageCode; heading: Ref<HTMLHeadingElement>; reduce: boolean; onSkip: () => void }) {
+  const text = ft(lang, 'welcome.title');
+  return (
+    <section className="absolute inset-0 flex flex-col justify-end" onClick={onSkip} onKeyDown={onSkip}>
+      <m.div className="pointer-events-none absolute inset-x-[-50vw] bottom-0 h-[52%] bg-[linear-gradient(transparent,rgb(11_11_10/0.82)_45%,var(--color-paper)_75%)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} />
+      <h1 ref={heading} tabIndex={-1} className="relative px-6 pb-[13vh] focus:outline-none">
+        <span lang={lang} className="sr-only">{ft(lang, 'greeting')}. {text}</span>
+        <m.span
+          lang={lang}
+          aria-hidden="true"
+          className="block font-semibold tracking-[-0.05em]"
+          style={{ fontSize: `calc(clamp(2.6rem, min(16vw, 8.5vh), 4.6rem) * ${lang === 'en' ? 1 : lang === 'ta' ? 0.76 : 0.88})`, lineHeight: lang === 'en' ? 1.02 : 1.2 }}
+          // The whole line lifts away just before the language question takes its place.
+          animate={reduce ? { opacity: [1, 1, 0] } : { opacity: [1, 1, 0], y: [0, 0, -30] }}
+          transition={{ duration: HELLO_MS / 1000, times: [0, 0.89, 1], ease: 'easeIn' }}
+        >
+          {text.split(' ').map((word, i) => (
+            <Fragment key={i}>
+              <m.span className="inline-block" initial={reduce ? { opacity: 0 } : { opacity: 0, y: 44, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ delay: 0.2 + i * 0.14, duration: 0.6, ease: EASE }}>{word}</m.span>{' '}
+            </Fragment>
+          ))}
+        </m.span>
+      </h1>
     </section>
   );
 }
