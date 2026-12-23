@@ -1,6 +1,5 @@
 'use client';
 
-import type { Weekday } from '@mealapp/core';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { savedLanguage } from '@/first-run/storage';
@@ -13,19 +12,20 @@ import palakPaneer from '@/photos/palak-paneer.webp';
 import poha from '@/photos/poha.webp';
 import pulao from '@/photos/pulao.webp';
 import rajma from '@/photos/rajma.webp';
-import { isUnplanned } from '../from-today';
+import { isUnplanned, wholeWeek } from '../from-today';
 import type { PlanState } from '../types';
-import { lunchText, totals, weekPlate } from '../view';
+import { dayText, inLanguage, weekLine } from '../first-week';
+import { lunchText, weekPlate } from '../view';
 import { Thali } from './thali';
 
 const STEPS = ['planning.meals', 'planning.budget', 'planning.groceries', 'planning.almost'] as const;
-const DAYS: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 /** How long the loader stays: the bar fills over it, and it ends with the week full. A saved plan skips it. */
 export const LOADER_MS = 9000;
 /** Time kept for the week to land day by day, however long planning took. */
 export const REVEAL_MS = 4500;
-/** At the end, the whole week and its total stay up this long. */
+/** At the end, the whole week stays up this long. */
 const FINALE_MS = 1700;
 
 /**
@@ -36,7 +36,9 @@ const FINALE_MS = 1700;
  */
 export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms: number } | null; veg: boolean }) {
   const lang = savedLanguage();
+  const t = inLanguage(lang);
   const planned = coming ? DAYS.flatMap((_, d) => (isUnplanned(coming.plan, d) ? [] : [d])) : [];
+  const whole = coming && wholeWeek(coming.plan);
   const count = planned.length;
   /** How many days have landed; one more than there are is the finale. */
   const [landed, setLanded] = useState(0);
@@ -51,7 +53,7 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
 
   const done = count > 0 && landed > count;
   const day = landed > 0 ? planned[Math.min(landed, count) - 1] : undefined;
-  const sum = coming && totals(coming.plan, coming.plan.household);
+  const line = coming && weekLine(t, coming.plan);
   const ring = [rajma, dosa, palakPaneer, poha, khichdi, dhokla, pulao, veg ? palakPaneer : chickenCurry].slice(0, veg ? 7 : 8);
 
   return (
@@ -81,28 +83,29 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
       </div>
 
       <div aria-hidden="true" className="mt-5 grid h-[78px] w-full shrink-0 content-start">
-        {done && sum ? (
+        {done && line ? (
           <div className="wp-a">
-            <div className="text-[30px] leading-[1.2] font-bold tracking-[-0.045em]">{sum.total}</div>
-            <div className={`mt-1 text-[15px] font-semibold ${sum.over ? 'text-bad' : 'text-coriander'}`}>{sum.under}</div>
+            <div lang={lang} className="text-[30px] leading-[1.2] font-bold tracking-[-0.045em]">{t('week.title')}</div>
+            <div lang={lang} className={`mt-1 text-[15px] font-semibold ${line.warn ? 'text-warn' : 'text-coriander'}`}>{line.text}</div>
           </div>
         ) : coming && day !== undefined ? (
           <div key={day} className="wp-a">
-            <div lang={lang} className="text-[14px] font-semibold text-muted">{translate(lang, `day.${DAYS[day]!}`)}</div>
+            <div lang={lang} className="text-[14px] font-semibold text-muted">{dayText(t, coming.plan, day)}</div>
             <div className="mt-1 line-clamp-2 text-[20px] leading-[1.25] font-semibold tracking-[-0.03em]">{lunchText(coming.plan, day)}</div>
           </div>
         ) : null}
       </div>
 
       <div aria-hidden="true" className="mt-3 grid w-full shrink-0 grid-cols-7 gap-1">
-        {DAYS.map((d, i) => {
-          const full = coming && planned.includes(i) && planned.indexOf(i) < landed;
+        {DAYS.map((i) => {
+          const past = coming !== null && !planned.includes(i);
+          const full = coming && (past || planned.indexOf(i) < landed);
           return (
-            <div key={d} className="grid justify-items-center gap-[6px]">
+            <div key={i} className={`grid justify-items-center gap-[6px] ${past ? 'opacity-45 saturate-75' : ''}`}>
               <span className={`grid size-[38px] place-items-center rounded-full ${full ? '' : 'border-[1.5px] border-dashed border-white/25'}`}>
-                {full && <span className="pl-land block"><Thali dishes={weekPlate(coming.plan, i)} size={38} /></span>}
+                {full && <span className="pl-land block"><Thali dishes={weekPlate(whole!, i)} size={38} /></span>}
               </span>
-              <span lang={lang} className={`text-[11px] leading-[1.3] font-semibold ${full ? 'text-ink' : 'text-muted'}`}>{translate(lang, `day.${d}.short`)}</span>
+              <span lang={lang} className={`text-[11px] leading-[1.3] font-semibold ${full ? 'text-ink' : 'text-muted'}`}>{coming ? dayText(t, coming.plan, i, true) : '\u00a0'}</span>
             </div>
           );
         })}

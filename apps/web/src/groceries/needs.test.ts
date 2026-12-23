@@ -167,7 +167,7 @@ describe('what the plan needs against what the household has', () => {
 
   it('compareNeeds with no baseline (a saved week from before) never invents added items', () => {
     const d = planned();
-    const c = compareNeeds({ need: needFor(d.week.plan!, d.recipes, []), covered: coveredOf(d.week.order), baseline: null });
+    const c = compareNeeds({ need: needFor(d.week.plan!, d.recipes, []), covered: coveredOf(d.week.order), baseline: null, days: d.week.plan!.week.days });
     expect(c.added).toEqual([]);
   });
 });

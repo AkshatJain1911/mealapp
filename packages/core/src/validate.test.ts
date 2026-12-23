@@ -297,9 +297,13 @@ describe('validateWeek', () => {
     expect(validateWeek(w, household, cat)).toEqual([]);
   });
 
-  it('rejects a non-Monday start, a short week, out-of-order dates, and reports bad days', () => {
-    expect(validateWeek({ week_of: '2026-12-29', days: dates.slice(1).map(good) }, household, cat).map((v) => v.code))
-      .toEqual(expect.arrayContaining(['week_of_not_monday', 'wrong_day_count']));
+  it('accepts a week that starts on any day', () => {
+    const thu = ['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05', '2027-01-06'];
+    expect(validateWeek({ week_of: '2026-12-31', days: thu.map(good) }, household, cat)).toEqual([]);
+  });
+
+  it('rejects a short week, out-of-order dates, and reports bad days', () => {
+    expect(validateWeek({ week_of: '2026-12-29', days: dates.slice(1).map(good) }, household, cat).map((v) => v.code)).toEqual(['wrong_day_count']);
     const swapped = [...dates]; [swapped[1], swapped[2]] = [swapped[2]!, swapped[1]!];
     expect(validateWeek({ week_of: '2026-12-28', days: swapped.map(good) }, household, cat).map((v) => v.code))
       .toEqual(['date_out_of_sequence', 'date_out_of_sequence']);

@@ -243,7 +243,6 @@ export function validateDay(day: Day, household: Household, catalogue: Catalogue
 }
 
 export type WeekViolation =
-  | { code: 'week_of_not_monday'; week_of: string }
   | { code: 'wrong_day_count'; count: number }
   | { code: 'date_out_of_sequence'; index: number; expected: string; actual: string }
   | { code: 'day'; date: string; violations: DayViolation[] };
@@ -257,7 +256,6 @@ export function addDays(iso: string, n: number): string {
 
 export function validateWeek(week: Week, household: Household, catalogue: Catalogue): WeekViolation[] {
   const out: WeekViolation[] = [];
-  if (new Date(`${week.week_of}T00:00:00Z`).getUTCDay() !== 1) out.push({ code: 'week_of_not_monday', week_of: week.week_of });
   if (week.days.length !== 7) out.push({ code: 'wrong_day_count', count: week.days.length });
   week.days.forEach((day, i) => {
     const expected = addDays(week.week_of, i);

@@ -15,6 +15,7 @@
 import type { Household, Meal } from '@mealapp/core';
 import { NO_PICKS, type Picks } from '@/groceries/compare';
 import type { StoreId } from '@/groceries/store/types';
+import { wholeWeek } from '@/plan/from-today';
 import { planSource as src } from '@/plan/source';
 import type { PlanState } from '@/plan/types';
 import { isRecipe, type MyRecipe } from '@/recipes/types';
@@ -222,6 +223,8 @@ export interface AppDoc {
   savings: SavingEntry[];
   repeats: Repeat[];
   ways: StandingWay[];
+  /** Has ever had a plan. The first one ever has Sunday down as eating out (plan/start-week.ts). */
+  planned: boolean;
 }
 
 export const NO_ORDER: Order = { status: 'none', sent: null, bought: {}, missing: [], history: [] };
@@ -235,7 +238,7 @@ export function emptyWeek(weekOf: string, setup: SetupStep | null = null): WeekD
 }
 
 /** A first-time household: setup starts at the plan. */
-export const emptyDoc = (weekOf: string): AppDoc => ({ v: 4, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {}, savings: [], repeats: [], ways: [] });
+export const emptyDoc = (weekOf: string): AppDoc => ({ v: 4, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {}, savings: [], repeats: [], ways: [], planned: false });
 
 const SETUP_STEPS: readonly (SetupStep | null)[] = ['plan', 'groceries', 'done', null];
 
@@ -253,9 +256,27 @@ export function planOf(doc: AppDoc): PlanState | null {
   return doc.week.plan ? { ...doc.week.plan, never: doc.never } : null;
 }
 
-/** The document with a new plan. A plan change can add to "never" (Never suggest on /plan). */
+/**
+ * The document with a new plan. A plan change can add to "never" (Never suggest on /plan), and a meal
+ * put back in the plan is no longer eaten out, wherever it was put back.
+ */
 export function withPlan(doc: AppDoc, plan: PlanState | null): AppDoc {
-  return { ...doc, never: plan ? { ...plan.never } : doc.never, week: { ...doc.week, plan } };
+  const back = (k: string) => {
+    const [day, meal] = k.split(':');
+    return !!plan && !!plan.week.days[Number(day)]?.meals[meal as Meal['slot']] && !plan.skipped[k as keyof PlanState['skipped']];
+  };
+  const out = Object.keys(doc.week.out).some(back) ? Object.fromEntries(Object.entries(doc.week.out).filter(([k]) => !back(k))) : doc.week.out;
+  return { ...doc, never: plan ? { ...plan.never } : doc.never, planned: doc.planned || plan !== null, week: { ...doc.week, plan, out } };
+}
+
+/**
+ * With no plan yet, the week about to be planned: this one, or the next when it is the weekend. A new
+ * week starts clean, but for the ticks ("Already have it") and the app chosen.
+ */
+export function startWeekOn(doc: AppDoc, iso: string): AppDoc {
+  const w = doc.week;
+  if (w.plan || w.week_of === iso) return doc;
+  return { ...doc, week: { ...emptyWeek(iso, w.setup), picks: w.picks, store: w.store } };
 }
 
 /**
@@ -282,7 +303,11 @@ export function validPlan(raw: unknown, weekOf: string): raw is PlanState {
   const r = raw as Partial<PlanState>;
   if (!r.week || r.week.week_of !== weekOf || !Array.isArray(r.week.days) || r.week.days.length !== 7 || !obj(r.household)) return false;
   if (!isFlags(r.picks) || !isFlags(r.skipped) || !isFlags(r.never) || typeof r.spins !== 'number') return false;
-  const state = r as PlanState;
+  if (r.gone !== undefined && !(obj(r.gone) && Object.values(r.gone).every(obj))) return false;
+  return dishesExist(r as PlanState) && (r.gone === undefined || dishesExist(wholeWeek(r as PlanState)));
+}
+
+function dishesExist(state: PlanState): boolean {
   if (!src.isUsable(state)) return false;
   return state.week.days.every((d, i) => {
     if (!obj(d) || typeof d.date !== 'string' || !obj(d.meals)) return false;
@@ -452,6 +477,26 @@ export type ParseResult =
   | { kind: 'bad' };
 
 /**
+ * For a short while a week began on the day someone signed up. One saved then is laid onto the Monday
+ * week it began in: its days up to Sunday, with what was done on them.
+ */
+function onMonday(w: Partial<WeekDoc>, weekOf: string): Partial<WeekDoc> {
+  const by = typeof w.week_of === 'string' ? (Date.parse(w.week_of) - Date.parse(weekOf)) / 86_400_000 : 0;
+  const plan = w.plan;
+  if (!Number.isInteger(by) || by < 1 || by > 6 || !obj(plan) || !Array.isArray(plan.week?.days)) return w;
+  const move = <T,>(o: unknown): Record<string, T> =>
+    Object.fromEntries((obj(o) ? Object.entries(o) : []).flatMap(([k, v]) => {
+      const [d, slot] = k.split(':');
+      return Number(d) + by < 7 ? [[`${Number(d) + by}:${slot}`, v as T]] : [];
+    }));
+  const days = Array.from({ length: 7 }, (_, i) => (i < by ? { date: addDays(weekOf, i), meals: {} } : plan.week.days[i - by]!));
+  return {
+    ...w, week_of: weekOf, plan: { ...plan, week: { ...plan.week, week_of: weekOf, days }, picks: move(plan.picks), skipped: move(plan.skipped) },
+    cooked: move(w.cooked), started: move(w.started), out: move(w.out), rated: move(w.rated), need: null, tonight: null, baseline: null, addons: [], way: null,
+  };
+}
+
+/**
  * A saved v2 document. A document from an earlier week keeps its cross-week parts and starts a new
  * week. A bad `week` part (a dish that no longer exists) is replaced by a fresh one, keeping the rest.
  */
@@ -469,8 +514,9 @@ export function parseDoc(json: string | null, weekOf: string, freshFor: FreshFor
   const make = (week: WeekDoc): AppDoc => ({
     v: 4, week, never: raw.never as Record<string, true>, ratings: raw.ratings as Record<string, Rating>, recipes: cleanRecipes(raw.recipes),
     savings: cleanSavings(raw.savings), repeats: cleanRepeats(raw.repeats), ways: cleanWays(raw.ways),
+    planned: raw.planned === true || !!saved.plan || setupOf(saved) !== 'plan',
   });
-  const saved = raw.week as Partial<WeekDoc>;
+  const saved = onMonday(raw.week as Partial<WeekDoc>, weekOf);
   // Only an older document's plan can lack a household; planning one to borrow it from happens only then.
   const week: Partial<WeekDoc> = old && saved.plan ? { ...saved, plan: withHousehold(saved.plan, householdFor(freshFor, weekOf)) } : saved;
   if (week.week_of !== weekOf) {
@@ -501,9 +547,9 @@ export function freshPlan(weekOf: string, freshFor: FreshFor, never: Record<stri
 }
 
 /**
- * A new week. Straight after last week (the user was here on Sunday) the new week is planned, as the
- * Sunday preview promised, and setup starts again at that plan. After a break there is no plan and
- * setup isn't started: Today offers to plan from today.
+ * A new week, from Monday. Straight after last week the new week is planned, as Sunday's preview
+ * promised, and setup starts again at that plan. After a break there is no plan and setup isn't
+ * started: Today offers to plan the days left (plan/start-week.ts).
  */
 export function rollover(doc: AppDoc, weekOf: string, freshFor: FreshFor, prevWeekOf: string, hadPlan: boolean): AppDoc {
   const consecutive = hadPlan && addDays(prevWeekOf, 7) === weekOf;
@@ -560,6 +606,7 @@ export function migrateV1(planJson: string | null, groceriesJson: string | null,
     }
     // A household that had saved a plan has finished setup.
     doc.week.setup = 'done';
+    doc.planned = true;
   }
   if (groceriesJson !== null) {
     try {

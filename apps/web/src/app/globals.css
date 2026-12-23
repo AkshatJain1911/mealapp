@@ -29,6 +29,8 @@
   --color-go: #b8e0a8;
   --color-good: #2c5233;
   --color-bad: #a8321f;
+  /* Over budget: the only word about money. */
+  --color-warn: #8a5000;
   --color-off: #8a887c;
   --color-dim: #e6e4dc;
   --color-note: #f6e2a0;
@@ -102,6 +104,7 @@
     --color-go: #cdf56a;
     --color-good: #b9d98c;
     --color-bad: #ff9d82;
+    --color-warn: #f7c04a;
     --color-off: #5d5c55;
     --color-dim: rgb(255 255 255 / 0.04);
     --color-note: #3b331a;
@@ -124,6 +127,7 @@
     --color-ink: #14140f;
     --color-muted: #5a5a50;
     --color-soft: #3f3f36;
+    --color-warn: #8a5000;
     --color-note: #f6e2a0;
     --color-note-ink: #14140f;
     --tile: #efede7;
@@ -382,6 +386,60 @@
   }
 }
 
+/* The first look at a week: the plates are dealt out from the middle, then turn over for another meal. */
+@keyframes fw-deal {
+  from {
+    transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(0.55);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+@keyframes fw-flip {
+  from {
+    transform: perspective(480px) rotateY(-100deg) scale(0.86);
+    opacity: 0.1;
+  }
+}
+
+@keyframes fw-name {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fw-up {
+  from {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  @media (prefers-reduced-motion: no-preference) {
+    .fw-deal {
+      animation: fw-deal 850ms cubic-bezier(0.2, 1.15, 0.35, 1) backwards;
+      animation-delay: calc(200ms + var(--i) * 110ms);
+    }
+
+    /* A dish's name, as its plate lands. */
+    .fw-name {
+      animation: fw-name 260ms ease-out backwards;
+      animation-delay: calc(620ms + var(--i) * 110ms);
+    }
+
+    .fw-flip {
+      animation: fw-flip 520ms cubic-bezier(0.2, 1.2, 0.35, 1) backwards;
+      animation-delay: calc(var(--i) * 65ms);
+    }
+
+    .fw-up {
+      animation: fw-up 200ms ease-out;
+    }
+  }
+}
+
 /* Groceries (design/groceries-reference.html). Transform, opacity and colour only. */
 @keyframes gr-in {
   from {
@@ -426,6 +484,22 @@
     transform-origin: left;
   }
 
+  /* Waiting on the app itself, with no count to show. */
+  .cart-wait {
+    width: 40%;
+    animation: cart-wait 1.3s ease-in-out infinite alternate;
+  }
+
+  @keyframes cart-wait {
+    from {
+      transform: translateX(-10%);
+    }
+
+    to {
+      transform: translateX(160%);
+    }
+  }
+
   .gr-scroll {
     scrollbar-width: none;
   }
@@ -435,7 +509,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .gr-in {
+    .gr-in,
+    .cart-wait {
       animation: none;
     }
 

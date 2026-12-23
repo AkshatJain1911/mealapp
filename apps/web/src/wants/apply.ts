@@ -17,13 +17,13 @@
  */
 import type { Meal } from '@mealapp/core';
 import { CATALOGUE } from '@/groceries/build-list';
-import { needFor } from '@/groceries/week-need';
 import { slotPassed } from '@/home/model';
-import { WEEKDAYS_EN as WEEKDAYS_FULL, WEEKDAYS_SHORT } from '@/i18n/plan';
+import { WEEKDAYS_EN as WEEKDAYS_FULL } from '@/i18n/plan';
 import { wt } from '@/i18n/want';
 import { MOCK_BASES } from '@/plan/mock-data';
 import { replanFromNow } from '@/plan/from-today';
 import { planSource as src } from '@/plan/source';
+import { dayOfWeekday, dayShort, weekdayAt } from '@/plan/week';
 import type { PlanDish, PlanState } from '@/plan/types';
 import { standing, withPlan, type ActiveWay, type Addon, type AppDoc, type MealKey, type Repeat, type WayChange, type WayKey, type Who } from '@/store/doc';
 import { GLUTEN_EXTRA, NO_OG_SUFFIX, VRAT_OK, WAYS, WORDS, baseOfWant, type FoodKey, type MealSlotP } from './placeholder';
@@ -95,7 +95,8 @@ export function addRepeat(doc: AppDoc, dishId: string, who: Who, now: Now): AppD
   const r: Repeat = { id: `${dishId}@${REPEAT_WEEKDAY}`, dish_id: dishId, who, weekday: REPEAT_WEEKDAY };
   const repeats = [...doc.repeats.filter((x) => x.id !== r.id), r];
   const n = { ...doc, repeats };
-  return n.week.plan && isOpen(n, n.week.plan, now, REPEAT_WEEKDAY, 'dinner') ? applyWant(n, { dish_id: dishId, who, day: REPEAT_WEEKDAY, meal: 'dinner' }) : n;
+  const day = dayOfWeekday(n.week.week_of, REPEAT_WEEKDAY);
+  return n.week.plan && isOpen(n, n.week.plan, now, day, 'dinner') ? applyWant(n, { dish_id: dishId, who, day, meal: 'dinner' }) : n;
 }
 /** Turned off: no more in new weeks. This week's meal stays (Undo, or a swap, changes it). */
 export const removeRepeat = (doc: AppDoc, id: string): AppDoc => ({ ...doc, repeats: doc.repeats.filter((r) => r.id !== id) });
@@ -164,7 +165,7 @@ const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 /**
- * What a way of eating would do to the rest of the week. `vratDay`: the fasting day (vrat only).
+ * What a way of eating would do to the rest of the week. `vratDay`: the fasting day's weekday, Monday = 0 (vrat only).
  * Everyone: one row per meal it changes, or a "choice" row where a meal breaks the rule and nothing
  * replaces it. Just me: add-ons and notes, and the same choices.
  */
@@ -174,14 +175,14 @@ export function wayRows(doc: AppDoc, wayKey: WayKey, who: Who, now: Now, vratDay
   const way = WAYS[wayKey];
   const rows: WayRow[] = [];
   for (let day = now.day; day < plan.week.days.length; day++) {
-    if (way.check === 'vrat' && day !== vratDay) continue;
+    if (way.check === 'vrat' && weekdayAt(plan.week.week_of, day) !== vratDay) continue;
     const meals = plan.week.days[day]!.meals;
     // A carried dinner follows its lunch sabzi when the way changes it (everyone).
     let sabziMap: [string, string] | null = null;
     for (const meal of MEALS) {
       const m = meals[meal];
       if (!m || m.shape === 'leftovers' || !isOpen(doc, plan, now, day, meal)) continue;
-      const when = `${WEEKDAYS_SHORT[day]} ${MEAL_LABEL_SHORT[meal]}`;
+      const when = `${dayShort(plan.week.week_of, day)} ${MEAL_LABEL_SHORT[meal]}`;
       const base = { id: key(day, meal), day, meal, when, fromText: mealText(m), fromDish: src.dish(dishIdsOf(m)[0] ?? '') ?? null };
       const check = way.check;
 
@@ -299,8 +300,11 @@ export function needsChoice(doc: AppDoc, now: Now): WayRow[] {
 /** A newly planned week gets the household's repeats and its standing way of eating. */
 export function standingApply(doc: AppDoc, now: Now = WEEK_START): AppDoc {
   let n = doc;
-  // Only into a dinner still planned (a week planned from today leaves the past days skipped).
-  for (const r of doc.repeats) if (n.week.plan && isOpen(n, n.week.plan, now, r.weekday, 'dinner')) n = applyWant(n, { dish_id: r.dish_id, who: r.who, day: r.weekday, meal: 'dinner' });
+  // Only into a dinner still planned (not one that has passed, or is eaten out).
+  for (const r of doc.repeats) {
+    const day = dayOfWeekday(n.week.week_of, r.weekday);
+    if (n.week.plan && isOpen(n, n.week.plan, now, day, 'dinner')) n = applyWant(n, { dish_id: r.dish_id, who: r.who, day, meal: 'dinner' });
+  }
   const s = doc.ways[0];
   if (s && n.week.plan) {
     const rows = wayRows(n, s.key, s.who, now, s.day);
@@ -313,13 +317,19 @@ standing.apply = standingApply;
 
 /**
  * The household's answers changed: the rest of the week is planned again for them, with the repeats and
- * the way of eating put back on top. Meals already past, cooked or eaten out stay as they were.
+ * the way of eating put back on top. Meals already past, cooked or eaten out stay as they were. A meal still to come that is set to eating
+ * out stays out, over the new week's dish (it is there if they cook after all).
  */
 export function replanWeek(doc: AppDoc, fresh: PlanState, now: Now): AppDoc {
   const old = doc.week.plan;
   if (!old) return doc;
-  const done = (day: number, meal: Slot) => doc.week.cooked[key(day, meal)] === true || doc.week.out[key(day, meal)] === true;
-  const plan = replanFromNow(old, fresh, now.day, now.minutes, done);
+  const ahead = (day: number, meal: Slot) => day > now.day || (day === now.day && !slotPassed(meal, now.minutes));
+  const isOut = (day: number, meal: Slot) => doc.week.out[key(day, meal)] === true;
+  const done = (day: number, meal: Slot) => doc.week.cooked[key(day, meal)] === true || (isOut(day, meal) && !ahead(day, meal));
+  const next = replanFromNow(old, fresh, now.day, now.minutes, done);
+  const skipped = { ...next.skipped };
+  next.week.days.forEach((d, day) => { for (const m of MEALS) if (d.meals[m] && isOut(day, m)) skipped[key(day, m)] = true; });
+  const plan = { ...next, skipped };
   const way = doc.week.way;
   const n = standingApply(withPlan({ ...doc, week: { ...doc.week, way: null, addons: doc.week.addons.filter((a) => a.by === 'want') } }, { ...plan, never: doc.never }), now);
   return way?.span === 'week' ? applyWay(n, { key: way.key, who: way.who, span: 'week', dropped: [], now, day: way.day }) : n;
@@ -342,17 +352,4 @@ export function matchWant(text: string): { kind: 'food'; key: FoodKey } | { kind
   const hit = WORDS.find((w) => w.re.test(t));
   if (!hit) return null;
   return hit.kind === 'food' ? { kind: 'food', key: hit.key as FoodKey } : { kind: 'way', key: hit.key as WayKey };
-}
-
-/**
- * The extra on groceries a change makes, in paise: the seed estimate of what the week needs after
- * minus before, at the per-unit price (not whole packs, which would charge a pack for one plate).
- * Never below zero: a change that saves money says nothing about cost.
- */
-export function extraCost(before: AppDoc, after: AppDoc): number {
-  const cost = (d: AppDoc) => {
-    if (!d.week.plan) return 0;
-    return needFor(d.week.plan, d.recipes, d.week.addons).items.reduce((n, i) => n + (i.seed_pack_paise ?? 0) * (i.need / i.pack_size), 0);
-  };
-  return Math.max(0, Math.round((cost(after) - cost(before)) / 100) * 100);
 }

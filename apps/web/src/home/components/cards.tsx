@@ -176,7 +176,7 @@ export function WeekCard({ title, text, rows, go, alt, children }: {
   text: string;
   rows: WeekRow[];
   go: TaskButton;
-  alt: TaskButton;
+  alt?: TaskButton;
   children?: ReactNode;
 }) {
   const goCls = 'mt-4 flex h-[58px] w-full items-center justify-center rounded-[29px] border-0 bg-cta text-[16px] font-bold text-cta-ink no-underline';
@@ -199,9 +199,11 @@ export function WeekCard({ title, text, rows, go, alt, children }: {
       ) : (
         <button type="button" onClick={go.onClick} className={goCls}>{go.label}</button>
       )}
-      <button type="button" onClick={alt.onClick} className="mt-[6px] h-12 w-full border-0 bg-transparent text-[15px] font-bold text-ink">
-        {alt.label}
-      </button>
+      {alt && (
+        <button type="button" onClick={alt.onClick} className="mt-[6px] h-12 w-full border-0 bg-transparent text-[15px] font-bold text-ink">
+          {alt.label}
+        </button>
+      )}
     </div>
   );
 }

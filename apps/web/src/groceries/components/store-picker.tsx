@@ -4,13 +4,13 @@ import { useRef, type KeyboardEvent } from 'react';
 import { gt } from '@/i18n/groceries';
 import type { CardModel } from '../compare';
 import type { StoreId } from '../store/types';
-import { Money } from './money';
 
 const STORE_COLORS: Readonly<Record<StoreId, string>> = { blinkit: '#F8CB46', swiggy: '#FF6A2B', zepto: '#8B4DF0' };
 
 /**
  * The app cards: a radio group, stuck to the top while the list scrolls. Works with one, two or three
- * apps. A card that couldn't be checked retries when tapped. Arrow keys move between cards.
+ * apps. A card that couldn't be checked retries when tapped. Arrow keys move between cards. An app that
+ * can't be had yet is an empty card that does nothing.
  */
 export function StorePicker({ cards, onPick, onRetry }: {
   cards: readonly CardModel[];
@@ -24,7 +24,8 @@ export function StorePicker({ cards, onPick, onRetry }: {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const n = (k + d + cards.length) % cards.length;
+    let n = k;
+    do n = (n + d + cards.length) % cards.length; while (cards[n]!.status === 'soon' && n !== k);
     refs.current[n]?.focus();
     if (cards[n]!.status !== 'error') onPick(cards[n]!.id);
   };
@@ -43,22 +44,23 @@ export function StorePicker({ cards, onPick, onRetry }: {
           type="button"
           role="radio"
           aria-checked={c.on}
+          disabled={c.status === 'soon'}
           aria-label={c.status === 'error' ? gt('card.retry', { store: c.name }) : undefined}
           tabIndex={c.on ? 0 : -1}
           onClick={() => press(c)}
           onKeyDown={(e) => onKeyDown(e, k)}
-          className={`relative flex h-[112px] flex-col justify-between overflow-hidden rounded-[24px] border-0 pt-[15px] pr-[6px] pb-[10px] pl-[13px] text-left transition-transform duration-300 ease-[cubic-bezier(0.2,1.4,0.4,1)] motion-reduce:transition-none ${c.on ? 'daylight bg-white' : 'glass scale-[0.96] text-ink'}`}
+          className={`relative flex h-[84px] flex-col justify-between overflow-hidden rounded-[24px] border-0 pt-[15px] pr-[6px] pb-[10px] pl-[13px] text-left transition-transform duration-300 ease-[cubic-bezier(0.2,1.4,0.4,1)] motion-reduce:transition-none ${c.on ? 'daylight bg-white' : 'glass scale-[0.96] text-ink'} ${c.status === 'soon' ? 'opacity-55' : ''}`}
         >
           {/* The store's own colour along the top, as on its bill in the intro. */}
           <span aria-hidden="true" className="absolute inset-x-0 top-0 h-[5px]" style={{ background: STORE_COLORS[c.id] }} />
-          <span className="block text-[14px] font-bold">{c.name}</span>
+          <span className="block text-[14px] font-bold">
+            {c.name}
+            {c.price && <span className="mt-px block text-[16px] leading-[1.15] font-extrabold tracking-[-0.4px] tabular-nums">{c.price}</span>}
+          </span>
           <span className="block">
-            <span className="block text-[21px] leading-[1.15] font-extrabold tracking-[-0.8px]" style={{ opacity: c.total === null ? 0.35 : 1 }}>
-              {c.total === null ? '₹—' : <Money paise={c.total} />}
-            </span>
             <span
-              className="gr-t mt-1 inline-block rounded-[10px] text-[12px] leading-[1.3] font-bold"
-              style={c.cheap ? { padding: c.pad, background: 'var(--color-go)', color: 'var(--color-dark)' } : { padding: c.pad, color: c.status === 'error' ? 'var(--color-bad)' : 'var(--color-muted)' }}
+              className="gr-t inline-block rounded-[10px] text-[12px] leading-[1.3] font-bold"
+              style={c.cheap ? { marginLeft: -2, padding: '2px 8px', background: 'var(--color-go)', color: 'var(--color-dark)' } : { padding: '2px 0', color: c.status === 'error' ? 'var(--color-bad)' : 'var(--color-muted)' }}
             >
               {c.tag}
             </span>

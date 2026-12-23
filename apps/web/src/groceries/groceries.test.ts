@@ -127,38 +127,46 @@ describe('comparing apps (the design list and prices)', () => {
     expect(totals(REFERENCE_LIST, q, { ...off('atta', 'rice'), basics: { 'ref:oil': true } })).toEqual([3057, 3238, 2995]);
   });
 
-  it('never lets an app missing items win on price, and says why it looks lower', async () => {
+  it('never lets an app missing items win on price', async () => {
     const q = await quotesFor(REFERENCE_LIST);
     const sums = sumsFor(q, inCart(REFERENCE_LIST, NO_PICKS), NO_PICKS);
     expect(sums.get('zepto')!.total).toBeLessThan(sums.get('swiggy')!.total);
     expect(sums.get('zepto')!.missing.map((i) => i.name)).toEqual(['Sarson']);
     expect(cheapest(sums, ALL_STORES)).toBe('swiggy');
-    const m = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: q, selected: 'swiggy', budget_paise: 540000, firstLoadDone: true });
-    expect(m.head).toBe('Instamart is cheapest');
-    expect(m.sub).toBe('You save ₹206 compared with Blinkit. Zepto only looks lower because it has no sarson.');
-    expect(m.cards.map((c) => c.tag)).toEqual(['Cheapest', '₹206 more', '1 missing']);
-    expect(m.calm).toBe('₹2,043 under budget');
+    const m = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: q, selected: 'swiggy', budget_paise: 540000, people: 3, firstLoadDone: true });
+    expect(m.head).toBe('Your groceries are ready');
+    expect(m.sub).toBe('Everything for the week, for 3 people.');
+    expect(m.cards.map((c) => c.tag)).toEqual(['Best price', 'All items', '1 missing']);
+    // Worked out for the order's record, against the app with the same list. Never shown.
+    expect([m.saving_paise, m.saving_vs]).toEqual([20600, 'blinkit']);
   });
 
-  it('changes the cheapest app after unticking, but offers the switch instead of making it', async () => {
+  it('changes the cheapest app after unticking, but doesn’t switch by itself', async () => {
     const q = await quotesFor(REFERENCE_LIST);
     const picks = off('sarson', 'atta', 'rice', 'moong', 'toor');
-    const m = screenModel({ list: REFERENCE_LIST, picks, stores: STORES, quotes: q, selected: 'swiggy', budget_paise: 540000, firstLoadDone: true });
+    const m = screenModel({ list: REFERENCE_LIST, picks, stores: STORES, quotes: q, selected: 'swiggy', budget_paise: 540000, people: 3, firstLoadDone: true });
     expect(m.best).toBe('zepto');
     expect(m.sel).toBe('swiggy');
-    expect(m.head).toBe('Zepto is ₹20 cheaper');
-    expect(m.sub).toBe('Same list, fees included.');
-    expect(m.better).toEqual({ text: 'Save ₹20 on Zepto', store: 'zepto' });
-    expect(m.cards.map((c) => c.tag)).toEqual(['₹20 more', '₹174 more', 'Cheapest']);
+    expect(m.cards.map((c) => c.tag)).toEqual(['All items', 'All items', 'Best price']);
+    expect(m.saving_paise).toBe(0);
   });
 
-  it('compares savings only between apps missing the same number of items', async () => {
+  it('says what the picked app doesn’t have', async () => {
     const q = await quotesFor(REFERENCE_LIST);
-    const m = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: q, selected: 'zepto', budget_paise: 540000, firstLoadDone: true });
-    // Zepto lacks sarson, so Instamart "has it all": no "Save ₹X" against a different list.
-    expect(m.head).toBe('Instamart has it all');
+    const m = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: q, selected: 'zepto', budget_paise: 540000, people: 3, firstLoadDone: true });
     expect(m.sub).toBe('Zepto doesn’t have sarson.');
-    expect(m.better).toBeNull();
+    expect(m.cards.map((c) => c.tag)).toEqual(['Best price', 'All items', '1 missing']);
+    expect([m.saving_paise, m.saving_vs]).toEqual([0, null]);
+  });
+
+  it('says nothing about money within the budget, and warns once over it', async () => {
+    const q = await quotesFor(REFERENCE_LIST);
+    const at = (budget_paise: number) => screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: q, selected: 'swiggy', budget_paise, people: 3, firstLoadDone: true });
+    const week = at(540000).me!.week;
+    expect(at(week).over).toBe('');
+    expect(at(week - 100).over).toBe('A little over your weekly budget');
+    expect(at(Math.floor(week / 1.2)).over).toBe('Over your weekly budget');
+    expect(JSON.stringify({ ...at(week - 100), me: null })).not.toContain('₹');
   });
 
   it('takes veg out for the sabziwala and puts it back as it was', async () => {
@@ -190,22 +198,22 @@ describe('comparing apps (the design list and prices)', () => {
   it('shows the empty message and disables the order button when nothing is ticked', async () => {
     const q = await quotesFor(REFERENCE_LIST);
     const picks: Picks = { ...NO_PICKS, off: Object.fromEntries(REFERENCE_LIST.items.map((i) => [i.id, true as const])) };
-    const m = screenModel({ list: REFERENCE_LIST, picks, stores: STORES, quotes: q, selected: 'swiggy', budget_paise: 540000, firstLoadDone: true });
-    expect(m.empty).toBe(true);
+    const m = screenModel({ list: REFERENCE_LIST, picks, stores: STORES, quotes: q, selected: 'swiggy', budget_paise: 540000, people: 3, firstLoadDone: true });
     expect(m.head).toBe('Nothing to buy');
     expect(m.canOrder).toBe(false);
-    expect(m.total).toBe(0);
+    expect(m.me!.total).toBe(0);
     expect(m.cards.map((c) => c.tag)).toEqual(['14 min', '11 min', '9 min']);
   });
 
   it('keeps working when one app fails, and offers a retry when all do', async () => {
     const one = await quotesFor(REFERENCE_LIST, ['blinkit']);
-    const m = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: one, selected: 'swiggy', budget_paise: 540000, firstLoadDone: true });
+    const m = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: one, selected: 'swiggy', budget_paise: 540000, people: 3, firstLoadDone: true });
     expect(m.cards.find((c) => c.id === 'blinkit')!.tag).toBe('Couldn’t check');
-    expect(m.head).toBe('Instamart is cheapest');
+    expect(m.head).toBe('Your groceries are ready');
+    expect(m.sub).toBe('Couldn’t check Blinkit. Tap a card to try again.');
     expect(m.canOrder).toBe(true);
     const all = await quotesFor(REFERENCE_LIST, [...ALL_STORES]);
-    const n = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: all, selected: null, budget_paise: 540000, firstLoadDone: false });
+    const n = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES, quotes: all, selected: null, budget_paise: 540000, people: 3, firstLoadDone: false });
     expect(n.head).toBe('Couldn’t check prices');
     expect(n.orderText).toBe('Try again');
     expect(n.canOrder).toBe(true);
@@ -213,22 +221,20 @@ describe('comparing apps (the design list and prices)', () => {
 
   it('works with one or two apps', async () => {
     const q = await quotesFor(REFERENCE_LIST);
-    const solo = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES.slice(0, 1), quotes: new Map([['swiggy', q.get('swiggy')!]]), selected: null, budget_paise: 540000, firstLoadDone: false });
-    expect(solo.head).toBe('Your list on Instamart');
+    const solo = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES.slice(0, 1), quotes: new Map([['swiggy', q.get('swiggy')!]]), selected: null, budget_paise: 540000, people: 3, firstLoadDone: false });
+    expect(solo.head).toBe('Your groceries are ready');
     expect(solo.cards).toHaveLength(1);
     expect(solo.cards[0]!.cheap).toBe(false);
-    const two = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES.slice(0, 2), quotes: new Map([['swiggy', q.get('swiggy')!], ['blinkit', q.get('blinkit')!]]), selected: 'swiggy', budget_paise: 540000, firstLoadDone: true });
-    expect(two.sub).toBe('You save ₹206 compared with Blinkit. Same list, fees included.');
+    const two = screenModel({ list: REFERENCE_LIST, picks: NO_PICKS, stores: STORES.slice(0, 2), quotes: new Map([['swiggy', q.get('swiggy')!], ['blinkit', q.get('blinkit')!]]), selected: 'swiggy', budget_paise: 540000, people: 3, firstLoadDone: true });
+    expect(two.cards.map((c) => c.tag)).toEqual(['Best price', 'All items']);
   });
 
-  it('highlights the cheapest price in the open row, unless every app charges the same', async () => {
+  it('says on the row what the picked app doesn’t sell', async () => {
     const q = await quotesFor(REFERENCE_LIST);
     const potato = rowModel(REFERENCE_LIST.items.find((i) => i.id === 'ref:potato')!, NO_PICKS, STORES, q, 'swiggy');
-    expect(potato.across.map((a) => [a.price, a.cheapest])).toEqual([['₹94', false], ['₹99', false], ['₹78', true]]);
-    const milk = rowModel(REFERENCE_LIST.items.find((i) => i.id === 'ref:milk')!, NO_PICKS, STORES, q, 'swiggy');
-    expect(milk.across.some((a) => a.cheapest)).toBe(false);
+    expect([potato.missing, potato.meta]).toEqual([false, '3 kg']);
     const sarson = rowModel(REFERENCE_LIST.items.find((i) => i.id === 'ref:sarson')!, NO_PICKS, STORES, q, 'zepto');
-    expect([sarson.price, sarson.meta]).toEqual(['Missing', 'Not on Zepto']);
+    expect([sarson.missing, sarson.meta]).toEqual([true, 'Not on Zepto']);
   });
 });
 
@@ -310,7 +316,7 @@ describe('opened from home after buying', () => {
   const all = Object.fromEntries(list.items.map((i) => [i.id, i.packs]));
 
   it('everything bought: nothing left to order', () => {
-    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: all, sent: {} }, baseline: null }).list;
+    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: all, sent: {} }, baseline: null, days: week.week.days }).list;
     expect(after.items.every((i) => i.have)).toBe(true);
     expect(inCart(after, NO_PICKS)).toEqual([]);
     expect(allBought(after, NO_PICKS)).toBe(true);
@@ -323,16 +329,64 @@ describe('opened from home after buying', () => {
     const some = { ...all };
     delete some.potato;
     delete some.onion;
-    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: some, sent: {} }, baseline: null }).list;
+    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: some, sent: {} }, baseline: null, days: week.week.days }).list;
     expect(allBought(after, NO_PICKS)).toBe(false);
     expect(inCart(after, NO_PICKS).map((i) => i.id).sort()).toEqual(['onion', 'potato']);
     const q = await quotesFor(after);
-    const m = screenModel({ list: after, picks: NO_PICKS, stores: STORES, quotes: q, selected: null, budget_paise: 540000, firstLoadDone: true });
+    const m = screenModel({ list: after, picks: NO_PICKS, stores: STORES, quotes: q, selected: null, budget_paise: 540000, people: 3, firstLoadDone: true });
     expect(m.canOrder).toBe(true);
     expect(m.me!.count).toBe(2);
   });
 
   it('nothing bought yet is not "all bought"', () => {
     expect(allBought(list, NO_PICKS)).toBe(false);
+  });
+});
+
+describe('live prices', () => {
+  const swiggy = [{ id: 'swiggy' as const, name: 'Instamart' }];
+  const soon = [{ id: 'blinkit' as const, name: 'Blinkit' }, { id: 'zepto' as const, name: 'Zepto' }];
+  const [first, second] = list.items as [GroceryList['items'][number], GroceryList['items'][number]];
+  const quote: StoreQuote = {
+    store: 'swiggy', checked_at: '2026-12-24T10:00:00Z', delivery_mins: 12,
+    prices: Object.fromEntries(list.items.filter((i) => i !== second).map((i) => [i.id, 5000])),
+    lines: Object.fromEntries(list.items.filter((i) => i !== second).map((i) => [i.id, { spin_id: 's', sku_id: 'k', name: 'The product', pack: '500 g', count: 2 }])),
+    unavailable: [second.id],
+    fees: { handling_paise: 0, delivery_paise: 0, free_delivery_from_paise: 0 },
+  };
+  const model = (q: QuoteState, picks: Picks = NO_PICKS) =>
+    screenModel({ list, picks, stores: swiggy, soon, quotes: new Map([['swiggy', q]]), selected: null, budget_paise: 10_000_000, people: 3, firstLoadDone: true });
+
+  it('shows no amount until the app is connected, and the button connects it', () => {
+    const m = model({ status: 'connect' });
+    expect([m.does, m.canOrder, m.total]).toEqual(['connect', true, '']);
+    expect(m.cards.every((c) => c.price === '')).toBe(true);
+    expect(model({ status: 'address', addresses: [] }).does).toBe('address');
+    expect(model({ status: 'error' }).does).toBe('retry');
+  });
+
+  it('adds up what Instamart has, and leaves the other apps empty', () => {
+    const m = model({ status: 'ok', quote });
+    expect(m.does).toBe('order');
+    expect(m.total).toBe(m.cards[0]!.price);
+    expect(m.me!.goods).toBe((list.items.length - 1) * 5000);
+    expect(m.cards.slice(1).map((c) => [c.status, c.price, c.cheap])).toEqual([['soon', '', false], ['soon', '', false]]);
+    expect(model({ status: 'ok', quote }, { ...NO_PICKS, off: { [first.id]: true } }).me!.goods).toBe((list.items.length - 2) * 5000);
+  });
+
+  it('names the product on each row, with its price for the amount asked for', () => {
+    const q = new Map<StoreId, QuoteState>([['swiggy', { status: 'ok', quote }]]);
+    const row = rowModel(first, { ...NO_PICKS, qty: { [first.id]: 2 } }, swiggy, q, 'swiggy');
+    expect(row.price).toBe('₹100');
+    expect(row.meta).toContain('The product');
+    expect(row.meta).toContain('4');
+    expect(rowModel(second, NO_PICKS, swiggy, q, 'swiggy')).toMatchObject({ price: '', missing: true });
+  });
+
+  it('never shows a sample price', async () => {
+    const q = await quotesFor(list);
+    const m = screenModel({ list, picks: NO_PICKS, stores: STORES, quotes: q, selected: null, budget_paise: 10_000_000, people: 3, firstLoadDone: true });
+    expect([m.total, ...m.cards.map((c) => c.price)]).toEqual(['', '', '', '']);
+    expect(rowModel(first, NO_PICKS, STORES, q, 'swiggy').price).toBe('');
   });
 });

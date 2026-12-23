@@ -1,13 +1,10 @@
-import { formatPaise } from '@/i18n';
 import { gt } from '@/i18n/groceries';
 import type { GroceryItem } from '../types';
 
 /** Oil, salt, masalas: the week uses them, but they start unticked. Tapping one adds it to the cart. */
-export function BasicsCard({ basics, on, priceOf, onToggle }: {
+export function BasicsCard({ basics, on, onToggle }: {
   basics: readonly GroceryItem[];
   on: (id: string) => boolean;
-  /** At the selected app, paise; null when not known. */
-  priceOf: (id: string) => number | null;
   onToggle: (id: string) => void;
 }) {
   if (!basics.length) return null;
@@ -18,7 +15,6 @@ export function BasicsCard({ basics, on, priceOf, onToggle }: {
       <div className="mt-[14px] flex flex-wrap gap-[7px]">
         {basics.map((b) => {
           const ticked = on(b.id);
-          const price = priceOf(b.id);
           return (
             <button
               key={b.id}
@@ -29,7 +25,6 @@ export function BasicsCard({ basics, on, priceOf, onToggle }: {
               style={{ background: ticked ? 'var(--color-ink)' : 'var(--color-card)', color: ticked ? 'var(--color-paper)' : 'var(--color-ink)' }}
             >
               {b.name}
-              {ticked && price !== null ? ` ${formatPaise(price)}` : ''}
             </button>
           );
         })}

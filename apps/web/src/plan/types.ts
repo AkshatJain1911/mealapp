@@ -1,4 +1,4 @@
-import type { Diet, Household, Meal, MealSlot, Theme, Week } from '@mealapp/core';
+import type { Diet, Household, Meal, MealSlot, Theme, Week, Weekday } from '@mealapp/core';
 
 export type { Diet, MealSlot, Theme, Week };
 
@@ -75,6 +75,11 @@ export interface PlanState {
   never: Readonly<Record<string, true>>;
   /** How many shuffles so far; varies what the next shuffle picks. */
   spins: number;
+  /**
+   * Meals whose time had passed when the week was planned, by day: shown faded so the week is whole
+   * (wholeWeek), and never in `week`, so they are not bought, cooked or counted.
+   */
+  gone?: Readonly<Record<number, Week['days'][number]['meals']>>;
 }
 
 export type PlanHousehold = Pick<Household, 'members' | 'diet' | 'budget_per_person_weekly_paise'>;
@@ -189,8 +194,11 @@ export interface ChangeResult {
  * Every function is pure: state in, state out.
  */
 export interface PlanSource {
-  /** Plans the week starting on a Monday, leaving out dishes on the "never" list. */
-  makePlan(household: Household, weekOf: string, never?: PlanState['never']): PlanState;
+  /**
+   * Plans the 7 days from `weekOf` (any weekday), leaving out dishes on the "never" list. `away`: weekdays
+   * expected to be eaten out; planned too, but the week's meat, fish and paneer go to the other days.
+   */
+  makePlan(household: Household, weekOf: string, never?: PlanState['never'], away?: readonly Weekday[]): PlanState;
   /** Whether a plan read from storage can still be shown. */
   isUsable(state: PlanState): boolean;
   /** Any dish a plan can hold, including ones only a household's own pick puts there ("Want something specific?"). */

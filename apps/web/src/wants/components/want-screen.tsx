@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { Plate } from '@/home/components/plate';
-import { formatPaise } from '@/i18n';
 import { WEEKDAYS_EN } from '@/i18n/plan';
 import { wt } from '@/i18n/want';
 import { useMoment } from '@/clock/use-moment';
@@ -17,12 +16,14 @@ import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
 import type { PlanDish } from '@/plan/types';
 import { useMounted } from '@/plan/use-mounted';
+import { budgetLevel, budgetText } from '@/plan/view';
+import { placeIn } from '@/plan/week';
 import { appStore } from '@/store/app-store';
-import type { AppDoc, WayKey, Who } from '@/store/doc';
+import { planOf, type AppDoc, type WayKey, type Who } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
-import { applyWay, extraCost, matchWant, wayRows, type Now, type WayRow } from '../apply';
+import { applyWay, matchWant, wayRows, type Now, type WayRow } from '../apply';
 import { FOODS, WAYS, type FoodKey } from '../placeholder';
-import { applyWhen, dishCost, dishMeta, whenOptions, whenToast, type WhenOption } from '../view';
+import { applyWhen, dishMeta, whenOptions, whenToast, type WhenOption } from '../view';
 
 /** Who this week is planned for: the plan's household, or the onboarding answers before there is a plan. */
 const householdOf = (doc: AppDoc) => doc.week.plan?.household ?? currentHousehold();
@@ -71,9 +72,7 @@ function Want() {
     isFood(food) ? { kind: 'food', key: food } : isWay(way) ? { kind: 'way', key: way } : { kind: 'pick' };
 
   if (!doc || !moment) return null;
-  const plan = doc.week.plan;
-  const dayIdx = plan ? plan.week.days.findIndex((d) => d.date === moment.iso) : -1;
-  const now: Now = { day: dayIdx >= 0 ? dayIdx : moment.weekday, minutes: moment.minutes };
+  const now: Now = placeIn(doc.week.week_of, moment);
 
   const open = (href: string) => {
     depth.current += 1;
@@ -224,7 +223,6 @@ function FoodResult({ doc, now, food, onBack, onFinish }: {
   const [dish, setDish] = useState<PlanDish | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const dishes = useMemo(() => f.dishes.map((id) => planSource.dish(id)).filter((d): d is PlanDish => !!d), [f]);
-  const costs = useMemo(() => new Map(dishes.map((d) => [d.id, dishCost(doc, now, d.id, who)])), [dishes, doc, now.day, now.minutes, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const options = useMemo(() => (dish ? whenOptions(doc, now, dish.id, who) : []), [dish, doc, now.day, now.minutes, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const household = householdOf(doc);
   const vegNote = f.nonveg && household.diet === 'veg' ? wt('veg.note', { food: low(f.label) }) : '';
@@ -258,7 +256,6 @@ function FoodResult({ doc, now, food, onBack, onFinish }: {
                 <span className="min-w-0 flex-1 basis-0">
                   <span className="block text-[19px] leading-[1.2] font-extrabold tracking-[-0.6px]">{d.name}</span>
                   <span className="mt-[3px] block text-[14px] leading-[1.35] font-medium text-[#5A5A50]">{dishMeta(d)}</span>
-                  <span className="mt-[3px] block text-[14px] text-[#2C5233]">{costs.get(d.id)}</span>
                 </span>
               </button>
             ))}
@@ -321,7 +318,11 @@ function WayResult({ doc, now, way, onBack, onFinish }: {
   const choices = rows.filter((r) => r.kind === 'choice');
   const kept = changes.filter((r) => !dropped.includes(r.id));
   const args = { key: way, who, span, dropped, now: from, day: vrat ? day : null };
-  const extra = useMemo(() => (kept.length ? extraCost(doc, applyWay(doc, args)) : 0), [doc, who, span, dropped, day, rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Money is mentioned only when the changed week goes over the budget.
+  const over = useMemo(() => {
+    const next = kept.length ? planOf(applyWay(doc, args)) : null;
+    return next ? budgetText(budgetLevel(next)) : '';
+  }, [doc, who, span, dropped, day, rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const ready = !vrat || day !== null;
   const canApply = ready && (kept.length > 0 || choices.length > 0 || span === 'always');
   const applyText = !ready ? wt('vrat.day')
@@ -392,16 +393,13 @@ function WayResult({ doc, now, way, onBack, onFinish }: {
           </>
         )}
       </Scroll>
-      <div className="box-border flex shrink-0 items-center justify-between gap-3 rounded-t-[30px] bg-white pt-[14px] pr-4 pl-[22px]" style={{ minHeight: 96, paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
-        <div>
-          <div className="text-[20px] font-extrabold tracking-[-0.7px]">{extra > 0 ? wt('bar.more', { amount: formatPaise(extra) }) : wt('bar.none')}</div>
-          <div className="mt-[2px] text-[13px] text-[#5A5A50]">{wt('bar.on')}</div>
-        </div>
+      <div className="box-border shrink-0 rounded-t-[30px] bg-white px-4 pt-[14px]" style={{ paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
+        {over && <p role="status" className="mx-[6px] mt-0 mb-[10px] text-[14px] leading-[1.3] font-bold text-warn">{over}</p>}
         <button
           type="button"
           onClick={apply}
           disabled={!canApply}
-          className="h-[58px] shrink-0 rounded-[29px] border-0 px-6 text-[16px] font-bold text-[#EFEDE7]"
+          className="h-[58px] w-full rounded-[29px] border-0 px-6 text-[16px] font-bold text-[#EFEDE7]"
           style={{ background: canApply ? '#14140F' : '#8A887C' }}
         >
           {applyText}

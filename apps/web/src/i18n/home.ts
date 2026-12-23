@@ -41,21 +41,18 @@ const en = {
 
   // Tasks
   'task.need.title': 'Get {n} for {dish}',
-  'task.need.sub': '{items}, about {cost}',
   'task.need.order': 'Order now',
   'task.need.add': 'Add to list',
   'task.need.have': 'I have them',
   'task.order.title': '{n} items to get for this week',
-  'task.order.sub': '{total} on {store}, the cheapest today',
-  'task.order.sub_sample': '{total} on {store}, the cheapest today (sample prices)', // CHANGED: prices are mock
-  'task.order.checking': 'Checking prices…', // NEW
+  'task.order.sub': 'Fill your Instamart cart in one tap.',
   'task.order.yes': 'See groceries',
   'task.order.no': 'I have everything',
   'task.asked.title': 'Did your order go through?',
-  'task.asked.sub': '{store}, {n} items, {total}',
+  'task.asked.sub': '{store}, {items}',
   'task.asked.yes': 'Yes, it did',
   'task.asked.no': 'Not yet',
-  'task.asked.sub_extra': '{store}: {items}, {total}', // NEW: a later order, asked about for its own items only
+  'task.asked.sub_extra': '{store}: {items}', // NEW: a later order, asked about for its own items only
   'task.extra.title.one': '1 new item to buy',
   'task.extra.title.other': '{n} new items to buy',
   'task.extra.sub': 'You changed your week: {dishes}',
@@ -65,7 +62,7 @@ const en = {
   'doors.new_one': '1 new item to get',
   'doors.new_other': '{n} new items to get',
   'task.missing.title': '{item} was out of stock',
-  'task.missing.sub': 'You need it for {when} {dish}. {cost} for {pack}',
+  'task.missing.sub': 'You need it for {when} {dish}',
   'task.missing.when.dinner': 'tonight’s',
   'task.missing.when.lunch': 'today’s lunch,',
   'task.missing.when.breakfast': 'breakfast,',
@@ -81,8 +78,8 @@ const en = {
   'task.soak.sub': 'It’s for tomorrow’s {meals}',
   'task.soak.yes': 'Done, it’s soaking',
   'task.soak.no': 'Later',
-  'task.plan.title': 'Plan the rest of this week?',
-  'task.plan.sub': 'It starts from tomorrow. Takes a few seconds.',
+  'task.plan.title': 'Plan your week?',
+  'task.plan.sub': 'It takes a few seconds.',
   'task.plan.yes': 'See the plan',
   'task.plan.no': 'Later',
 
@@ -102,7 +99,7 @@ const en = {
   'group.basics': 'Made with basics',
   'group.basics.note': 'Things most kitchens already have.',
   'group.new': 'Something new',
-  'group.new.note': 'Needs a few things. Prices are estimates.', // CHANGED: seed prices are estimates
+  'group.new.note': 'Needs a few things.',
   'group.none': 'Nothing like that right now',
   'group.none.note': 'Try another mood, or tap Anything.',
   'row.to_buy': '{mins} min, {n} to buy',
@@ -157,13 +154,19 @@ const en = {
   'week.sunday.text': 'Planned for your household. You can change any of it before you order.', // the real planner since the merge with main
   'week.sunday.go': 'Look at next week',
   'week.sunday.alt': 'Remind me this evening',
-  'week.noplan.title': 'Plan the rest of this week',
-  'week.noplan.text': 'It starts from today, so you’re not behind.',
+  'week.noplan.title': 'Plan your week',
+  'week.noplan.text': 'From today to Sunday, so you’re not behind.',
+  'week.noplan.next': 'Monday to Sunday, ready before the week starts.',
+  'week.ahead.title': 'Your week starts {day}',
+  'week.ahead.tomorrow': 'tomorrow',
+  'week.ahead.on': 'on Monday',
+  'week.ahead.text': 'It’s all planned. You can still change any of it.',
+  'week.ahead.go': 'See your week',
   'week.noplan.go': 'See the plan',
   'week.noplan.alt': 'Just help me with tonight',
   'week.you_choose': 'You choose',
   'next.title': 'Next week',
-  'next.line': 'You can change it from Monday.',
+  'next.line': 'You can change it from {day}.',
   'next.back': 'Back to home',
 
   // Recipe sheet

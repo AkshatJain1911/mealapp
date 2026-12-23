@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { pt, type PlanKey } from '@/i18n/plan';
 import { planSource as src } from '../source';
 import type { PlanState, SwapSlot } from '../types';
-import { formatPaise } from '@/i18n';
-import { buyMeta, filterAlternatives, formatDelta, optionMeta, swapHeader, visibleFilters, type BuyNeeds, type Filter } from '../view';
+import { dishFacts } from '../nutrition';
+import { budgetLevel, buyMeta, filterAlternatives, optionMeta, swapHeader, visibleFilters, type BuyNeeds, type Filter } from '../view';
 import { MiniPlate } from './mini-plate';
 import { CloseButton, Sheet } from './sheet';
 
@@ -41,6 +41,7 @@ export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor,
   const current = src.currentDish(plan, day, slot);
   const buy = useMemo(() => (buyFor ? buyFor(alts.map((a) => a.dish.id)) : null), [buyFor, alts]);
   const header = swapHeader(plan, day, slot, !!buy);
+  const over = useMemo(() => budgetLevel(plan) !== 'ok', [plan]);
   const list = useRef<HTMLDivElement>(null);
   const blurTimer = useRef(0);
   const [searching, setSearching] = useState(false);
@@ -52,7 +53,7 @@ export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor,
   }, [query, filter]);
 
   if (!current || !header) return null;
-  const filters = visibleFilters(alts, current, filter, buy);
+  const filters = visibleFilters(alts, current, filter, buy, over);
   const options = filterAlternatives(alts, current, filter, query, buy);
 
   return (
@@ -114,17 +115,8 @@ export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor,
                   <MiniPlate dish={o.dish} size={56} />
                   <span className="min-w-0 flex-1 basis-0">
                     <span className="block text-[17px] leading-[1.25] font-bold tracking-[-0.4px]">{o.dish.name}</span>
-                    <span className="mt-[2px] block text-[13px] text-muted">{buy ? buyMeta(o.dish, buy.get(o.dish.id)) : optionMeta(o.dish)}</span>
+                    <span className="mt-[2px] block text-[13px] text-muted">{buy ? buyMeta(o.dish, buy.get(o.dish.id)) : optionMeta(o.dish, dishFacts(o.dish.id)?.kcal)}</span>
                   </span>
-                  {buy ? (
-                    (buy.get(o.dish.id)?.items.length ?? 0) > 0 && (
-                      <span className="shrink-0 text-[14px] font-bold text-muted">{pt('swap.buy', { amount: formatPaise(buy.get(o.dish.id)!.cost_paise) })}</span>
-                    )
-                  ) : (
-                    <span className="shrink-0 text-[14px] font-bold" style={{ color: o.delta_paise < 0 ? 'var(--color-good)' : 'var(--color-muted)' }}>
-                      {formatDelta(o.delta_paise)}
-                    </span>
-                  )}
                 </button>
               ))}
               {options.length === 0 && <p className="mx-[6px] my-5 text-[15px] leading-[1.5] text-muted">{pt('swap.empty')}</p>}

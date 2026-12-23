@@ -78,6 +78,11 @@ food spend goes outside the home. **All budget framing compares against delivery
 This affects product, not just marketing: the spend dashboard must show delivery and groceries
 side by side, because that contrast is the product's argument.
 
+**No prices on the plan, no money saved anywhere** (founder decision, Dec 2026): the budget was given at setup, so the plan
+says nothing about money unless the week goes over it, and then only a slight warning, without amounts. The one place with
+prices is the groceries page, and only an app's **live** prices: each row, and the total. No live price, no amount. Savings
+are still recorded but shown nowhere, which puts the dashboard above on hold.
+
 ### 5. Staples monthly, perishables weekly.
 
 42% of metro grocery spend is a monthly stock-up (12-15 items, ₹3,000-4,000); 28% is a weekly refill.
@@ -103,6 +108,8 @@ assume a single eater.
 
 - **Nutrition tracking, macros, calorie counting.** HealthifyMe owns this with 10M+ installs and
   already runs our positioning. Protein preference as a *planning input* is fine; a nutrition product is not.
+  A plate's page shows its calories, protein and minutes, to choose one dish over another (founder decision, Dec 2026).
+  They are estimates for one adult (`packages/data/src/calories.ts`), never added up over a day, tracked or set against a goal.
 - **Recipe import from Instagram/TikTok reels.** Different product, already shipped by others.
 - **Native mobile app.** See decision 1.
 - **iOS-first anything.** 87.5% of Indian installs are Android. Mobile web must work well on a
@@ -146,6 +153,21 @@ The cheapest-cart feature is `quote()` across all providers in parallel, then ra
 is a headline feature, not a detail — it is the thing nobody else does.
 
 ### Swiggy MCP integration
+
+**Built for Instamart (Dec 2026)**: live prices and a filled cart. The adapter is `packages/providers/src/swiggy/`, the server
+side `apps/web/src/server/swiggy-session.ts` and `app/api/swiggy/*`, the client `groceries/store/instamart.ts`.
+
+- The user signs in on Swiggy's own page (OAuth with PKCE, phone + OTP). The tokens live only in that browser's httpOnly
+  cookies, sent only to `/api/swiggy`; nothing is stored on our side or logged. A developer's own Claude or Cursor connection
+  to Swiggy can't be reused by the app.
+- **Works only at `http://localhost:3000` until Swiggy approves the app**: it refuses any other http address, a phone on the same
+  Wi-Fi included. Once an https address is approved, set `SWIGGY_REDIRECT_URI`. `SWIGGY_MCP_URL` points the app at a stand-in.
+- **`checkout` is never called.** "Order on Instamart" fills the cart, keeps what the user already had in it, and opens
+  Instamart, where they pay. No cart deep link is documented, so it opens Instamart itself. Minimum order ₹99.
+- `match.ts` picks the cheapest sensible packs that cover the need, by words in the product name. **The word lists are written
+  from general knowledge and have not been checked against real Instamart results.**
+- Blinkit and Zepto show as "Coming soon", with no prices. The mock stores run only in tests and with `?stores=`, `?sim=` or
+  `?list=reference`.
 
 - Endpoints: `mcp.swiggy.com/im` (Instamart), `/food`, `/dineout`
 - Developer programme: `mcp.swiggy.com/builders`
@@ -265,13 +287,21 @@ Week      week_of (Monday, IST), days: Day[7]
   that sabzi on roti, or the leftovers night (which eats it). Not applied to rice-led households,
   where poriyal or thoran with sambar-rice is the meal itself.
 - Lunch and dinner are linked by these rules, so the planner builds whole days, never lone meals.
+- **The first look at a week** (`first-week-screen.tsx`, founder-approved mockup, Dec 2026) is what the user sees when setup
+  has planned it, before groceries: "Your week is done", seven plates, always Monday to Sunday, one meal at a time (Breakfast / Lunch / Dinner), one
+  button to accept. The user's work is over at that point; anything more on it is a regression. Drag a plate to trade
+  days, tap one for its page (change the dish, or eat out).
+  Each plate is labelled "Today", then weekday and date ("Fri 25"), Joined part-way,
+  the days already gone still show their dishes, faded and locked (`PlanState.gone`, to look at only: never bought, cooked or counted). No Undo, no prices. The evening snack is planned and bought but has no
+  tab. The detailed "Your week" is for after setup. **In a household's first plan ever, all of Sunday is eating out**
+  (`start-week.ts`); later weeks don't assume it. "Eating out" is offered only on a plate's own page.
 - **The web plan (`/plan`) runs this planner** (Dec 2026, `apps/web/src/plan/planner-source.ts`): the week comes from the onboarding
   answers, swaps are held to `validateDay()` and re-costed as one shopping list, and changed answers plan the week again.
 - How often rice appears depends on the household's cereal regime (see Consumption model). It is a
   weighting with a weekly target, never an exclusion.
 
 ```
-Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slots[] (subset of
+Household   id, wa_number, cook_wa_number?, away_days?: weekday[] (days expected to be eaten out), members: (large|medium|small)[], slots[] (subset of
             breakfast|lunch|dinner|snack, chosen once at setup), budget_per_person_weekly_paise, diet,
             veg_days?, cuisines: (north|south|east|west)[], kitchens?: Kitchen[], food_region?, home_state?,
             themes?: { weekday: theme | null }, leftovers_day?: weekday | null
@@ -698,7 +728,10 @@ Open:
 - **All money in paise, as integers.** Never floats. Format at the edge only.
 - **All seed prices labelled as estimates in the UI.** They are not live until a provider quote
   returns. Never show an estimated price as if it were real.
-- Dates and weeks in IST. Week starts Monday.
+- Dates and weeks in IST. **Weeks run Monday to Sunday** (founder decision, Dec 2026, after trying weeks that started on
+  sign-up day: a Thursday-first order read as jumbled). Join on Thursday and the first plan is Thursday to Sunday; the next
+  starts on Monday. With only the weekend left (from Friday 21:30), the coming week is planned instead, and home says when it
+  starts. Days already gone count as away, so paneer or meat falls on a day still to come (`plan/week.ts`, `plan/start-week.ts`).
 - User-facing strings go through an i18n layer from day one. The app is shown in the language picked in
   the intro: English, Hindi, Tamil, Telugu, Bengali, Marathi, Kannada or Gujarati. A new string needs all
   eight (typecheck enforces it for `apps/web/src/i18n/*.ts`; the intro's `first-run/` files fall back to

@@ -17,14 +17,14 @@
  * baseline), so extra packs the user chose to buy aren't called spare either.
  */
 import { isBasic, spoils } from '@/home/dishes';
+import { weekdayOfIso } from '@/clock/clock';
 import { WEEKDAYS_EN } from '@/i18n/plan';
 import type { PlanState } from '@/plan/types';
 import type { Baseline, Order } from '@/store/doc';
 import { CATALOGUE, usesText, type Use } from './build-list';
 import { displayOf, packLabels } from './catalog';
-import { cheapest, isOn, storeSum, type Picks, type QuoteState, type StoreSum } from './compare';
+import { isOn, type Picks } from './compare';
 import { joinAnd, low } from './text';
-import type { StoreId } from './store/types';
 import type { GroceryItem, GroceryList } from './types';
 
 export type Mode = 'before' | 'after';
@@ -105,19 +105,18 @@ export function baselineOf(need: GroceryList, plan: PlanState, addons: readonly 
   return { packs, dishes: mealDishes(plan, addons) };
 }
 
-const dayNames = (n: number) => Array.from({ length: n }, (_, i) => WEEKDAYS_EN[i % 7]!);
+const dayNames = (days: PlanState['week']['days']) => days.map((d) => WEEKDAYS_EN[weekdayOfIso(d.date)]!);
 
 /** "gajar matar on Monday": only the uses a change added (dishes not in that meal at the baseline). */
-function forText(item: GroceryItem, baseline: Baseline | null, days: number): string {
+function forText(item: GroceryItem, baseline: Baseline | null, days: PlanState['week']['days']): string {
   const uses = item.useList ?? [];
   const fresh = baseline ? uses.filter((u: Use) => u.kind === 'dish' && u.slots.some((s) => !(baseline.dishes[`${u.day}:${s}`] ?? []).includes(u.id))) : uses;
   return fresh.length ? usesText(fresh, dayNames(days), CATALOGUE) : item.uses;
 }
 
-/** The comparison. `need` is buildGroceryList's full list for the plan. */
-export function compareNeeds(args: { need: GroceryList; covered: Covered; baseline: Baseline | null; days?: number }): Comparison {
-  const { need, covered, baseline } = args;
-  const days = args.days ?? 7;
+/** The comparison. `need` is buildGroceryList's full list for the plan, and `days` that plan's days. */
+export function compareNeeds(args: { need: GroceryList; covered: Covered; baseline: Baseline | null; days: PlanState['week']['days'] }): Comparison {
+  const { need, covered, baseline, days } = args;
   const mode: Mode = covered.status === 'none' ? 'before' : 'after';
 
   if (mode === 'before') {
@@ -183,18 +182,6 @@ export const namesText = (xs: readonly { name: string }[]): string => joinAnd(xs
 
 /** Estimated cost of items at their seed pack price, paise. An ESTIMATE. */
 export const seedCost = (items: readonly GroceryItem[]): number => items.reduce((n, i) => n + (i.seed_pack_paise ?? 0) * i.packs, 0);
-
-/** The cheapest app for these items (fewest missing, then lowest total with fees), or null until every app has answered. */
-export function bestOffer(quotes: ReadonlyMap<StoreId, QuoteState>, cart: readonly GroceryItem[], picks: Picks, order: readonly StoreId[]): { store: StoreId; sum: StoreSum } | null {
-  if (!cart.length || order.some((id) => (quotes.get(id)?.status ?? 'loading') === 'loading')) return null;
-  const sums = new Map<StoreId, StoreSum>();
-  for (const id of order) {
-    const q = quotes.get(id);
-    if (q?.status === 'ok') sums.set(id, storeSum(q.quote, cart, picks));
-  }
-  const best = cheapest(sums, order);
-  return best ? { store: best, sum: sums.get(best)! } : null;
-}
 
 /** Ticked items still to buy. */
 export const cartOf = (c: Comparison, picks: Picks): GroceryItem[] => c.toBuy.filter((i) => isOn(picks, i));

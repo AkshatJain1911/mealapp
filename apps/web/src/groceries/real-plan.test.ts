@@ -55,11 +55,11 @@ describe('the list for the real planner’s weeks', () => {
     const l = buildGroceryList(state, state.household);
     const m = screenModel({
       list: l, picks: NO_PICKS, stores: [{ id: 'swiggy', name: 'Instamart' }], quotes: new Map([['swiggy', { status: 'ok', quote: seedQuote(l) }]]),
-      selected: 'swiggy', budget_paise: 175000, firstLoadDone: true,
+      selected: 'swiggy', budget_paise: 175000, people: 1, firstLoadDone: true,
     });
-    expect(m.total).toBeGreaterThan(175000); // whole bags of atta, rice and dal
-    expect(m.share).toMatch(/^₹[\d,]+ is for this week$/);
-    expect(m.calm).toMatch(/under budget$/);
+    expect(m.me!.total).toBeGreaterThan(175000); // whole bags of atta, rice and dal
+    expect(m.me!.week).toBeLessThan(175000);
+    expect(m.over).toBe('');
   });
 
   it('counts an extra bag of a staple in the total, but not in this week’s share', () => {

@@ -56,8 +56,8 @@ export interface Day {
 }
 
 export interface Week {
-  week_of: string;                               // the Monday, IST, YYYY-MM-DD
-  days: Day[];                                   // 7, Monday → Sunday
+  week_of: string;                               // its first day, IST, YYYY-MM-DD: the app plans from Monday, but any weekday works
+  days: Day[];                                   // 7, from week_of
 }
 
 /**

@@ -6,7 +6,7 @@ import { cheapest, inCart, sumsFor, type Picks, type QuoteState } from './compar
 import type { FillEvent, FillResult, StoreId } from './store/types';
 import type { GroceryList } from './types';
 
-export type Sheet = { type: 'share'; which: 'veg' | 'all' } | { type: 'cart' };
+export type Sheet = { type: 'share'; which: 'veg' | 'all' } | { type: 'cart' } | { type: 'address' };
 
 export interface CartRun {
   run: number;
@@ -18,6 +18,10 @@ export interface CartRun {
   added: readonly string[];
   ranOut: readonly string[];
   phase: 'filling' | 'ready' | 'failed';
+  /** What the app answered, once ready. */
+  result: FillResult | null;
+  /** Why it failed: the cart holds things for another address. */
+  otherAddress?: boolean;
 }
 
 export interface GroceryState {
@@ -50,7 +54,8 @@ export type Action =
   | { type: 'order'; store: StoreId; items: readonly string[] }
   | { type: 'fillItem'; run: number; event: FillEvent }
   | { type: 'fillDone'; run: number; result: FillResult }
-  | { type: 'fillFailed'; run: number }
+  | { type: 'fillFailed'; run: number; otherAddress?: boolean }
+  | { type: 'address' }
   | { type: 'quoteStart'; sig: string; store: StoreId }
   | { type: 'quote'; sig: string; store: StoreId; state: QuoteState; list: GroceryList; order: readonly StoreId[] }
   | { type: 'toast'; text: string }
@@ -100,12 +105,14 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
       return { ...s, store: a.store, firstLoadDone: true };
     case 'share':
       return { ...s, sheet: { type: 'share', which: a.which }, open: null };
+    case 'address':
+      return { ...s, sheet: { type: 'address' }, open: null, toast: null };
     case 'closeSheet':
       // Closing the cart sheet while it fills cancels the filling (the screen aborts the run).
       return { ...s, sheet: null, cart: null };
     case 'order': {
       const run = s.runSeq + 1;
-      return { ...s, sheet: { type: 'cart' }, open: null, runSeq: run, cart: { run, store: a.store, items: a.items, done: 0, added: [], ranOut: [], phase: 'filling' } };
+      return { ...s, sheet: { type: 'cart' }, open: null, runSeq: run, cart: { run, store: a.store, items: a.items, done: 0, added: [], ranOut: [], phase: 'filling', result: null } };
     }
     case 'fillItem': {
       const c = s.cart;
@@ -126,10 +133,10 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
     }
     case 'fillDone':
       if (!s.cart || s.cart.run !== a.run || a.result.cancelled) return s;
-      return { ...s, cart: { ...s.cart, phase: 'ready', done: s.cart.items.length } };
+      return { ...s, cart: { ...s.cart, phase: 'ready', done: s.cart.items.length, result: a.result } };
     case 'fillFailed':
       if (!s.cart || s.cart.run !== a.run) return s;
-      return { ...s, cart: { ...s.cart, phase: 'failed' } };
+      return { ...s, cart: { ...s.cart, phase: 'failed', ...(a.otherAddress ? { otherAddress: true } : {}) } };
     case 'quoteStart': {
       const byStore = s.quotes.sig === a.sig ? s.quotes.byStore : {};
       return { ...s, quotes: { sig: a.sig, byStore: { ...byStore, [a.store]: { status: 'loading' } } } };

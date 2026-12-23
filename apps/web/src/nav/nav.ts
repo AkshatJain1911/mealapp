@@ -39,6 +39,13 @@ function writeParents(p: Record<string, string>): void {
   }
 }
 
+/** Back from another site (Swiggy's sign-in), whose pages now lie between this one and its parent: the arrow goes straight to it. */
+export function forgetParent(): void {
+  const parents = readParents();
+  delete parents[window.location.pathname];
+  writeParents(parents);
+}
+
 /** Note that `href` is being opened on top of the page on screen (for a Link's onClick). */
 export function notePush(href: string): void {
   writeParents({ ...readParents(), [pathOf(href)]: window.location.pathname });
@@ -96,14 +103,21 @@ export function takeResumeGroceries(): boolean {
 
 export const openGroceriesStep = (router: Router): void => push(router, GROCERIES_SETUP);
 
+/** Home is on its way: touching the URL now would call that off while it loads. */
+let leaving = false;
+
 /** "Open … to pay" or "I'll order later" during setup: setup is done, and home replaces the list. */
 export function finishSetup(router: Router, also: (d: AppDoc) => AppDoc = (d) => d): void {
+  leaving = true;
   appStore.update((d) => withSetup(also(d), 'done'));
   router.replace('/');
 }
 
 /** Keep `?setup=1` on the URL during setup only (it marks history entries; see flow.ts). */
 export function tagSetupUrl(on: boolean): void {
+  const left = leaving;
+  leaving = false;
+  if (left && !on) return;
   const url = new URL(window.location.href);
   if ((url.searchParams.get('setup') === '1') === on) return;
   if (on) url.searchParams.set('setup', '1');
