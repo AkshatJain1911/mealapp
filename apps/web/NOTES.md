@@ -320,6 +320,7 @@ There is no backend: everything lives in this browser, in **one store** shared b
 - The header logo mounts full (`initialFilled`) and empties mid-move. Mounting empty made the bowls go dark at take-off.
 - The welcome screen has no header: it holds the shared thali itself, at full size, so the splash logo grows into the plate and the plate shrinks into the header on Continue.
 - Until it is touched, the welcome plate goes once round the eight languages (once per visit; none under reduced motion). Only the picture, its label and the headline change: the chosen language, Continue and the screen-reader text don't. Swiping the plate picks the next language.
+- Already set up? In development, `/?intro` (or “Play the welcome screen again” in home's dev sheet) replays the intro and keeps everything saved.
 - The Tamil headline is set smaller so it stays on one line at 320 px.
 - `Choice` sets `tabIndex={-1}` on its label, or `whileTap` makes the label a second tab stop.
 - Feature mocks are HTML, not screenshots: sharp, no image weight. Savings compares against ordering in, never groceries (decision 4), labelled "Example" (3 people, 7 dinners, ₹300 vs ₹80 a plate).

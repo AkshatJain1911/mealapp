@@ -46,6 +46,9 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
             <CloseButton onClose={onClose} />
           </div>
           <div className="wp-scroll mt-3 min-h-0 overflow-y-auto">
+            {/* A full reload on purpose: the intro starts from a fresh page. */}
+            {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
+            <button type="button" onClick={() => window.location.assign('/?intro')} className="mb-4 h-[50px] w-full rounded-[25px] border-0 bg-white px-5 text-left text-[14px] font-bold text-[#14140F]">Play the welcome screen again</button>
             <div className="text-[15px] font-bold">Day</div>
             <div className="mt-2 grid grid-cols-7 gap-1">
               {WEEKDAYS_SHORT.map((d, i) => (

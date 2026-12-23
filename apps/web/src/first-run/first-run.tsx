@@ -8,6 +8,7 @@ import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
+import { DEV } from '@/clock/clock';
 import { NameScreen } from './screens';
 import { EMPTY_PROFILE, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
 import { Thali, type BowlFill } from './thali';
@@ -60,6 +61,9 @@ export function FirstRun() {
 /** Where onboarding leads. Restarting onboarding is a dev-only button on /plan. */
 const PLAN_ROUTE = '/plan';
 
+/** Development only: `/?intro` plays the intro again for someone already set up; nothing saved is lost. */
+const replaying = () => DEV && new URLSearchParams(window.location.search).has('intro');
+
 function Flow() {
   const router = useRouter();
   const reduce = useReducedMotion() ?? false;
@@ -77,6 +81,10 @@ function Flow() {
   useIsoLayoutEffect(() => {
     const p = loadProfile();
     setProfile(p);
+    if (replaying()) {
+      setPhase('splash');
+      return;
+    }
     const entry = entryPhase(p);
     setQuick(p.completed);
     setFilled(entry === 'name' ? 1 : p.completed ? (isSetupDone() ? 3 : 2) : 0);
@@ -85,7 +93,8 @@ function Flow() {
 
   // Someone who left partway through the household questions goes back to them.
   const leaveSplash = useCallback(() => {
-    if (profile.completed && !isSetupDone()) router.replace(SETUP_URL);
+    if (replaying()) setPhase((ph) => (ph === 'splash' ? 'language' : ph));
+    else if (profile.completed && !isSetupDone()) router.replace(SETUP_URL);
     else setPhase((ph) => (ph === 'splash' ? (profile.completed ? 'home' : 'language') : ph));
   }, [profile.completed, router]);
 
@@ -116,6 +125,7 @@ function Flow() {
   const onSplash = phase === 'boot' || phase === 'splash';
 
   const continueFromLanguage = () => {
+    if (replaying()) window.history.replaceState(null, '', '/');
     saveProfile(profile);
     setFilled((n) => Math.max(n, 1));
     setPhase('features');
