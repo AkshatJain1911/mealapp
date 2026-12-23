@@ -396,6 +396,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               const cart = s.cart!;
               const added = cart.added.map((id) => byId.get(id)).filter((x) => x !== undefined);
               const saving = cart.store === model.best ? model.saving_paise : 0;
+              const vs = saving > 0 && model.saving_vs ? { saving_vs: model.saving_vs } : {};
               const send = (d: AppDoc): AppDoc => {
                 if (!added.length) return d;
                 const items = Object.fromEntries(added.map((i) => [i.id, i.packs * qtyOf(s.picks, i.id)]));
@@ -405,7 +406,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
                 const main = d.week.order.status === 'none' || (d.week.order.status === 'sent' && (d.week.order.sent?.kind ?? 'main') === 'main');
                 const cartIds = new Set(inCart(list, s.picks).map((i) => i.id));
                 const home = main ? Object.fromEntries(list.items.filter((i) => !i.have && !cartIds.has(i.id)).map((i) => [i.id, i.packs])) : undefined;
-                return sendOrder(d, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString(), saving_paise: saving, ...(home ? { home } : {}) }, baselineNow(d));
+                return sendOrder(d, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString(), saving_paise: saving, ...vs, ...(home ? { home } : {}) }, baselineNow(d));
               };
               dispatch({ type: 'closeSheet' });
               if (cfg.reference) {

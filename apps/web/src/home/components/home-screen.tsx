@@ -47,6 +47,11 @@ import { CookingMode } from './cooking-mode';
 import { DevPanel, type Situation } from './dev-panel';
 import { MoodSheet, type ChoiceGroup } from './mood-sheet';
 import { UndoToast } from '@/plan/components/undo-toast';
+import { HOME_DINNER_PER_PERSON_PAISE } from '@/savings/config';
+import { SavingsCard, type SavingsLine } from '@/savings/components/savings-card';
+import { SavingsSheet } from '@/savings/components/savings-sheet';
+import { dinnerSaving, earnDinner, earnedTonight, orderingPrice, summary, unearnDinner } from '@/savings/model';
+import { st } from '@/i18n/savings';
 
 const { household } = planSource.getWeekPlan();
 const PEOPLE = household.members.length;
@@ -101,6 +106,7 @@ type Overlay =
   | { type: 'mood'; slot: MainSlot }
   | { type: 'cook'; slot: MainSlot }
   | { type: 'send' }
+  | { type: 'savings' }
   | { type: 'recipe'; dishes: PlanDish[]; slot: MainSlot }
   | { type: 'dev' };
 
@@ -429,7 +435,8 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
       const p = planOf(d);
       if (!p) return d;
       const n = withPlan(d, planSource.skipMeal(p, today, slot).state);
-      return withWeek(n, { out: { ...n.week.out, [key]: true } });
+      // Eating out: tonight's dinner isn't counted as saved.
+      return unearnDinner(withWeek(n, { out: { ...n.week.out, [key]: true } }), today);
     }, ht(slot === 'dinner' ? 'toast.off.dinner' : 'toast.off.day', { dish: v?.name ?? '' }));
   };
 
@@ -488,16 +495,32 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     setToast(null);
     setOverlay({ type: 'cook', slot });
   };
+  // ─── Money saved ───
+  // Tonight's dinner (with no plan, tonight's pick). Leftovers night, skipped or eaten out: nothing to count.
+  const dinnerV = plan ? mealView(plan, today, 'dinner') : null;
+  const dinnerKeyToday = mealKey(today, 'dinner');
+  const dinnerCookable = !!plan && !!dinnerV && !dinnerV.leftovers && !plan.skipped[skipKey(today, 'dinner')] && !week.out[dinnerKeyToday];
+  const dinnerDish = dinnerV ? dinnerV.main ?? dinnerV.cooked[0] ?? null : null;
+  const tonightSaving = useMemo(
+    () => (plan && dinnerCookable ? dinnerSaving(plan, today, doc.recipes, week.addons) : 0),
+    [plan, dinnerCookable, today, doc.recipes, week.addons],
+  );
+  /** Count tonight's dinner (once; the amount is frozen now). Part of the same change, so its Undo takes it back. */
+  const earn = (d: AppDoc): AppDoc => (dinnerDish && tonightSaving > 0 ? earnDinner(d, today, dinnerDish.id, tonightSaving, new Date().toISOString()) : d);
+
   const doneCooking = (slot: MainSlot, dishName: string) => {
     close();
-    act((d) => withWeek(d, { cooked: { ...d.week.cooked, [mealKey(today, slot)]: true } }), ht('toast.cooked', { dish: lower(dishName) }));
+    act((d) => {
+      const n = withWeek(d, { cooked: { ...d.week.cooked, [mealKey(today, slot)]: true } });
+      return slot === 'dinner' ? earn(n) : n;
+    }, ht('toast.cooked', { dish: lower(dishName) }));
   };
 
   const rateDish = plan ? (() => { const v = mealView(plan, today, 'dinner'); return v?.main ?? v?.cooked[0] ?? null; })() : null;
   const rateKey = mealKey(today, 'dinner');
   const rate = (r: Rating) => {
     if (!rateDish) return;
-    act((d) => ({
+    act((d) => earn({
       ...d,
       ratings: { ...d.ratings, [rateDish.id]: r },
       never: r === 'never' ? { ...d.never, [rateDish.id]: true } : d.never,
@@ -552,6 +575,37 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   } else if (next?.kind === 'rate' && rateDish) {
     card = <RateCard dish={lower(rateDish.name)} plate={plateOfView(plan ? mealView(plan, today, 'dinner') : null)} rated={week.rated[rateKey] ?? null} onRate={rate} />;
   }
+
+  const money = summary(doc);
+  const won = earnedTonight(doc, today);
+  const dinnerName = dinnerDish ? lower(dinnerDish.name) : '';
+  let line: SavingsLine = { kind: 'none' };
+  if (!stored && !plan) line = { kind: 'none' };
+  else if (won) line = { kind: 'won', dish: dinnerName, paise: won.paise };
+  else if (dinnerCookable && tonightSaving > 0 && !week.cooked[dinnerKeyToday] && !week.rated[dinnerKeyToday]) {
+    line = !slotPassed('dinner', minutes)
+      ? { kind: 'next', paise: tonightSaving, plate: plateOfView(dinnerV) }
+      : {
+        kind: 'ask', dish: dinnerName, paise: tonightSaving,
+        onAdd: () => act((d) => earn(withWeek(d, { cooked: { ...d.week.cooked, [dinnerKeyToday]: true } })), st('toast.added', { dish: upper(dinnerName), amount: formatPaise(tonightSaving) })),
+      };
+  }
+  // Nothing saved yet, ever: what a first home dinner saves (tonight's, or an estimate), never ₹0.
+  const firstSaving = money.none
+    ? (tonightSaving > 0 ? tonightSaving : Math.max(0, Math.round((orderingPrice(PEOPLE) - HOME_DINNER_PER_PERSON_PAISE * PEOPLE) / 100) * 100))
+    : null;
+  if (firstSaving !== null && line.kind === 'next') line = { kind: 'none' }; // the heading already says it
+  const savingsCard = (
+    <SavingsCard
+      week={money.week}
+      total={money.total}
+      since={money.since}
+      noPlan={!stored}
+      first={firstSaving}
+      line={line}
+      onOpen={() => { setToast(null); setOverlay({ type: 'savings' }); }}
+    />
+  );
 
   const tiles: TileModel[] = stored && (sunday || next)
     ? restTiles(stored, today, sunday ? null : night ? 'dinner' : cardSlot, sunday ? 'breakfast' : night ? 'night' : cardSlot ?? 'night', week)
@@ -628,6 +682,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
               </div>
               <Logo />
             </div>
+            {savingsCard}
             {shownTask?.first && <TaskCard task={shownTask} />}
             {card}
             {shownTask && !shownTask.first && <TaskCard task={shownTask} />}
@@ -666,6 +721,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
             onDone={() => doneCooking(cookSlot, cookView.name)}
           />
         )}
+        {overlay?.type === 'savings' && <SavingsSheet key="savings" s={money} people={PEOPLE} onClose={close} />}
         {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} recipes={doc.recipes} onClose={close} />}
         {overlay?.type === 'recipe' && (
           <RecipeSheet

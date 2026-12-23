@@ -128,6 +128,8 @@ export interface ScreenModel {
   me: StoreSum | null;
   /** "You save ₹X compared with …" as the heading says it, paise; 0 when it says no saving. Counted once the order is confirmed. */
   saving_paise: number;
+  /** The app that saving is compared with. */
+  saving_vs: StoreId | null;
 }
 
 export function screenModel(args: {
@@ -163,6 +165,7 @@ export function screenModel(args: {
   let head: string;
   let sub: string;
   let saving_paise = 0;
+  let saving_vs: StoreId | null = null;
   if (allFailed) {
     head = gt('head.failed_all');
     sub = gt('sub.failed_all');
@@ -189,7 +192,10 @@ export function screenModel(args: {
     sub = far === undefined ? only
       : sums.get(far)!.total === me.total ? gt('sub.tie', { store: nameOf(far) })
         : gt('sub.save', { amount: rs(sums.get(far)!.total - me.total), store: nameOf(far) });
-    if (far !== undefined) saving_paise = Math.max(0, sums.get(far)!.total - me.total);
+    if (far !== undefined && sums.get(far)!.total > me.total) {
+      saving_paise = sums.get(far)!.total - me.total;
+      saving_vs = far;
+    }
     // An app that looks lower only because it is missing something is named, with what it's missing.
     const bait = order.find((n) => sums.has(n) && sums.get(n)!.missing.length > me.missing.length && sums.get(n)!.total < me.total);
     if (bait !== undefined) {
@@ -244,7 +250,7 @@ export function screenModel(args: {
     empty, allFailed, total, better, calm,
     canOrder: allFailed || (!empty && me !== null && me.count > 0),
     orderText: allFailed ? gt('retry') : gt('order', { store: shop }),
-    best, me, saving_paise,
+    best, me, saving_paise, saving_vs,
   };
 }
 

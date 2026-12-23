@@ -33,7 +33,7 @@ export const orderId = (s: SentOrder): string => `${s.store}@${s.at}`;
 export function confirmBought(o: Order): Order {
   if (o.status !== 'sent' || !o.sent) return o;
   const s = o.sent;
-  const done: ConfirmedOrder = { id: orderId(s), kind: s.kind ?? 'main', store: s.store, items: s.items, total_paise: s.total_paise, saving_paise: Math.max(0, s.saving_paise ?? 0), at: s.at };
+  const done: ConfirmedOrder = { id: orderId(s), kind: s.kind ?? 'main', store: s.store, items: s.items, total_paise: s.total_paise, saving_paise: Math.max(0, s.saving_paise ?? 0), ...(s.saving_vs ? { saving_vs: s.saving_vs } : {}), at: s.at };
   const home = s.home ? add(o.home ?? {}, s.home) : o.home;
   return { status: 'bought', sent: null, bought: add(o.bought, s.items), missing: s.missing.filter((id) => !(id in s.items)), history: [...o.history, done], ...(home ? { home } : {}) };
 }
@@ -72,7 +72,7 @@ export function confirmOrder(doc: AppDoc, at: string): AppDoc {
   const done = order.history[order.history.length - 1]!;
   const key = `${w.week_of}|order:${done.id}`;
   const savings = done.saving_paise > 0 && !doc.savings.some((e) => e.key === key)
-    ? [...doc.savings, { week_of: w.week_of, kind: 'app' as const, key, paise: done.saving_paise, at }]
+    ? [...doc.savings, { week_of: w.week_of, kind: 'app' as const, key, paise: done.saving_paise, at, store: done.store, ...(done.saving_vs ? { vs: done.saving_vs } : {}) }]
     : doc.savings;
   return { ...doc, savings, week: { ...w, order } };
 }

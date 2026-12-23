@@ -54,6 +54,8 @@ export interface SentOrder {
   kind?: OrderKind;
   /** "You save ₹X compared with …" as the screen showed it when the order was sent. Counted once confirmed. */
   saving_paise?: number;
+  /** The app that saving was compared with. */
+  saving_vs?: StoreId;
   /** A main order moves the baseline; "Not yet" puts this one back. */
   baseline_before?: Baseline | null;
   /** Main order: items left out because the household has them (unticked, or for the sabziwala), in packs. */
@@ -68,6 +70,7 @@ export interface ConfirmedOrder {
   items: Record<string, number>;
   total_paise: number;
   saving_paise: number;
+  saving_vs?: StoreId;
   at: string;
 }
 
@@ -123,6 +126,9 @@ export interface SavingEntry {
   dish_id?: string;
   paise: number;
   at: string;
+  /** An app saving: the app ordered on, and the one it was compared with. */
+  store?: string;
+  vs?: string;
 }
 
 /** "Every Friday": a dish on that weekday's dinner in every new week, until turned off. */
@@ -283,7 +289,8 @@ function validConfirmed(v: unknown): v is ConfirmedOrder {
   if (!obj(v)) return false;
   const c = v as Partial<ConfirmedOrder>;
   return typeof c.id === 'string' && (c.kind === 'main' || c.kind === 'extra') && typeof c.store === 'string' && isCounts(c.items, 9999) &&
-    typeof c.total_paise === 'number' && typeof c.saving_paise === 'number' && typeof c.at === 'string';
+    typeof c.total_paise === 'number' && typeof c.saving_paise === 'number' && typeof c.at === 'string' &&
+    (c.saving_vs === undefined || typeof c.saving_vs === 'string');
 }
 
 /** v2 orders have no history: an empty one is added, and nothing else changes. */
@@ -299,6 +306,7 @@ function validOrder(v: unknown): v is Order {
   return !!s && typeof s.store === 'string' && isCounts(s.items, 9999) && isStrings(s.missing) &&
     typeof s.total_paise === 'number' && typeof s.at === 'string' && isKind(s.kind) &&
     (s.saving_paise === undefined || typeof s.saving_paise === 'number') &&
+    (s.saving_vs === undefined || typeof s.saving_vs === 'string') &&
     (s.baseline_before === undefined || s.baseline_before === null || validBaseline(s.baseline_before)) &&
     (s.home === undefined || isCounts(s.home, 9999));
 }
