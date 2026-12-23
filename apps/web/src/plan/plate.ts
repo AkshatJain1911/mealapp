@@ -1,5 +1,5 @@
 /**
- * How a plate is drawn: food as flecked discs on a dark thali. The same maths as thali() and mini()
+ * How a plate is drawn: food as round discs on a dark thali, filled by food-looks.ts. The same maths as thali() and mini()
  * in design/weekplan-reference.html, on a 100-unit grid scaled to the plate's size in px.
  */
 import type { PlanBase, PlanDish } from './types';
@@ -18,40 +18,29 @@ export interface Disc {
   left: number;
   top: number;
   size: number;
-  background: string;
   border: string;
   fill: Fill;
 }
 
 const RING = '#F6F3EA';
 
-export function food(c: string, f: string): string {
-  return (
-    `radial-gradient(circle at 32% 34%, ${f} 0 9%, transparent 10%), ` +
-    `radial-gradient(circle at 67% 40%, ${f} 0 7%, transparent 8%), ` +
-    `radial-gradient(circle at 45% 70%, ${f} 0 8%, transparent 9%), ` +
-    `radial-gradient(circle at 72% 70%, ${f} 0 5%, transparent 6%), ${c}`
-  );
-}
-
-function disc(key: string, size: number, x: number, y: number, r: number, what: string | (Fill & { fleck: string }), ring: number): Disc {
+function disc(key: string, size: number, x: number, y: number, r: number, what: string | Fill, ring: number): Disc {
   const u = size / 100;
   return {
     key,
     left: (x - r) * u,
     top: (y - r) * u,
     size: 2 * r * u,
-    background: typeof what === 'string' ? what : food(what.color, what.fleck),
     fill: typeof what === 'string' ? { color: what } : what,
     border: ring ? `${Math.max(2, ring * u)}px solid ${RING}` : '0px solid transparent',
   };
 }
 
-const of = (d: PlanDish) => ({ id: d.id, color: d.color, fleck: d.fleck, texture: textureFor(d.id, d.shape) });
-const baseOf = (b: { id: string; color: string; fleck: string; rice: boolean }) =>
-  ({ id: b.id, color: b.color, fleck: b.fleck, texture: b.rice ? ('grain' as const) : ('bread' as const) });
-const RICE = { id: 'plain-rice', color: '#FBF9F1', fleck: '#E6E1D0', rice: true };
-const PHULKA = { id: 'phulka', color: '#E9CF9F', fleck: '#B58A52', rice: false };
+const of = (d: PlanDish) => ({ id: d.id, color: d.color, texture: textureFor(d.id, d.shape) });
+const baseOf = (b: { id: string; color: string; rice: boolean }) =>
+  ({ id: b.id, color: b.color, texture: b.rice ? ('grain' as const) : ('bread' as const) });
+const RICE = { id: 'plain-rice', color: '#FBF9F1', rice: true };
+const PHULKA = { id: 'phulka', color: '#E9CF9F', rice: false };
 
 /** The lunch thali: dal and sabzi bowls, the base, a katori of dahi, chilli and lime. */
 export function thaliDiscs(lunch: { dal: PlanDish | null; sabzi: PlanDish | null; base: PlanBase | null }, size: number): Disc[] {
@@ -112,7 +101,7 @@ export function mealDiscs(dish: PlanDish, base: PlanBase | null, size: number): 
   const named = dish.side?.name ?? '';
   // A breakfast's bread (puri with aloo tamatar) comes only as a name.
   const bread = Object.entries(BASE_VISUALS).find(([, [name]]) => named.startsWith(name));
-  const under = base ?? (bread ? { id: bread[0], color: bread[1][1], fleck: bread[1][2], rice: bread[0].includes('rice') } : null);
+  const under = base ?? (bread ? { id: bread[0], color: bread[1][1], rice: bread[0].includes('rice') } : null);
   const sides = SIDE_BOWLS.filter(([name]) => named.includes(name)).slice(0, 3);
   const bowls = SIDE_AT[sides.length]!.map(([x, y], k) => disc(`side:${sides[k]![0]}`, size, x, y, 9.5, sides[k]![1], 2.4));
   const f = of(dish);

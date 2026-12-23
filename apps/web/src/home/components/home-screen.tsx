@@ -1,13 +1,16 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEV, addDaysIso, devClock, setDevClock, type Moment } from '@/clock/clock';
 import { MEAL_TIMES } from '@/clock/meal-times';
 import { useMoment } from '@/clock/use-moment';
+import { introFontVar } from '@/first-run/intro-font';
 import { loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
+import thaliPhoto from '@/first-run/welcome/thali.webp';
 import { buildGroceryList } from '@/groceries/build-list';
 import { inCart, isOn, qtyOf } from '@/groceries/compare';
 import { changedDishIds, compareNeeds, coveredOf } from '@/groceries/needs';
@@ -19,6 +22,7 @@ import { ht, itemsText } from '@/i18n/home';
 import { WEEKDAYS_EN, WEEKDAYS_SHORT } from '@/i18n/plan';
 import { setupStep } from '@/nav/flow';
 import { push, resumeSetup, startSetup, takeFlash } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { CookSheet } from '@/plan/components/cook-sheet';
 import { emptyPlanFor, planFromToday } from '@/plan/from-today';
 import { skipKey } from '@/plan/keys';
@@ -43,7 +47,7 @@ import {
 import { confirmOrder, declineOrder, haveEverything, haveEverythingDoc, sendToApp } from '../order';
 import type { PlateOf } from '../plate';
 import { useCheapest } from '../use-cheapest';
-import { Doors, Logo, MealCard, OutCard, RateCard, TaskCard, Tiles, WeekCard, type TaskModel, type TileModel, type WeekRow } from './cards';
+import { Doors, MealCard, OutCard, RateCard, SendIcon, TaskCard, Tiles, WeekCard, type TaskModel, type TileModel, type WeekRow } from './cards';
 import { CookingMode } from './cooking-mode';
 import { DevPanel, type Situation } from './dev-panel';
 import { MoodSheet, type ChoiceGroup } from './mood-sheet';
@@ -81,8 +85,9 @@ export function HomeScreen() {
 function Shell() {
   const mounted = useMounted();
   useVisualViewportVars();
+  useNightPage();
   return (
-    <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {mounted && <Home />}
     </div>
   );
@@ -118,7 +123,7 @@ export function plateOfView(v: MealView | null): PlateOf {
   if (!v) return { kind: 'empty' };
   if (v.slot === v.dishes.main) return { kind: 'thali', dishes: v.dishes };
   const dish = v.main ?? (v.slot === 'lunch' ? null : v.dishes[v.slot]);
-  return dish ? { kind: 'dish', dish, carry: v.carry } : { kind: 'empty' };
+  return dish ? { kind: 'dish', dish, carry: v.carry, base: v.slot === 'dinner' ? v.dishes.dinner_base : null } : { kind: 'empty' };
 }
 
 const dishPlate = (dish: PlanDish): PlateOf => ({ kind: 'dish', dish, carry: false });
@@ -542,7 +547,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     const rows: WeekRow[] = [{ day: WEEKDAYS_SHORT[today]!, food: ht('week.you_choose'), plate: { kind: 'empty' } }];
     if (previewNoPlan) for (let d = today + 1; d <= Math.min(6, today + 3); d++) rows.push(thaliRow(previewNoPlan, d));
     card = (
-      <WeekCard tone="noplan" title={ht('week.noplan.title')} text={ht('week.noplan.text')} rows={rows}
+      <WeekCard title={ht('week.noplan.title')} text={ht('week.noplan.text')} rows={rows}
         go={{ label: ht('week.noplan.go'), onClick: () => startSetup(router) }}
         alt={{ label: ht('week.noplan.alt'), onClick: () => { setMood('all'); setOverlay({ type: 'mood', slot: 'dinner' }); } }} />
     );
@@ -550,7 +555,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     card = <OutCard text={ht('out.text_noplan')} onBack={() => act((d) => withWeek(d, { out: {} }), null)} />;
   } else if (sunday && nextWeek) {
     card = (
-      <WeekCard tone="sunday" title={ht('week.sunday.title')} text={ht('week.sunday.text')} rows={[0, 1, 2, 3].map((d) => thaliRow(nextWeek, d))}
+      <WeekCard title={ht('week.sunday.title')} text={ht('week.sunday.text')} rows={[0, 1, 2, 3].map((d) => thaliRow(nextWeek, d))}
         go={{ label: ht('week.sunday.go'), onClick: () => push(router, '/next-week') }}
         alt={{
           label: ht('week.sunday.alt'),
@@ -572,7 +577,6 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         meta={[cardView.meta, ...addonLines(week.addons, today, slot)].join('. ')}
         plate={plateOfView(cardView)}
         mine={dishes.some((d) => doc.recipes[d.id]?.on === true)}
-        onSend={() => setOverlay({ type: 'send' })}
         onRecipe={dishes.length ? () => { setToast(null); setOverlay({ type: 'recipe', dishes, slot }); } : null}
         onCook={() => startCooking(slot)}
         onMood={cardView.leftovers ? null : () => { setMood('all'); setToast(null); setOverlay({ type: 'mood', slot }); }}
@@ -691,22 +695,36 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     setToast(null);
   };
 
+  // The meal card is up: the header offers today's menu for the cook.
+  const mealShown = !sunday && next?.kind === 'meal' && cardView !== null;
+  const doorPlate: PlateOf = stored ? { kind: 'thali', dishes: planSource.dayDishes(stored, Math.min(6, today + 1)) } : { kind: 'empty' };
   const sheetOpen = overlay !== null;
   const anim = tick === 0 ? '' : tick % 2 ? 'hm-a' : 'hm-b';
   const shownToast = toast && { id: toast.id, text: toast.text, undo: toast.token && appStore.canUndo(toast.token) ? toast.token : null };
 
   // The design has no CSS reset: text without its own line-height is "normal", not preflight's 1.5.
   return (
-    <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-[#EFEDE7] leading-[normal] text-[#14140F]" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
+    <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      {/* No meal to show: the thali looks in from the corner instead. */}
+      {!mealShown && (
+        <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-60">
+          <Image src={thaliPhoto} alt="" sizes="400px" className="plate-turn size-full" draggable={false} loading="eager" />
+          <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
+        </div>
+      )}
+      <div inert={sheetOpen} className="relative flex min-h-0 flex-1 flex-col">
         <div className={`wp-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className={`${anim} flex flex-col gap-[10px] px-4 pt-5`} style={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
             <div className="flex items-center justify-between px-[6px] pb-1">
               <div className="min-w-0">
-                <h1 className="m-0 text-[28px] leading-[1.15] font-extrabold tracking-[-1.1px]">{WEEKDAYS_EN[today]}</h1>
-                <div className="mt-[2px] text-[14px] font-medium text-[#5A5A50]">{greeting}</div>
+                <h1 className="m-0 text-[30px] leading-[1.15] font-bold tracking-[-1.1px]">{WEEKDAYS_EN[today]}</h1>
+                <div className="mt-[2px] text-[14px] font-medium text-muted">{greeting}</div>
               </div>
-              <Logo />
+              {mealShown && (
+                <button type="button" onClick={() => setOverlay({ type: 'send' })} aria-label={ht('meal.send')} className="glass flex size-[46px] items-center justify-center rounded-full border-0 text-ink">
+                  <SendIcon />
+                </button>
+              )}
             </div>
             {savingsCard}
             {shownTask?.first && <TaskCard task={shownTask} />}
@@ -714,9 +732,9 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
             {shownTask && !shownTask.first && <TaskCard task={shownTask} />}
             {wantCard}
             {tiles.length > 0 && <Tiles tiles={tiles} />}
-            {doors && <Doors week={doors.week} shop={doors.shop} />}
+            {doors && <Doors week={doors.week} shop={doors.shop} plate={doorPlate} items={toBuy.map((i) => i.id)} />}
             {DEV && (
-              <button type="button" onClick={() => setOverlay({ type: 'dev' })} className="mx-auto mt-2 h-11 rounded-full border-0 bg-white px-5 text-[14px] font-semibold text-[#14140F]">
+              <button type="button" onClick={() => setOverlay({ type: 'dev' })} className="mx-auto mt-2 h-11 rounded-full border-0 bg-card px-5 text-[14px] font-semibold text-ink">
                 Dev: try different moments
               </button>
             )}
@@ -743,6 +761,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
             key="cook"
             name={cookView.name}
             who={ht(cookView.cooked.some((d) => doc.recipes[d.id]?.on) ? 'cook.for_mine' : 'cook.for', { n: PEOPLE })}
+            plate={plateOfView(cookView)}
             steps={cookSteps(cookView, ownStepsFor(doc.recipes, PEOPLE))}
             onClose={close}
             onDone={() => doneCooking(cookSlot, cookView.name)}

@@ -72,7 +72,7 @@ const en = {
   'task.missing.yes': 'Order it',
   'task.missing.no': 'Change {meal}',
   'task.missed.title': 'Did you skip lunch?',
-  'task.missed.sub': 'We can move {dish} to tomorrow, so the {item} gets used.',
+  'task.missed.sub': 'We can move {dish} to tomorrow, so we use up the {item}.',
   'task.missed.sub_nomove': '{dish} uses {item}, which won’t keep long.', // NEW: when it can't move
   'task.missed.yes': 'Move it',
   'task.missed.ate': 'We ate it',

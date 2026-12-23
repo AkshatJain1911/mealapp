@@ -1,7 +1,7 @@
 /**
  * What fills a bowl: a real photo for the dishes that have one, else the dish's own colour with a real
- * texture over it (grey crops of the same photos, blended with `overlay`). `food()` in plate.ts is the
- * flat drawing the light screens still use.
+ * texture over it (grey crops of the same photos, blended with `overlay`). Every
+ * plate in the app is filled this way.
  */
 import type { CSSProperties } from 'react';
 import type { StaticImageData } from 'next/image';
