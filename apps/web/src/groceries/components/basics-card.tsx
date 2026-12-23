@@ -12,7 +12,7 @@ export function BasicsCard({ basics, on, priceOf, onToggle }: {
 }) {
   if (!basics.length) return null;
   return (
-    <section className="mt-6 bg-card rounded-[30px] px-[18px] py-5">
+    <section className="mt-6 glass rounded-[30px] px-[18px] py-5">
       <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.6px]">{gt('basics.title')}</h2>
       <p className="mt-1 mb-0 text-[14px] leading-[1.4] text-muted">{gt('basics.body')}</p>
       <div className="mt-[14px] flex flex-wrap gap-[7px]">
@@ -26,7 +26,7 @@ export function BasicsCard({ basics, on, priceOf, onToggle }: {
               onClick={() => onToggle(b.id)}
               aria-pressed={ticked}
               className="gr-t h-11 rounded-[22px] border-0 px-[15px] text-[14px] font-bold"
-              style={{ background: ticked ? 'var(--color-cta)' : 'var(--color-paper)', color: ticked ? 'var(--color-paper)' : 'var(--color-ink)' }}
+              style={{ background: ticked ? 'var(--color-ink)' : 'var(--color-card)', color: ticked ? 'var(--color-paper)' : 'var(--color-ink)' }}
             >
               {b.name}
               {ticked && price !== null ? ` ${formatPaise(price)}` : ''}

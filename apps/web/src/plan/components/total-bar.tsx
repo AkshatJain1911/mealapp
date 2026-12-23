@@ -18,7 +18,7 @@ export function TotalBar({ total, under, over, href = GROCERIES_SETUP }: { total
     >
       <div>
         <div className="text-[20px] leading-[1.2] font-extrabold tracking-[-0.7px] whitespace-nowrap max-[340px]:text-[17px]">{total}</div>
-        <div className={`mt-[2px] text-[13px] font-medium max-[340px]:text-[11.5px] ${over ? 'text-ink' : 'text-cta'}`}>{under}</div>
+        <div className={`mt-[2px] text-[13px] font-medium max-[340px]:text-[11.5px] ${over ? 'text-bad' : 'text-good'}`}>{under}</div>
       </div>
       <Link
         href={href}

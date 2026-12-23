@@ -11,6 +11,7 @@ import thali from '@/first-run/welcome/thali.webp';
 import { BackArrow } from '@/nav/back-arrow';
 import { PLAN_SETUP, inSetup } from '@/nav/flow';
 import { finishSetup, goBack, markStep, setFlash, tagSetupUrl } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { emptyPlanFor } from '@/plan/from-today';
 import { sameHousehold } from '@/plan/household';
 import { useHousehold } from '@/plan/use-household';
@@ -58,8 +59,9 @@ function Shell() {
     if (stale) router.replace('/plan');
   }, [stale, router]);
   useVisualViewportVars();
+  useNightPage();
   return (
-    <div className={`page fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {/* null while hydrating: storage is read on the first client render. */}
       {household && !stale && <Groceries />}
     </div>
@@ -251,7 +253,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
       className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -top-[215px] -right-[225px] size-[400px]">
+      <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-50">
         <Image src={thali} alt="" sizes="400px" className="plate-turn size-full" draggable={false} loading="eager" />
         <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
       </div>
@@ -291,7 +293,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               </div>
             )}
 
-            {changed && <div className="mt-3 bg-card rounded-[22px] px-[18px] py-[13px] text-[14px] leading-[1.45] text-soft">{changed}</div>}
+            {changed && <div className="mt-3 glass rounded-[22px] px-[18px] py-[13px] text-[14px] leading-[1.45] text-soft">{changed}</div>}
 
             {freshRows.length > 0 && (
               <GroceryGroup
@@ -347,13 +349,13 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'pick', store: model.better!.store })}
-                className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-cta px-[9px] py-[2px] text-left text-[13px] font-bold text-cta-ink before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
+                className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-go px-[9px] py-[2px] text-left text-[13px] font-bold text-dark before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
               >
                 {model.better.text}
               </button>
             )}
             {model.share && <div className="mt-px text-[13px] font-medium text-muted">{model.share}</div>}
-            {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-cta`}>{model.calm}</div>}
+            {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-good`}>{model.calm}</div>}
           </div>
           <button
             ref={orderBtn}

@@ -14,7 +14,7 @@ export function WeekView({ plan, onGo }: { plan: PlanState; onGo: (day: number) 
             key={n}
             type="button"
             onClick={() => onGo(n)}
-            className="box-border flex min-h-[74px] w-full items-center gap-[13px] bg-card rounded-[26px] border-0 py-[5px] pr-[14px] pl-2 text-left text-ink"
+            className="box-border flex min-h-[74px] w-full items-center gap-[13px] glass rounded-[26px] border-0 py-[5px] pr-[14px] pl-2 text-left text-ink"
             style={{ opacity: isUnplanned(plan, n) ? 0.5 : 1 }}
           >
             {isUnplanned(plan, n) ? <span aria-hidden="true" className="box-border size-[58px] shrink-0 rounded-full border-[1.5px] border-dashed border-muted" /> : <Thali dishes={weekPlate(plan, n)} size={58} />}

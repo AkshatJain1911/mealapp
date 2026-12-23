@@ -12,6 +12,7 @@ import thali from '@/first-run/welcome/thali.webp';
 import { savedLanguage } from '@/first-run/storage';
 import { LanguageContext, useI18n } from '@/i18n/use-i18n';
 import { goBack, startSetup } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
 import { TopBar } from './ui';
@@ -35,13 +36,14 @@ const fromPlan = () => new URLSearchParams(window.location.search).get('from') =
 const go = (screen: OnboardingStepId, how: 'pushState' | 'replaceState' = 'pushState') =>
   window.history[fromPlan() ? 'replaceState' : how](null, '', `?step=${screen}${fromPlan() ? '&from=plan' : ''}`);
 
-/** The intro's look carries on: its thali waits in the corner and turns a little with every question. */
+/** The intro's dark look carries on. Its thali waits in the corner and turns a little with every question. */
 export function OnboardingShell({ step = 0, children }: { step?: number; children?: React.ReactNode }) {
   const { lang } = useI18n();
+  useNightPage();
   return (
-    <div className={`page ${introFontVar}`}>
+    <div className={`night ${introFontVar}`}>
       <main lang={lang} className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-5 pt-5">
-        <div aria-hidden className="pointer-events-none absolute -top-44 -right-[15rem] -z-10 size-[27rem]">
+        <div aria-hidden className="pointer-events-none absolute -top-40 -right-48 -z-10 size-[27rem] opacity-60">
           <div className="size-full transition-transform duration-1000 ease-[cubic-bezier(0.3,1.3,0.4,1)] motion-reduce:transition-none" style={{ transform: `rotate(${step * 52}deg)` }}>
             <Image src={thali} alt="" sizes="432px" className="size-full" draggable={false} loading="eager" />
           </div>

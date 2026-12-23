@@ -7,7 +7,7 @@ import { GroceryIcon } from './grocery-icon';
 
 /**
  * One item. Tapping the row ticks or unticks it (it stays in place, greyed, at ₹0). Tapping the price
- * opens it: the price in each app (the cheapest marked, unless they're all the same), what needs
+ * opens it: the price in each app (the cheapest in green, unless they're all the same), what needs
  * it, and the quantity.
  */
 export function GroceryRow({ row, open, onToggle, onMore, onLess, onPlus }: {
@@ -19,9 +19,9 @@ export function GroceryRow({ row, open, onToggle, onMore, onLess, onPlus }: {
   onPlus: () => void;
 }) {
   const { item, on } = row;
-  const priceInk = row.missing && on ? 'var(--color-ink)' : on ? 'var(--color-ink)' : 'var(--color-muted)';
+  const priceInk = row.missing && on ? 'var(--color-bad)' : on ? 'var(--color-ink)' : 'var(--color-muted)';
   return (
-    <div className={`rounded-[24px] ${on || open ? 'bg-card' : 'bg-dim'}`}>
+    <div className={`rounded-[24px] ${open ? 'daylight bg-white' : on ? 'bg-card' : 'bg-dim'}`}>
       <div className="flex items-stretch">
         <button
           type="button"
@@ -33,13 +33,13 @@ export function GroceryRow({ row, open, onToggle, onMore, onLess, onPlus }: {
           <span
             aria-hidden="true"
             className="gr-t box-border flex size-[26px] shrink-0 items-center justify-center rounded-[9px] border-2 border-solid"
-            style={{ borderColor: on ? 'var(--color-cta)' : 'var(--color-off)', background: on ? 'var(--color-cta)' : 'transparent' }}
+            style={{ borderColor: on ? 'var(--color-ink)' : 'var(--color-off)', background: on ? 'var(--color-ink)' : 'transparent' }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" className="gr-t" style={{ opacity: on ? 1 : 0 }}>
               <path d="M4 12.500 9.500 18 20 6.500" stroke="var(--color-paper)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </span>
-          <GroceryIcon id={item.id} icon={item.icon} size={46} radius={16} className="gr-t" style={{ opacity: on ? 1 : 0.45 }} />
+          <GroceryIcon id={item.id} icon={item.icon} size={46} radius={16} tint={item.tint} className="gr-t" style={{ opacity: on ? 1 : 0.45 }} />
           <span className="min-w-0 flex-1 basis-0">
             <span className="gr-t block text-[16px] leading-[1.25] font-bold tracking-[-0.3px]" style={{ color: on ? 'var(--color-ink)' : 'var(--color-muted)' }}>
               {item.name}
@@ -73,7 +73,7 @@ export function GroceryRow({ row, open, onToggle, onMore, onLess, onPlus }: {
         <div className="gr-in px-[14px] pt-1 pb-4">
           <div className="grid gap-[6px]" style={{ gridTemplateColumns: `repeat(${row.across.length}, minmax(0, 1fr))` }}>
             {row.across.map((a) => (
-              <div key={a.id} className={`rounded-[16px] px-3 py-[10px] ${a.cheapest ? 'forest' : 'bg-paper'}`}>
+              <div key={a.id} className="rounded-[16px] px-3 py-[10px]" style={{ background: a.cheapest ? 'var(--color-go)' : 'var(--color-paper)' }}>
                 <div className="text-[12px] font-semibold text-soft">{a.name}</div>
                 <div className="mt-px text-[16px] font-extrabold tracking-[-0.3px]">{a.price}</div>
               </div>

@@ -8,6 +8,7 @@ import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { ht } from '@/i18n/home';
 import { BackArrow } from '@/nav/back-arrow';
 import { goBack } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { Thali } from '@/plan/components/thali';
 import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
@@ -24,8 +25,9 @@ import { useAppDoc } from '@/store/use-app-doc';
 export function NextWeekScreen() {
   const mounted = useMounted();
   useVisualViewportVars();
+  useNightPage();
   return (
-    <div className={`page fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {mounted && <NextWeek />}
     </div>
   );
@@ -57,7 +59,7 @@ function NextWeek() {
           const info = dayInfo(plan, i);
           const dinner = dinnerText(plan, i);
           return (
-            <div key={i} className="flex min-h-[70px] shrink-0 items-center gap-3 rounded-[24px] bg-card py-2 pr-4 pl-[10px]">
+            <div key={i} className="flex min-h-[70px] shrink-0 items-center gap-3 rounded-[24px] glass py-2 pr-4 pl-[10px]">
               <Thali dishes={dayDishes(plan, i)} size={60} clip />
               <div className="min-w-0">
                 <div className="text-[13px] font-bold text-muted">{`${info.full} ${info.date}`}</div>

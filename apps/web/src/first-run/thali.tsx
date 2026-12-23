@@ -4,11 +4,11 @@ import { m } from 'framer-motion';
 
 /** Logo colours. */
 const THALI = {
-  plate: '#17402F',
-  rim: '#5D7A6B',
-  ring: '#FFFDF8',
-  empty: '#315643',
-  food: '#D9CEB5',
+  plate: '#2B2B28',
+  rim: '#6E6E68',
+  ring: '#FBFAF5',
+  empty: '#4A4A45',
+  bowls: ['#CDF56A', '#F2552C', '#F8B62D'] as const, // top, bottom-left, bottom-right
 };
 
 // viewBox 0 0 120 120: plate r 58, rim r 50, bowls r 17 (ring) / 12.5 (centre) in a triangle.
@@ -26,7 +26,7 @@ export function Thali({ size, filled }: { size: number; filled: BowlFill }) {
     <svg width={size} height={size} viewBox="0 0 120 120" aria-hidden="true" overflow="visible">
       <circle cx="60" cy="60" r="58" fill={THALI.plate} />
       <circle cx="60" cy="60" r="50" fill="none" stroke={THALI.rim} strokeWidth="1.4" />
-      {BOWLS.map((b, i) => <Bowl key={i} cx={b.cx} cy={b.cy} color={THALI.food} filled={filled[i]!} />)}
+      {BOWLS.map((b, i) => <Bowl key={i} cx={b.cx} cy={b.cy} color={THALI.bowls[i]!} filled={filled[i]!} />)}
     </svg>
   );
 }

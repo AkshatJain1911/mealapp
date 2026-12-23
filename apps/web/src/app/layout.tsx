@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 
 // resizes-content: Android Chrome shrinks the layout for the keyboard. iOS Safari ignores it; the
 // first-run shell follows the visual viewport instead (use-visual-viewport.ts).
-export const viewport: Viewport = { themeColor: '#f3ede1', viewportFit: 'cover', interactiveWidget: 'resizes-content' };
+export const viewport: Viewport = { themeColor: '#efede7', viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

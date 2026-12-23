@@ -24,11 +24,11 @@ const CHIPS: readonly { label: string; href: string }[] = [
  */
 export function WantCard({ on, choice }: { on: readonly OnRow[]; choice: { n: number; href: string } | null }) {
   return (
-    <div className="overflow-hidden bg-card rounded-[30px] pt-2 pb-[18px] pl-5">
+    <div className="overflow-hidden glass rounded-[30px] pt-2 pb-[18px] pl-5">
       {on.map((r) => (
-        <div key={r.id} className="mt-2 mr-4 mb-1 flex items-center justify-between gap-[10px] rounded-[22px] bg-paper py-[10px] pr-2 pl-4">
+        <div key={r.id} className="mt-2 mr-4 mb-1 flex items-center justify-between gap-[10px] rounded-[22px] bg-card py-[10px] pr-2 pl-4">
           <span className="text-[14px] leading-[1.3] font-bold">{r.text}</span>
-          <button type="button" onClick={r.onOff} className="h-11 shrink-0 rounded-[22px] border-0 bg-cta px-4 text-[14px] font-bold whitespace-nowrap text-paper">
+          <button type="button" onClick={r.onOff} className="h-11 shrink-0 rounded-[22px] border-0 bg-ink px-4 text-[14px] font-bold whitespace-nowrap text-paper">
             {wt('card.off')}
           </button>
         </div>
@@ -45,7 +45,7 @@ export function WantCard({ on, choice }: { on: readonly OnRow[]; choice: { n: nu
       </Link>
       <div className="wp-scroll mt-1 flex gap-[7px] overflow-x-auto pr-4">
         {CHIPS.map((c) => (
-          <Link key={c.href} href={c.href} onClick={() => notePush(c.href)} className="flex h-[46px] shrink-0 items-center rounded-[23px] bg-paper px-[17px] text-[15px] font-bold whitespace-nowrap text-ink no-underline">
+          <Link key={c.href} href={c.href} onClick={() => notePush(c.href)} className="flex h-[46px] shrink-0 items-center rounded-[23px] bg-card px-[17px] text-[15px] font-bold whitespace-nowrap text-ink no-underline">
             {c.label}
           </Link>
         ))}

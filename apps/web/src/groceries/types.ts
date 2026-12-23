@@ -11,6 +11,7 @@ export interface GroceryItem {
   name_hi: string;
   section: Section;
   icon: IconId;
+  tint: string;
   unit: BaseUnit;
   /** What the week's meals need, as bought, in `unit`. */
   need: number;

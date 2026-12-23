@@ -32,7 +32,7 @@ export function SavingsSheet({ s, people, onClose }: { s: SavingsSummary; people
         <>
           <div {...grab} className="flex items-start justify-between gap-3 pl-1">
             <div>
-              <div className="text-[56px] leading-none font-bold tracking-[-2.6px] text-cta">{formatPaise(s.total)}</div>
+              <div className="text-[56px] leading-none font-bold tracking-[-2.6px] text-go">{formatPaise(s.total)}</div>
               <div className="mt-[6px] text-[17px] font-bold">{st('sheet.since', { month: s.since })}</div>
             </div>
             <CloseButton onClose={onClose} />
@@ -42,7 +42,7 @@ export function SavingsSheet({ s, people, onClose }: { s: SavingsSummary; people
               {s.weeks.map((w) => (
                 <div key={w.week_of} className="text-center">
                   <div className="text-[14px] font-bold">{formatPaise(w.paise)}</div>
-                  <div className={`grow-up mx-auto mt-[5px] max-w-[72px] rounded-[18px] ${w.current ? 'bg-cta' : 'bg-track'}`} style={{ height: Math.max(8, Math.round((104 * w.paise) / top)) }} />
+                  <div className={`grow-up mx-auto mt-[5px] max-w-[72px] rounded-[18px] ${w.current ? 'bg-go' : 'bg-track'}`} style={{ height: Math.max(8, Math.round((104 * w.paise) / top)) }} />
                   <div className="mt-[6px] text-[13px] font-semibold text-muted">{w.current ? st('sheet.this_week') : weekLabel(w.week_of)}</div>
                 </div>
               ))}

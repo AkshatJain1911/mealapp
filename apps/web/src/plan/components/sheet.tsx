@@ -68,7 +68,7 @@ export function Sheet({ label, onClose, className, style, children }: {
         tabIndex={-1}
         aria-label={pt('close')}
         onClick={onClose}
-        className="absolute inset-0 w-full border-0 bg-ink/55"
+        className="absolute inset-0 w-full border-0 bg-[rgba(20,20,15,0.55)]"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1, transition: { duration: 0.2 } }}
         exit={{ opacity: 0, transition: { duration: 0.2 } }}

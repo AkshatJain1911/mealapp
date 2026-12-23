@@ -64,7 +64,7 @@ export function SavingsCard({ week, total, since, noPlan, first, line, onOpen }:
     : (
       <span className="flex items-end justify-between gap-3 px-3" style={{ paddingBottom: line.kind === 'none' ? 6 : 0 }}>
         <span>
-          <span className="block text-[36px] leading-none font-bold tracking-[-1.6px] text-cta">{inr(noPlan ? t : w)}</span>
+          <span className="block text-[36px] leading-none font-bold tracking-[-1.6px] text-go">{inr(noPlan ? t : w)}</span>
           <span className="mt-[5px] block text-[14px] font-semibold text-muted">{noPlan ? st('card.since', { month: since }) : st('card.week')}</span>
         </span>
         {!noPlan && (
@@ -82,19 +82,19 @@ export function SavingsCard({ week, total, since, noPlan, first, line, onOpen }:
         type="button"
         onClick={onOpen}
         aria-label={st('card.label', { week: inr(week), total: inr(total) })}
-        className="box-border forest block w-full rounded-[28px] border-0 px-[8px] pt-[16px] pb-[8px] text-left text-ink"
+        className="box-border block w-full glass rounded-[28px] border-0 px-[8px] pt-[16px] pb-[8px] text-left text-ink"
       >
         {first !== null ? <span className="block px-3 pb-2">{head}</span> : head}
         {line.kind === 'next' && (
           <span className="mt-[14px] box-border flex min-h-14 items-center gap-3 rounded-[22px] bg-card py-2 pr-[18px] pl-[10px]">
             <Plate of={line.plate} size={42} />
             <span className="min-w-0 flex-1 basis-0 text-[15px] leading-[1.3] font-semibold">{st('line.next')}</span>
-            <span className="text-[20px] font-bold tracking-[-0.7px] text-cta">{inr(line.paise)}</span>
+            <span className="text-[20px] font-bold tracking-[-0.7px] text-go">{inr(line.paise)}</span>
           </span>
         )}
         {line.kind === 'won' && (
           <span className="hm-a mt-[14px] box-border flex min-h-14 items-center gap-3 rounded-[22px] bg-card py-2 pr-[18px] pl-[11px]">
-            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-cta">
+            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-go">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 9.5 18 20 6.5" stroke="var(--color-cta-ink)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </span>
             <span className="min-w-0 flex-1 basis-0 text-[15px] leading-[1.3] font-bold">{st('line.won', { dish: line.dish, amount: inr(line.paise) })}</span>
@@ -107,10 +107,10 @@ export function SavingsCard({ week, total, since, noPlan, first, line, onOpen }:
         <button
           type="button"
           onClick={line.onAdd}
-          className="absolute right-[8px] bottom-[8px] left-[8px] box-border flex min-h-14 items-center gap-3 rounded-[22px] border-0 bg-paper py-2 pr-[18px] pl-5 text-left text-ink"
+          className="absolute right-[8px] bottom-[8px] left-[8px] box-border flex min-h-14 items-center gap-3 rounded-[22px] border-0 bg-card py-2 pr-[18px] pl-5 text-left text-ink"
         >
           <span className="min-w-0 flex-1 basis-0 text-[15px] leading-[1.3] font-semibold">{st('line.ask', { dish: line.dish })}</span>
-          <span className="text-[17px] font-bold text-cta">{st('line.add', { amount: inr(line.paise) })}</span>
+          <span className="text-[17px] font-bold text-go">{st('line.add', { amount: inr(line.paise) })}</span>
         </button>
       )}
     </div>

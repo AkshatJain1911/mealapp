@@ -74,7 +74,7 @@ export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor,
                   onClick={onRecipe}
                   onPointerDown={(e) => e.stopPropagation()}
                   className="mt-[10px] flex h-11 items-center gap-2 rounded-[22px] border-0 px-4 text-[14px] font-bold"
-                  style={{ color: mine ? 'var(--color-cta-ink)' : 'var(--color-ink)', background: mine ? 'var(--color-cta)' : 'var(--color-card)' }}
+                  style={{ color: mine ? 'var(--color-dark)' : 'var(--color-ink)', background: mine ? 'var(--color-go)' : 'var(--color-card)' }}
                 >
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /><path d="M9 9h6M9 13h6" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
                   {pt(mine ? 'swap.my_recipe' : 'swap.recipe', { dish: current.name })}
@@ -94,7 +94,7 @@ export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor,
                   aria-pressed={on}
                   onClick={() => onFilter(f)}
                   className="h-11 shrink-0 rounded-[22px] border-0 px-4 text-[14px] font-bold"
-                  style={{ background: on ? 'var(--color-cta)' : 'var(--color-card)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}
+                  style={{ background: on ? 'var(--color-ink)' : 'var(--color-card)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}
                 >
                   {pt(f === 'cheap' && buy ? 'swap.filter.nothing' : FILTER_LABEL[f])}
                 </button>
@@ -121,7 +121,7 @@ export function SwapSheet({ plan, day, slot, filter, query, short, mine, buyFor,
                       <span className="shrink-0 text-[14px] font-bold text-muted">{pt('swap.buy', { amount: formatPaise(buy.get(o.dish.id)!.cost_paise) })}</span>
                     )
                   ) : (
-                    <span className="shrink-0 text-[14px] font-bold" style={{ color: o.delta_paise < 0 ? 'var(--color-cta)' : 'var(--color-muted)' }}>
+                    <span className="shrink-0 text-[14px] font-bold" style={{ color: o.delta_paise < 0 ? 'var(--color-good)' : 'var(--color-muted)' }}>
                       {formatDelta(o.delta_paise)}
                     </span>
                   )}

@@ -10,14 +10,16 @@ export type GroupId = 'veg' | 'dairy' | 'protein' | 'grain' | 'snack';
 /** Oil, salt, masalas, tea, sugar: needed, but most kitchens have them, so they start unticked. */
 export type Section = GroupId | 'basic';
 
-/** List order, from the design (protein is not in it: no veg household sees it). Titles: gt('group.…'). */
-export const GROUPS: readonly { id: GroupId }[] = [
-  { id: 'veg' },
-  { id: 'dairy' },
-  { id: 'protein' },
-  { id: 'grain' },
-  { id: 'snack' },
+/** List order and icon tint, from the design (protein is not in it: no veg household sees it). Titles: gt('group.…'). */
+export const GROUPS: readonly { id: GroupId; tint: string }[] = [
+  { id: 'veg', tint: '#E3F1DA' },
+  { id: 'dairy', tint: '#E2ECF8' },
+  { id: 'protein', tint: '#F9E0D2' },
+  { id: 'grain', tint: '#F8EBCB' },
+  { id: 'snack', tint: '#F9E0D2' },
 ];
+export const BASIC_TINT = '#FAD2BC';
+export const tintOf = (s: Section): string => GROUPS.find((g) => g.id === s)?.tint ?? BASIC_TINT;
 
 /** How an amount is written: loose by weight, in pieces, in bunches, or in packs. */
 export type PackStyle = 'loose' | 'piece' | 'bunch' | 'pack' | 'tub';

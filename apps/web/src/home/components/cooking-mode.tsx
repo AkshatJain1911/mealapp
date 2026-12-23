@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ht } from '@/i18n/home';
 import { Sheet } from '@/plan/components/sheet';
 import type { CookStep } from '../cooking';
-import type { PlateOf } from '../plate';
+import { glowOf, type PlateOf } from '../plate';
 import { Plate } from './plate';
 
 /** Keeps the screen on while cooking, where the browser supports it; again after the tab comes back. */
@@ -53,6 +53,7 @@ export function CookingMode({ name, who, plate, steps, onClose, onDone }: {
     >
       {(grab) => (
         <>
+          <span aria-hidden="true" className="pointer-events-none absolute -inset-x-24 -top-[40px] h-[560px] opacity-40" style={{ background: `radial-gradient(closest-side, ${glowOf(plate)}, transparent)` }} />
           <div {...grab} className="relative flex items-center gap-3">
             <div className="min-w-0 flex-1 basis-0">
               <div className="text-[18px] font-extrabold tracking-[-0.5px]">{name}</div>
@@ -73,7 +74,7 @@ export function CookingMode({ name, who, plate, steps, onClose, onDone }: {
           <div className="relative mt-[18px] flex gap-[6px]" aria-hidden="true">
             {steps.map((_, k) => (
               <span key={k} className="h-[6px] flex-1 basis-0 overflow-hidden rounded-[3px] bg-track">
-                {k <= at && <span className="bar-in block size-full bg-cta" />}
+                {k <= at && <span className="bar-in block size-full bg-ink" />}
               </span>
             ))}
           </div>

@@ -168,7 +168,7 @@ export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
       label={title}
       onClose={onClose}
       className={dark
-        ? 'forest top-0 flex flex-col px-5'
+        ? 'daylight top-0 flex flex-col bg-[#14140F] px-5 text-[#EFEDE7]'
         : 'flex h-[min(744px,calc(100%-24px))] flex-col rounded-t-[34px] bg-sheet px-4 pt-[22px]'}
       style={dark
         ? { paddingTop: 'calc(20px + env(safe-area-inset-top))', paddingBottom: 'calc(30px + env(safe-area-inset-bottom))' }
@@ -194,7 +194,7 @@ export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
           {view === 'home' && dishes.length > 1 && (
             <div role="group" aria-label={ht('rec.which_dish')} className="mt-3 flex gap-[7px] pl-[6px]">
               {dishes.map((d, k) => (
-                <button key={d.id} type="button" aria-pressed={k === at} onClick={() => pickDish(k)} className="h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold" style={{ background: k === at ? 'var(--color-cta)' : 'var(--color-card)', color: k === at ? 'var(--color-paper)' : 'var(--color-ink)' }}>
+                <button key={d.id} type="button" aria-pressed={k === at} onClick={() => pickDish(k)} className="h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold" style={{ background: k === at ? 'var(--color-ink)' : 'var(--color-card)', color: k === at ? 'var(--color-paper)' : 'var(--color-ink)' }}>
                   {d.name}
                 </button>
               ))}
@@ -251,15 +251,15 @@ function HomeView({ dish, own, people, onCamera, onType, onFlip, onEdit, onRemov
   return (
     <div className="wp-scroll mt-4 flex min-h-0 flex-1 basis-0 flex-col gap-[10px] overflow-y-auto overscroll-contain">
       {!own && (
-        <div className="forest shrink-0 rounded-[30px] pt-5 pr-4 pb-4 pl-5">
+        <div className="daylight shrink-0 rounded-[30px] bg-go pt-5 pr-4 pb-4 pl-5">
           <div className="text-[20px] font-extrabold tracking-[-0.6px]">{ht('rec.make.title')}</div>
-          <div className="mt-1 text-[14px] leading-[1.45] text-muted">{ht('rec.make.body')}</div>
+          <div className="mt-1 text-[14px] leading-[1.45] text-[#2B4030]">{ht('rec.make.body')}</div>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={onCamera} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-cta px-4 text-left text-[16px] font-bold text-paper">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z" stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.5" stroke="currentColor" strokeWidth="2.2" /></svg>
+            <button type="button" onClick={onCamera} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-ink px-4 text-left text-[16px] font-bold text-paper">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z" stroke="var(--color-go)" strokeWidth="2.2" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.5" stroke="var(--color-go)" strokeWidth="2.2" /></svg>
               {ht('rec.photo')}
             </button>
-            <button type="button" onClick={onType} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-card px-4 text-left text-[16px] font-bold text-ink">
+            <button type="button" onClick={onType} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-[rgba(255,255,255,0.65)] px-4 text-left text-[16px] font-bold text-ink">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" stroke="var(--color-ink)" strokeWidth="2.2" strokeLinejoin="round" /></svg>
               {ht('rec.type')}
             </button>
@@ -272,14 +272,15 @@ function HomeView({ dish, own, people, onCamera, onType, onFlip, onEdit, onRemov
           role="switch"
           aria-checked={using}
           onClick={onFlip}
-          className={`flex min-h-20 shrink-0 items-center justify-between gap-[14px] rounded-[28px] border-0 py-[14px] pr-[18px] pl-5 text-left font-bold text-ink ${using ? 'forest' : 'bg-card'}`}
+          className={`flex min-h-20 shrink-0 items-center justify-between gap-[14px] rounded-[28px] border-0 py-[14px] pr-[18px] pl-5 text-left font-bold text-ink ${using ? 'daylight' : ''}`}
+          style={{ background: using ? 'var(--color-go)' : 'var(--color-card)' }}
         >
           <span>
             <span className="block text-[18px] font-extrabold tracking-[-0.4px]">{ht('rec.use')}</span>
             <span className="mt-[2px] block text-[14px] leading-[1.35] font-medium text-soft">{ht(using ? 'rec.use.on' : 'rec.use.off')}</span>
           </span>
-          <span aria-hidden="true" className="box-border flex h-[34px] w-14 shrink-0 rounded-[17px] p-1" style={{ background: using ? 'var(--color-cta)' : 'var(--color-off)', justifyContent: using ? 'flex-end' : 'flex-start' }}>
-            <span className="size-[26px] rounded-full bg-cta-ink" />
+          <span aria-hidden="true" className="box-border flex h-[34px] w-14 shrink-0 rounded-[17px] p-1" style={{ background: using ? 'var(--color-ink)' : 'var(--color-off)', justifyContent: using ? 'flex-end' : 'flex-start' }}>
+            <span className="size-[26px] rounded-full bg-white" />
           </span>
         </button>
       )}
@@ -303,7 +304,7 @@ function HomeView({ dish, own, people, onCamera, onType, onFlip, onEdit, onRemov
         <div className="grid shrink-0 grid-cols-3 gap-[7px]">
           <button type="button" onClick={onEdit} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-ink">{ht('rec.edit')}</button>
           <button type="button" onClick={onCamera} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-ink">{ht('rec.new_photo')}</button>
-          <button type="button" onClick={onRemove} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-ink">{ht('rec.remove')}</button>
+          <button type="button" onClick={onRemove} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-bad">{ht('rec.remove')}</button>
         </div>
       )}
     </div>
@@ -331,7 +332,7 @@ function ReviewView({ draft, people, onChange, onSave }: {
     <>
       <div className="wp-scroll mt-3 flex min-h-0 flex-1 basis-0 flex-col gap-[10px] overflow-y-auto overscroll-contain">
         {draft.sample && (
-          <div className="shrink-0 rounded-[22px] bg-note text-note-ink px-[18px] py-[14px] text-[14px] leading-[1.45]">
+          <div className="shrink-0 rounded-[22px] bg-[#DCD2F0] text-dark px-[18px] py-[14px] text-[14px] leading-[1.45]">
             <b>{ht('rec.sample')}.</b> {ht('rec.sample.why')}
           </div>
         )}
@@ -348,7 +349,7 @@ function ReviewView({ draft, people, onChange, onSave }: {
             {choices.map((n) => {
               const on = n === draft.serves;
               return (
-                <button key={n} type="button" aria-pressed={on} onClick={() => onChange({ serves: n })} className="aspect-square w-full max-w-[46px] rounded-full border-0 p-0 text-[16px] font-bold" style={{ background: on ? 'var(--color-cta)' : 'var(--color-paper)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}>
+                <button key={n} type="button" aria-pressed={on} onClick={() => onChange({ serves: n })} className="aspect-square w-full max-w-[46px] rounded-full border-0 p-0 text-[16px] font-bold" style={{ background: on ? 'var(--color-ink)' : 'var(--color-paper)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}>
                   {n}
                 </button>
               );
@@ -481,20 +482,20 @@ function CameraView({ grab, cam, preview, onFile, onRefused, onRetry, onType, on
         <h2 aria-live="polite" className="m-0 text-[20px] font-extrabold tracking-[-0.6px]">{titleText}</h2>
         <CloseButton onClose={onClose} />
       </div>
-      <div className="relative my-[18px] min-h-0 flex-1 basis-0 overflow-hidden rounded-[30px] bg-card">
+      <div className="relative my-[18px] min-h-0 flex-1 basis-0 overflow-hidden rounded-[30px] bg-[#6B5B48]">
         {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL, never optimised */}
         {preview && <img src={preview} alt="" className="absolute inset-0 size-full object-cover" />}
-        <div aria-hidden="true" className="absolute inset-5 rounded-[24px] border-[3px] border-ink" />
-        {reading && <div aria-hidden="true" className="hm-scan absolute inset-x-5 top-[60px] h-[5px] rounded-[3px] bg-ink" />}
+        <div aria-hidden="true" className="absolute inset-5 rounded-[24px] border-[3px] border-[#B8E0A8]" />
+        {reading && <div aria-hidden="true" className="hm-scan absolute inset-x-5 top-[60px] h-[5px] rounded-[3px] bg-[#B8E0A8]" />}
         {!preview && !error && (
-          <p className="absolute inset-x-10 top-1/2 m-0 -translate-y-1/2 text-center text-[16px] leading-[1.45] font-semibold text-ink">{ht('rec.cam.hint')}</p>
+          <p className="absolute inset-x-10 top-1/2 m-0 -translate-y-1/2 text-center text-[16px] leading-[1.45] font-semibold text-[#EFEDE7]">{ht('rec.cam.hint')}</p>
         )}
         {error && (
-          <div role="alert" className="absolute inset-x-8 top-1/2 -translate-y-1/2 rounded-[24px] bg-cta p-5 text-cta-ink">
+          <div role="alert" className="absolute inset-x-8 top-1/2 -translate-y-1/2 rounded-[24px] bg-[#EFEDE7] p-5 text-[#14140F]">
             <p className="m-0 text-[16px] leading-[1.45] font-semibold">{ht(ERROR_TEXT[error])}</p>
             <div className="mt-4 flex flex-col gap-2">
-              <button type="button" onClick={onType} className="h-12 rounded-[24px] border-0 bg-cta-ink text-[15px] font-bold text-cta">{ht('rec.type_instead')}</button>
-              <button type="button" onClick={onRetry} className="h-12 rounded-[24px] border-0 bg-cta-ink/10 text-[15px] font-bold text-cta-ink">{ht(error === 'no_recipe' ? 'rec.new_photo' : 'rec.try_again')}</button>
+              <button type="button" onClick={onType} className="h-12 rounded-[24px] border-0 bg-[#14140F] text-[15px] font-bold text-[#EFEDE7]">{ht('rec.type_instead')}</button>
+              <button type="button" onClick={onRetry} className="h-12 rounded-[24px] border-0 bg-white text-[15px] font-bold text-[#14140F]">{ht(error === 'no_recipe' ? 'rec.new_photo' : 'rec.try_again')}</button>
             </div>
           </div>
         )}
@@ -502,14 +503,14 @@ function CameraView({ grab, cam, preview, onFile, onRefused, onRetry, onType, on
       <input ref={shoot} type="file" accept="image/*" capture="environment" onChange={picked} className="hidden" tabIndex={-1} aria-hidden="true" />
       <input ref={gallery} type="file" accept="image/*" onChange={picked} className="hidden" tabIndex={-1} aria-hidden="true" />
       {reading ? (
-        <div className="flex h-[84px] items-center justify-center text-[15px] text-muted">{ht('rec.cam.fix')}</div>
+        <div className="flex h-[84px] items-center justify-center text-[15px] text-[#BDBBB0]">{ht('rec.cam.fix')}</div>
       ) : (
         <div className="grid h-[84px] grid-cols-[1fr_84px_1fr] items-center">
-          <button type="button" onClick={() => gallery.current?.click()} className="h-12 border-0 bg-transparent text-[15px] font-bold text-ink">{ht('rec.cam.gallery')}</button>
+          <button type="button" onClick={() => gallery.current?.click()} className="h-12 border-0 bg-transparent text-[15px] font-bold text-[#EFEDE7]">{ht('rec.cam.gallery')}</button>
           <button type="button" onClick={() => shoot.current?.click()} aria-label={ht('rec.cam.take')} className="box-border flex size-[84px] items-center justify-center rounded-full border-4 border-[#EFEDE7] bg-transparent p-0">
-            <span className="size-16 rounded-full bg-ink" />
+            <span className="size-16 rounded-full bg-[#EFEDE7]" />
           </button>
-          <button type="button" onClick={onType} className="h-12 border-0 bg-transparent text-[15px] font-bold text-ink">{ht('rec.cam.type')}</button>
+          <button type="button" onClick={onType} className="h-12 border-0 bg-transparent text-[15px] font-bold text-[#EFEDE7]">{ht('rec.cam.type')}</button>
         </div>
       )}
     </>

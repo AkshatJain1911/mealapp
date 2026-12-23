@@ -26,7 +26,7 @@ const SITUATIONS: readonly [Situation, string][] = [
   ['fresh', 'Fresh plan, nothing done today'],
 ];
 
-const pill = (on: boolean) => ({ background: on ? 'var(--color-cta)' : 'var(--color-card)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' });
+const pill = (on: boolean) => ({ background: on ? 'var(--color-ink)' : 'var(--color-card)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSituation, onClose }: {
@@ -61,7 +61,7 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
                 // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                 window.location.assign('/');
               }}
-              className="mb-2 min-h-[56px] w-full rounded-[25px] border-0 bg-cta px-5 py-2 text-left text-[14px] font-bold text-paper"
+              className="mb-2 min-h-[56px] w-full rounded-[25px] border-0 bg-ink px-5 py-2 text-left text-[14px] font-bold text-paper"
             >
               Start again as a new user
               <span className="block text-[12px] font-medium opacity-70">Clears your name, answers, plan and orders</span>

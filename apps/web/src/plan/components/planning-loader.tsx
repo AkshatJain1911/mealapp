@@ -59,7 +59,7 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
       <p role="status" lang={lang} className="m-0 text-[26px] leading-[1.25] max-[340px]:text-[21px] font-semibold tracking-[-0.04em]">{translate(lang, 'planning.title')}</p>
 
       <div aria-hidden="true" className="relative mt-6 size-[330px] shrink-0 [@media(max-height:700px)]:-my-9 [@media(max-height:700px)]:scale-[0.76] [@media(max-height:600px)]:-my-[68px] [@media(max-height:600px)]:scale-[0.62]">
-        <div className="absolute inset-[34px] rounded-full border border-ink/10" />
+        <div className="absolute inset-[34px] rounded-full border border-white/10" />
         <div className="plate-turn absolute inset-0">
           <div className="pl-ring absolute inset-0 will-change-transform" style={{ animationDuration: `${LOADER_MS}ms` }}>
             {ring.map((photo, i) => {
@@ -67,14 +67,14 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
               return (
                 <Image
                   key={i} src={photo} alt="" sizes="76px" draggable={false} loading="eager"
-                  className="absolute size-[76px] rounded-full shadow-[0_10px_20px_rgb(9_24_18/0.25)]"
+                  className="absolute size-[76px] rounded-full shadow-[0_10px_24px_#000]"
                   style={{ left: 127 + 127 * Math.sin(a), top: 127 - 127 * Math.cos(a) }}
                 />
               );
             })}
           </div>
         </div>
-        <div className="absolute inset-[85px] rounded-full shadow-[0_16px_36px_rgb(9_24_18/0.25)]">
+        <div className="absolute inset-[85px] rounded-full shadow-[0_0_70px_10px_rgb(205_245_106/0.16)]">
           <span className="plate absolute inset-0 rounded-full" />
           {coming && day !== undefined && <span key={day} className="pl-land absolute inset-0"><Thali dishes={weekPlate(coming.plan, day)} size={160} ring /></span>}
         </div>
@@ -84,7 +84,7 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
         {done && sum ? (
           <div className="wp-a">
             <div className="text-[30px] leading-[1.2] font-bold tracking-[-0.045em]">{sum.total}</div>
-            <div className={`mt-1 text-[15px] font-semibold ${sum.over ? 'text-ink' : 'text-cta'}`}>{sum.under}</div>
+            <div className={`mt-1 text-[15px] font-semibold ${sum.over ? 'text-bad' : 'text-coriander'}`}>{sum.under}</div>
           </div>
         ) : coming && day !== undefined ? (
           <div key={day} className="wp-a">
@@ -99,7 +99,7 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
           const full = coming && planned.includes(i) && planned.indexOf(i) < landed;
           return (
             <div key={d} className="grid justify-items-center gap-[6px]">
-              <span className={`grid size-[38px] place-items-center rounded-full ${full ? '' : 'border-[1.5px] border-dashed border-ink/25'}`}>
+              <span className={`grid size-[38px] place-items-center rounded-full ${full ? '' : 'border-[1.5px] border-dashed border-white/25'}`}>
                 {full && <span className="pl-land block"><Thali dishes={weekPlate(coming.plan, i)} size={38} /></span>}
               </span>
               <span lang={lang} className={`text-[11px] leading-[1.3] font-semibold ${full ? 'text-ink' : 'text-muted'}`}>{translate(lang, `day.${d}.short`)}</span>
@@ -108,8 +108,8 @@ export function PlanningLoader({ coming, veg }: { coming: { plan: PlanState; ms:
         })}
       </div>
 
-      <div aria-hidden="true" lang={lang} className="bg-card relative mt-6 grid h-[52px] w-full shrink-0 place-items-center overflow-hidden rounded-full text-[15px] leading-[1.3] font-semibold">
-        <span className="pl-bar absolute inset-0 rounded-full border-r-[3px] border-cta bg-bubble" style={{ animationDuration: `${LOADER_MS}ms` }} />
+      <div aria-hidden="true" lang={lang} className="glass relative mt-6 grid h-[52px] w-full shrink-0 place-items-center overflow-hidden rounded-full text-[15px] leading-[1.3] font-semibold">
+        <span className="pl-bar absolute inset-0 rounded-full border-r-[3px] border-coriander bg-[#43581f]" style={{ animationDuration: `${LOADER_MS}ms` }} />
         {STEPS.map((s, i) => (
           <span
             key={s}

@@ -91,12 +91,13 @@ function draw(s: Shape, k: number) {
   }
 }
 
-/** One item: its photo when there is one, else its icon on a plain tile. `size` and `radius` come from where it sits (row 46/16, cart 44/15). */
-export function GroceryIcon({ id, icon, size, radius, className, style }: {
+/** One item: its photo when there is one, else its icon on a tinted tile. `size` and `radius` come from where it sits (row 46/16, cart 44/15). */
+export function GroceryIcon({ id, icon, size, radius, tint, className, style }: {
   id: string;
   icon: IconId;
   size: number;
   radius: number;
+  tint: string;
   className?: string;
   style?: CSSProperties;
 }) {
@@ -114,7 +115,7 @@ export function GroceryIcon({ id, icon, size, radius, className, style }: {
       viewBox="0 0 48 48"
       aria-hidden="true"
       className={`block shrink-0 ${className ?? ''}`}
-      style={{ borderRadius: radius, background: 'var(--color-tile)', ...style }}
+      style={{ borderRadius: radius, background: `var(--tile, ${tint})`, ...style }}
     >
       {ICONS[icon].map(draw)}
     </svg>

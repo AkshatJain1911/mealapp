@@ -62,29 +62,29 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers, addons 
           <div className="mt-[2px] text-[14px] font-medium text-muted">{dayMeta(plan, day)}</div>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={handlers.onShuffle} aria-label={pt('day.shuffle')} data-focus-key="shuffle" className="flex size-[46px] items-center justify-center rounded-full bg-card border-0">
+          <button type="button" onClick={handlers.onShuffle} aria-label={pt('day.shuffle')} data-focus-key="shuffle" className="flex size-[46px] items-center justify-center rounded-full glass border-0">
             <ShuffleIcon />
           </button>
-          <button type="button" onClick={() => handlers.onCook('cook')} aria-label={pt('day.cook')} data-focus-key="cook" className="flex size-[46px] items-center justify-center rounded-full bg-card border-0">
+          <button type="button" onClick={() => handlers.onCook('cook')} aria-label={pt('day.cook')} data-focus-key="cook" className="flex size-[46px] items-center justify-center rounded-full glass border-0">
             <SendIcon />
           </button>
         </div>
       </div>
 
       {soak && (
-        <div className="flex items-center gap-3 bg-card rounded-[24px] py-3 pr-3 pl-[18px]">
+        <div className="flex items-center gap-3 glass rounded-[24px] py-3 pr-3 pl-[18px]">
           <div className="grow">
             <div className="text-[15px] font-bold">{pt('soak.title', { what: soak.what })}</div>
             <div className="mt-[2px] text-[13px] text-muted">{pt('soak.body', { meals: soak.meals })}</div>
           </div>
-          <button type="button" onClick={handlers.onRemind} aria-pressed={reminded} className="h-11 shrink-0 rounded-[22px] border-0 bg-cta px-4 text-[14px] font-bold text-paper">
+          <button type="button" onClick={handlers.onRemind} aria-pressed={reminded} className="h-11 shrink-0 rounded-[22px] border-0 bg-ink px-4 text-[14px] font-bold text-paper">
             {pt(reminded ? 'soak.reminded' : 'soak.remind')}
           </button>
         </div>
       )}
 
       {isUnplanned(plan, day) && (
-        <div className="bg-card rounded-[24px] px-5 py-4 text-[15px] leading-[1.4] text-soft">
+        <div className="glass rounded-[24px] px-5 py-4 text-[15px] leading-[1.4] text-soft">
           {pt('day.unplanned', { day: dayInfo(plan, plan.week.days.findIndex((_, i) => !isUnplanned(plan, i))).full })}
         </div>
       )}

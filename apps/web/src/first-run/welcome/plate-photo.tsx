@@ -16,8 +16,8 @@ const STAGES = {
 
 /**
  * The photographed thali behind the logo and the welcome screen: one picture throughout, so the logo
- * screen flows into the welcome screen without a cut. The thali and a few garnishes are cut out of
- * their photo, so it sits on any page colour and can turn with no visible edge.
+ * screen flows into the welcome screen without a cut. The photo is a round scene that fades out at
+ * the rim, on a background of the page colour, so it can turn with no visible edge.
  */
 export function PlatePhoto({ stage, turn, quick }: { stage: PlateStage; /** Quarter turns so far; it springs to each new one. */ turn: number; quick: boolean }) {
   const reduce = useReducedMotion() ?? false;

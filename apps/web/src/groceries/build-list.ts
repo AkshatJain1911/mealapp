@@ -14,7 +14,7 @@ import { NUMBER_WORDS, gt } from '@/i18n/groceries';
 import { MONTHS_SHORT, WEEKDAYS_EN } from '@/i18n/plan';
 import { catalogue, cookingFrom, displayName } from '@/plan/planner-source';
 import type { PlanState } from '@/plan/types';
-import { CATALOG_ORDER, GROUPS, amount, basicRank, displayOf, packLabels } from './catalog';
+import { CATALOG_ORDER, GROUPS, amount, basicRank, displayOf, packLabels, tintOf } from './catalog';
 import { joinAnd, low } from './text';
 import type { GroceryItem, GroceryList } from './types';
 
@@ -198,7 +198,7 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     const d = displayOf(ing);
     const labels = packLabels(d.style, packs, packSize, ing.base_unit);
     const item: GroceryItem = {
-      id, name: d.name, name_hi: d.name_hi, section: d.section, icon: d.icon, unit: ing.base_unit,
+      id, name: d.name, name_hi: d.name_hi, section: d.section, icon: d.icon, tint: tintOf(d.section), unit: ing.base_unit,
       need: qty, pack_size: packSize, packs, pack_label: labels.en, pack_label_hi: labels.hi,
       uses: usesText(uses, dayNames, cat),
       note: noteFor(qty, packs, packSize, ing, plan.week.week_of, d.keeps),

@@ -38,8 +38,8 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
     <Sheet
       label={title}
       onClose={onCancel}
-      className={`gr-t rounded-t-[34px] px-5 pt-[26px] ${ready ? 'forest' : 'text-ink'}`}
-      style={{ background: ready ? undefined : 'var(--color-sheet)', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
+      className={`gr-t rounded-t-[34px] px-5 pt-[26px] ${ready ? 'daylight' : 'text-ink'}`}
+      style={{ background: ready ? 'var(--color-go)' : 'var(--color-sheet)', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
     >
       {(grab) => (
         <>
@@ -55,6 +55,7 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
                 icon={i.icon}
                 size={44}
                 radius={15}
+                tint={i.tint}
                 className={`cart-item ${!ranOut.has(i.id) && (ready || n < run.done) ? 'cart-item-in' : ''}`}
               />
             ))}
@@ -62,7 +63,7 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
           {!ready && !failed && (
             <>
               <div className="mt-5 h-3 overflow-hidden rounded-[6px] bg-track">
-                <div className="gr-bar h-3 rounded-[6px] bg-cta" style={{ transform: `scaleX(${total ? Math.min(1, run.done / total) : 0})` }} />
+                <div className="gr-bar h-3 rounded-[6px] bg-go" style={{ transform: `scaleX(${total ? Math.min(1, run.done / total) : 0})` }} />
               </div>
               <div className="mt-[14px] flex h-[58px] items-center justify-center">
                 <button type="button" onClick={onCancel} className="h-12 border-0 bg-transparent px-6 text-[15px] font-bold text-ink">
@@ -72,13 +73,13 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
             </>
           )}
           {failed && (
-            <button type="button" onClick={onCancel} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-cta text-[17px] font-bold text-paper">
+            <button type="button" onClick={onCancel} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-ink text-[17px] font-bold text-paper">
               {gt('cart.close')}
             </button>
           )}
           {ready && (
             <>
-              <div className="mt-[18px] rounded-[24px] bg-card px-[18px] py-[6px]">
+              <div className="mt-[18px] rounded-[24px] bg-[rgba(255,255,255,0.5)] px-[18px] py-[6px]">
                 {readyRows({ added, ranOut: list.filter((i) => ranOut.has(i.id)), notSold, quote, picks, shop }).map((r) => (
                   <div key={r.a} className="flex min-h-[42px] items-center justify-between gap-3 text-[15px]">
                     <span className="text-soft">{r.a}</span>
@@ -86,7 +87,7 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
                   </div>
                 ))}
               </div>
-              <button type="button" onClick={onPay} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-cta text-[17px] font-bold text-paper">
+              <button type="button" onClick={onPay} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-ink text-[17px] font-bold text-paper">
                 {gt('cart.pay', { store: shop })}
               </button>
               <p className="mt-3 mb-0 text-center text-[13px] text-soft">{gt('cart.nothing')}</p>

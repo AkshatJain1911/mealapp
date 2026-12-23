@@ -186,6 +186,7 @@ export interface Food {
   label: string;
   /** "Fish, coming up" */
   title: string;
+  tint: string;
   /** Inner SVG markup (viewBox 0 0 64 64), from the design. */
   pic: string;
   /** Meat, fish or egg: a veg household gets it only in the meal it picks. */
@@ -194,17 +195,17 @@ export interface Food {
 }
 
 export const FOODS: Readonly<Record<FoodKey, Food>> = {
-  fish: { label: 'Fish', title: 'Fish, coming up', nonveg: true, dishes: ['fish-curry', 'tawa-fish-fry', 'mustard-fish'],
+  fish: { label: 'Fish', title: 'Fish, coming up', tint: '#C5D9F2', nonveg: true, dishes: ['fish-curry', 'tawa-fish-fry', 'mustard-fish'],
     pic: '<path d="M46 32 60 20v24z" fill="#5F86B8"/><path d="M4 32C12 14 38 12 50 32 38 52 12 50 4 32z" fill="#7FA3CF"/><path d="M4 32C12 50 38 52 50 32z" fill="#DCE8F5"/><circle cx="15" cy="29" r="3" fill="#14140F"/><path d="M25 22c4 5 4 15 0 20" stroke="#5F86B8" stroke-width="2.5" fill="none" stroke-linecap="round"/>' },
-  chicken: { label: 'Chicken', title: 'Chicken, coming up', nonveg: true, dishes: ['chicken-curry', 'chicken-keema-matar'],
+  chicken: { label: 'Chicken', title: 'Chicken, coming up', tint: '#FAD2BC', nonveg: true, dishes: ['chicken-curry', 'chicken-keema-matar'],
     pic: '<path d="M38 38 52 52" stroke="#FBF5E3" stroke-width="7" stroke-linecap="round"/><circle cx="55" cy="50" r="5" fill="#FBF5E3"/><circle cx="50" cy="55" r="5" fill="#FBF5E3"/><path d="M10 26C8 12 24 4 36 12c10 7 10 20 4 27-8 8-28 4-30-13z" fill="#B9622F"/><path d="M17 23c0-6 7-10 13-8" stroke="#E09A62" stroke-width="4" fill="none" stroke-linecap="round"/>' },
-  egg: { label: 'Eggs', title: 'Eggs, coming up', nonveg: true, dishes: ['egg-bhurji', 'egg-curry'],
+  egg: { label: 'Eggs', title: 'Eggs, coming up', tint: '#F6E2A0', nonveg: true, dishes: ['egg-bhurji', 'egg-curry'],
     pic: '<path d="M24 12c9 0 16 14 16 24a16 15 0 0 1-32 0c0-10 7-24 16-24z" fill="#FFFDF5"/><ellipse cx="42" cy="42" rx="17" ry="14" fill="#FFFFFF"/><circle cx="42" cy="41" r="7.5" fill="#F2B632"/>' },
-  prawn: { label: 'Prawns', title: 'Prawns, coming up', nonveg: true, dishes: ['prawn-masala'],
+  prawn: { label: 'Prawns', title: 'Prawns, coming up', tint: '#F9DCCB', nonveg: true, dishes: ['prawn-masala'],
     pic: '<path d="M46 14C22 8 8 24 14 40c4 10 16 12 24 8" stroke="#EE8238" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M24 12l5 12M13 24l12 5M11 38l13-2M22 50l5-11" stroke="#C9581F" stroke-width="2.5"/><path d="M38 48l12 8M38 48l14 0" stroke="#C9581F" stroke-width="4" stroke-linecap="round"/><circle cx="45" cy="13" r="2.4" fill="#14140F"/>' },
-  paneer: { label: 'Paneer', title: 'Paneer, coming up', nonveg: false, dishes: ['matar-paneer', 'paneer-pulao'],
+  paneer: { label: 'Paneer', title: 'Paneer, coming up', tint: '#E3F1DA', nonveg: false, dishes: ['matar-paneer', 'paneer-pulao'],
     pic: '<path d="M8 28 34 16l22 9-27 13z" fill="#FFFDF5"/><path d="M8 28l21 10v16L8 43z" fill="#EFE6CC"/><path d="M29 38l27-13v16L29 54z" fill="#F7F0DC"/>' },
-  mushroom: { label: 'Mushroom', title: 'Mushroom, coming up', nonveg: false, dishes: ['mushroom-matar'],
+  mushroom: { label: 'Mushroom', title: 'Mushroom, coming up', tint: '#E8E0D2', nonveg: false, dishes: ['mushroom-matar'],
     pic: '<path d="M24 32h16l3 20c-6 5-16 5-22 0z" fill="#FBF5E3"/><path d="M6 34C6 16 20 8 32 8s26 8 26 26c-14 5-38 5-52 0z" fill="#A9713F"/><circle cx="22" cy="22" r="4" fill="#D9B68A"/><circle cx="38" cy="18" r="3.5" fill="#D9B68A"/><circle cx="46" cy="28" r="3" fill="#D9B68A"/>' },
 };
 

@@ -81,5 +81,5 @@ export function BackGuard() {
     return () => clearTimeout(t);
   }, []);
 
-  return cover ? <div aria-hidden="true" className="fixed inset-0 z-[100] bg-paper" /> : null;
+  return cover ? <div aria-hidden="true" className="fixed inset-0 z-[100] bg-[#EFEDE7]" /> : null;
 }
