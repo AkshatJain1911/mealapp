@@ -43,6 +43,8 @@ export const kn: Catalogue = {
   'budget.slider': 'ಪ್ರತಿ ವ್ಯಕ್ತಿಗೆ ವಾರದ ಬಜೆಟ್, ರೂಪಾಯಿಗಳಲ್ಲಿ',
   'budget.household': '{people}, ಇಡೀ ಮನೆ',
   'budget.presets': 'ಅಥವಾ ಒಂದನ್ನು ಆಯ್ಕೆ ಮಾಡಿ',
+  'budget.delivery': 'ಆರ್ಡರ್ ಮಾಡಿದರೆ, ಇಷ್ಟು ಹಣಕ್ಕೆ ಸುಮಾರು {n} ಊಟ',
+  'budget.delivery.hint': 'ಒಬ್ಬರಿಗೆ, ಒಂದು ಊಟಕ್ಕೆ ಸುಮಾರು {x}',
 
   'diet.title': 'ಮನೆಯಲ್ಲಿ ಏನು ತಿನ್ನುತ್ತೀರಿ?',
   'diet.body': 'ನಿಮಗೆ ಹೊಂದುವ ಅಡುಗೆಗಳನ್ನು ಮಾತ್ರ ಪ್ಲಾನ್ ಮಾಡುತ್ತೇವೆ.',

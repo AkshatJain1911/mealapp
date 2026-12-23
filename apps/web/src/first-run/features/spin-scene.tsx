@@ -6,13 +6,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatPaise } from '@/i18n';
 import { ft, type LanguageCode } from '@/i18n/first-run';
 import { Count } from './count';
-import bhurji from './dishes/bhurji.webp';
-import dosa from './dishes/dosa.webp';
-import khichdi from './dishes/khichdi.webp';
-import palakPaneer from './dishes/palak-paneer.webp';
-import pavBhaji from './dishes/pav-bhaji.webp';
-import pulao from './dishes/pulao.webp';
-import rajma from './dishes/rajma.webp';
+import bhurji from '@/photos/bhurji.webp';
+import dosa from '@/photos/dosa.webp';
+import khichdi from '@/photos/khichdi.webp';
+import palakPaneer from '@/photos/palak-paneer.webp';
+import pavBhaji from '@/photos/pav-bhaji.webp';
+import pulao from '@/photos/pulao.webp';
+import rajma from '@/photos/rajma.webp';
 
 /** What is on the wheel, clockwise, with an example cost for 3 people in rupees. Seven come to 1,680, as in the savings scene. */
 const DISHES = [

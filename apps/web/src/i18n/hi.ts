@@ -43,6 +43,8 @@ export const hi: Catalogue = {
   'budget.slider': 'प्रति व्यक्ति हफ़्ते का बजट, रुपये में',
   'budget.household': '{people}, पूरा घर',
   'budget.presets': 'या इनमें से चुनें',
+  'budget.delivery': 'बाहर से मंगाएं तो इतने में करीब {n} बार का खाना',
+  'budget.delivery.hint': 'एक व्यक्ति के लिए, करीब {x} प्रति मील',
 
   'diet.title': 'आप घर पर क्या खाते हैं?',
   'diet.body': 'हम सिर्फ़ वही खाना प्लान करेंगे जो आप खाते हैं।',

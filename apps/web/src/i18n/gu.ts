@@ -43,6 +43,8 @@ export const gu: Catalogue = {
   'budget.slider': 'વ્યક્તિ દીઠ અઠવાડિયાનું બજેટ, રૂપિયામાં',
   'budget.household': '{people}, આખું ઘર',
   'budget.presets': 'અથવા એક પસંદ કરો',
+  'budget.delivery': 'બહારથી મંગાવો તો આટલામાં આશરે {n} વખતનું જમવાનું',
+  'budget.delivery.hint': 'એક વ્યક્તિ માટે, એક વખતના આશરે {x}',
 
   'diet.title': 'તમે ઘરે શું ખાઓ છો?',
   'diet.body': 'તમને અનુકૂળ હોય તેવી જ વાનગીઓનો પ્લાન કરીશું.',
