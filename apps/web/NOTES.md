@@ -10,7 +10,8 @@
 - `app/page.tsx`: `/` is the first-run flow, then home. After the name it goes to `/onboarding` (household questions, from main), whose last answer starts the week's setup at `/plan` (there is no summary page; see Flow and navigation). The plan's subtitle (✎) opens `/onboarding?from=plan`: the questions start over with the answers filled in, and the last one returns to the plan, which plans the rest of the week again for the new answers. The cuisine question starts on "A bit of everything" and is optional in the saved draft, so people set up before it existed keep their plan and find it through ✎.
 - `first-run/first-run.tsx`: phases boot → splash → language → features → name → home. `home` renders home, which sends an unfinished setup back to its step. The splash shows once per visit (module flag). Splash timeline; persistent header; bowl progress (Continue on language fills 1, Continue on name fills 2 and 3).
 - `first-run/thali.tsx`: logo SVG and its colours (`THALI`); props `filled`, `assemble` (splash build), `initialFilled`.
-- `first-run/screens.tsx`: Language, Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
+- `first-run/welcome/`: the welcome and language screen. `food-art.tsx` is the food, drawn in SVG (no image files; `<FoodDefs/>` holds the shared gradients); `plates.tsx` is one meal per language (positions in % of the plate); `welcome-plate.tsx` drops a meal in; `welcome-screen.tsx` is the screen. A new language needs a plate there and `welcome.title` / `welcome.plate` in its file.
+- `first-run/screens.tsx`: Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
 - `first-run/features/`: carousel (`features-screen.tsx`), HTML mocks of Cart, Spin and Savings (`mocks.tsx`), `phone-frame.tsx`.
 - `first-run/ui.tsx`: Screen, Heading, PrimaryButton, Choice (radio in label), BackButton.
 - `first-run/storage.ts`: localStorage key `mealapp.first-run.v1` {language, name, age?, completed}; in-memory fallback when storage throws. `completed` → returning users get a ~0.3 s splash, then Today.
@@ -317,6 +318,10 @@ There is no backend: everything lives in this browser, in **one store** shared b
 - Framer Motion (v15) breaks CLAUDE.md's 50 KB rule; the user asked for it. It's loaded via `LazyMotion` + `domMax` (needed for `layoutId`), `m.*` only (`strict`).
 - Splash → header is one shared `layoutId="thali"`. The splash logo sits in its own layer outside AnimatePresence, or the handoff turns into a crossfade. `SplashStack` is drawn twice (mint layer and logo layer) so the logo lines up with the text. Only the copy's text is `invisible`; hiding the wrapper hid the logo.
 - The header logo mounts full (`initialFilled`) and empties mid-move. Mounting empty made the bowls go dark at take-off.
+- The welcome screen has no header: it holds the shared thali itself, at full size, so the splash logo grows into the plate and the plate shrinks into the header on Continue.
+- Until it is touched, the welcome plate goes once round the eight languages (once per visit; none under reduced motion). Only the picture, its label and the headline change: the chosen language, Continue and the screen-reader text don't. Swiping the plate picks the next language.
+- The Tamil headline is set smaller so it stays on one line at 320 px.
+- `Choice` sets `tabIndex={-1}` on its label, or `whileTap` makes the label a second tab stop.
 - Feature mocks are HTML, not screenshots: sharp, no image weight. Savings compares against ordering in, never groceries (decision 4), labelled "Example" (3 people, 7 dinners, ₹300 vs ₹80 a plate).
 - The carousel autoplays once (4 s a slide) and stops on touch, key or focus. The heading's own mount focus is excluded, or autoplay never starts.
 - Colour tokens were moved a few RGB units to the spec values; `/onboarding` uses the same tokens.

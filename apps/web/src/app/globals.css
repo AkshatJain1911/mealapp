@@ -114,6 +114,11 @@
     .step-in {
       animation: step-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
+
+    /* The loose spices around the welcome plate; each sets its own duration. */
+    .welcome-drift {
+      animation: welcome-drift 7s ease-in-out infinite alternate;
+    }
   }
 }
 
@@ -121,6 +126,15 @@
   from {
     opacity: 0;
     transform: translateX(0.75rem);
+  }
+}
+
+@keyframes welcome-drift {
+  from {
+    transform: translateY(-4%) rotate(-5deg);
+  }
+  to {
+    transform: translateY(5%) rotate(6deg);
   }
 }
 

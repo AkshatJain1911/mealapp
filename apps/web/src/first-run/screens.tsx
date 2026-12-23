@@ -1,8 +1,7 @@
 'use client';
 
-import { AnimatePresence, m } from 'framer-motion';
 import { useEffect, useRef } from 'react';
-import { LANGUAGES, ft, type LanguageCode } from '@/i18n/first-run';
+import { ft, type LanguageCode } from '@/i18n/first-run';
 import { AGE_RANGES, type AgeRange } from './storage';
 import { Choice, Heading, PrimaryButton, Screen } from './ui';
 
@@ -11,65 +10,6 @@ function useFocusOnMount<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   useEffect(() => ref.current?.focus({ preventScroll: true }), []);
   return ref;
-}
-
-/** A label that crossfades when the language changes: old and new share one grid cell, so nothing jumps. */
-function Crossfade({ lang, text }: { lang: LanguageCode; text: string }) {
-  return (
-    <span className="grid">
-      <AnimatePresence initial={false}>
-        <m.span
-          key={lang}
-          lang={lang}
-          className="[grid-area:1/1]"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.16 }}
-        >
-          {text}
-        </m.span>
-      </AnimatePresence>
-    </span>
-  );
-}
-
-export function LanguageScreen({ lang, onPick, onContinue, delay }: {
-  lang: LanguageCode;
-  onPick: (l: LanguageCode) => void;
-  onContinue: () => void;
-  delay: number;
-}) {
-  const heading = useFocusOnMount<HTMLHeadingElement>();
-  return (
-    <Screen delay={delay} footer={<PrimaryButton onClick={onContinue}><Crossfade lang={lang} text={ft(lang, 'continue')} /></PrimaryButton>}>
-      <Heading ref={heading} className="mt-4 text-[clamp(2.5rem,12vw,2.875rem)] leading-[1.1]">
-        <Crossfade lang={lang} text={ft(lang, 'greeting')} />
-      </Heading>
-      <p className="mt-2 text-[15px] leading-snug text-muted">{ft(lang, 'language.subtitle')}</p>
-      <fieldset className="mt-6">
-        <legend className="sr-only">{ft(lang, 'language.legend')}</legend>
-        <div className="grid grid-cols-2 gap-2.5">
-          {LANGUAGES.map((l) => {
-            const on = l.code === lang;
-            return (
-              <Choice
-                key={l.code}
-                name="language"
-                value={l.code}
-                checked={on}
-                onSelect={() => onPick(l.code)}
-                className={`flex min-h-[66px] flex-col justify-center rounded-[22px] px-4 py-2.5 ${on ? 'bg-ink text-white' : 'bg-card text-ink'}`}
-              >
-                <span lang={l.code} className="text-[19px] font-bold leading-tight tracking-[-0.01em]">{l.native}</span>
-                <span className={`mt-0.5 text-[11.5px] font-medium ${on ? 'text-mint' : 'text-muted'}`}>{l.english}</span>
-              </Choice>
-            );
-          })}
-        </div>
-      </fieldset>
-    </Screen>
-  );
 }
 
 export function NameScreen({ lang, name, age, onName, onAge, onContinue }: {

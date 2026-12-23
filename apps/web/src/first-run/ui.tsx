@@ -67,6 +67,8 @@ export function Choice({ name, value, checked, onSelect, className, children }: 
   return (
     <m.label
       whileTap={{ scale: 0.97 }}
+      // whileTap makes its element a tab stop; the radio inside is the one to focus.
+      tabIndex={-1}
       className={`cursor-pointer select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${className}`}
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onSelect} onClick={checked ? onSelect : undefined} className="sr-only" />

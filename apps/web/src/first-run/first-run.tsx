@@ -8,11 +8,12 @@ import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
 import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
-import { LanguageScreen, NameScreen } from './screens';
+import { NameScreen } from './screens';
 import { EMPTY_PROFILE, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
 import { Thali, type BowlFill } from './thali';
 import { BackButton } from './ui';
 import { useVisualViewportVars } from './use-visual-viewport';
+import { WelcomeScreen } from './welcome/welcome-screen';
 
 type Phase = 'boot' | 'splash' | 'language' | 'features' | 'name' | 'home';
 
@@ -140,19 +141,12 @@ function Flow() {
     <div lang={lang} className="fixed inset-x-0 top-0 bg-paper" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden">
         <LayoutGroup>
-          {!onSplash && (
+          {/* The welcome screen fills the page and has the plate itself; it shrinks into the header after. */}
+          {!onSplash && phase !== 'language' && (
             <header className="relative z-30 flex h-[68px] shrink-0 items-center justify-between px-5">
-              <AnimatePresence mode="wait" initial={false}>
-                {phase === 'features' || phase === 'name' ? (
-                  <m.div key="back" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-                    <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
-                  </m.div>
-                ) : (
-                  <m.span key="word" className="text-[17px] font-extrabold tracking-[-0.03em]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, delay: 0.5 }}>
-                    {t('app.name')}
-                  </m.span>
-                )}
-              </AnimatePresence>
+              <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
+                <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
+              </m.div>
               <m.div
                 layoutId={reduce ? undefined : 'thali'}
                 transition={MOVE}
@@ -167,11 +161,16 @@ function Flow() {
             </header>
           )}
 
+          <AnimatePresence>
+            {phase === 'language' && (
+              <m.div key="language" className="absolute inset-0 z-10" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
+                <WelcomeScreen lang={lang} onPick={(language) => update({ language })} onContinue={continueFromLanguage} move={MOVE} />
+              </m.div>
+            )}
+          </AnimatePresence>
+
           <main className="relative z-0 flex min-h-0 flex-1 flex-col">
             <AnimatePresence mode="wait">
-              {phase === 'language' && (
-                <LanguageScreen key="language" lang={lang} onPick={(language) => update({ language })} onContinue={continueFromLanguage} delay={0.28} />
-              )}
               {phase === 'features' && <FeaturesScreen key="features" lang={lang} onContinue={() => setPhase('name')} />}
               {phase === 'name' && (
                 <NameScreen
@@ -196,7 +195,8 @@ function Flow() {
               <m.div
                 key="mint"
                 className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-mint"
-                exit={{ opacity: 0, transition: { duration: quick ? 0.35 : 0.5, delay: quick ? 0 : 0.1 } }}
+                // Quick, or the plate growing underneath shows through it as a ghost.
+                exit={{ opacity: 0, transition: { duration: quick ? 0.35 : 0.14 } }}
                 onClick={leaveSplash}
               >
                 <SplashStack quick={quick} visible={phase === 'splash'}>
