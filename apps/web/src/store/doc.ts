@@ -1,19 +1,25 @@
 /**
  * The one saved document behind Today, Week and Groceries, and how it is checked, rolled over to a
- * new week and migrated from the v1 keys. Pure: no window, no React. The runtime is app-store.ts.
+ * new week and migrated from older saves (v1 keys, and v2 documents in the same key). Pure: no
+ * window, no React. The runtime is app-store.ts.
  *
  * Two parts:
  *  - `week`: this week only (the plan, grocery ticks, order status, what was cooked…). Reset when the
  *    week changes.
- *  - everything else (the "never" list, ratings, my recipes) is kept across weeks.
+ *  - everything else (the "never" list, ratings, my recipes, money saved, repeats, ways of eating) is
+ *    kept across weeks.
  */
 import { NO_PICKS, type Picks } from '@/groceries/compare';
 import type { StoreId } from '@/groceries/store/types';
 import { planSource as src } from '@/plan/source';
-import type { PlanState } from '@/plan/types';
+import type { PlanState, SwapSlot } from '@/plan/types';
 import { isRecipe, type MyRecipe } from '@/recipes/types';
 
 export const DOC_KEY = 'mealapp.v2';
+/** The saved text from before an upgrade, kept until the upgraded document reads back correctly. */
+export const BACKUP_KEY = 'mealapp.v2.backup';
+/** Saved text that couldn't be read, kept rather than dropped (for support; the app starts fresh). */
+export const UNREADABLE_KEY = 'mealapp.v2.unreadable';
 export const V1_PLAN_KEY = 'mealapp.plan.v1';
 export const V1_GROCERIES_KEY = 'mealapp.groceries.v1';
 /** v1 only ever saved the design's mock week. */
@@ -21,6 +27,19 @@ const V1_WEEK_OF = '2026-12-28';
 
 export type Rating = 'love' | 'ok' | 'never';
 export type MealKey = `${number}:${'breakfast' | 'lunch' | 'snack' | 'dinner'}`;
+
+/**
+ * What the plan needed at the last fixed point: when the week's plan first appeared, then when the
+ * main order was sent (or "I have everything"). Packs per ingredient, and the dishes of each meal
+ * (`${day}:${slot}` → dish ids) so a new item can say which meal it is for.
+ */
+export interface Baseline {
+  packs: Record<string, number>;
+  dishes: Record<string, string[]>;
+}
+
+/** The week's first order (everything) or a later one (only what changes added). */
+export type OrderKind = 'main' | 'extra';
 
 /** What went to an app with "Open … to pay". Not bought until the user says so. */
 export interface SentOrder {
@@ -31,17 +50,95 @@ export interface SentOrder {
   missing: string[];
   total_paise: number;
   at: string;
+  /** Absent in saves from before v3: read as 'main'. */
+  kind?: OrderKind;
+  /** "You save ₹X compared with …" as the screen showed it when the order was sent. Counted once confirmed. */
+  saving_paise?: number;
+  /** A main order moves the baseline; "Not yet" puts this one back. */
+  baseline_before?: Baseline | null;
+  /** Main order: items left out because the household has them (unticked, or for the sabziwala), in packs. */
+  home?: Record<string, number>;
+}
+
+/** An order the user said went through. Kept for the week, so a later order never hides the first. */
+export interface ConfirmedOrder {
+  id: string;
+  kind: OrderKind;
+  store: StoreId;
+  items: Record<string, number>;
+  total_paise: number;
+  saving_paise: number;
+  at: string;
 }
 
 /**
  * Order status: none (not ordered), sent (sent to the app, unconfirmed) or bought. `bought` adds up
- * across orders this week: what the household has. `missing` is what the last confirmed order lacked.
+ * across confirmed orders this week: what the household has. `missing` is what the last confirmed
+ * order lacked. `history`: every confirmed order this week, the main one first.
  */
 export interface Order {
   status: 'none' | 'sent' | 'bought';
   sent: SentOrder | null;
   bought: Record<string, number>;
   missing: string[];
+  history: ConfirmedOrder[];
+  /** Left out of the main order because the household had them: covered, but never spare. */
+  home?: Record<string, number>;
+}
+
+/** "Just me": one portion of a dish added to a meal, for one person. `by`: a pick, or a way of eating. */
+export interface Addon {
+  key: MealKey;
+  dish_id: string;
+  by: 'want' | WayKey;
+}
+
+export type WayKey = 'protein' | 'light' | 'sugar' | 'jain' | 'vrat' | 'gluten';
+export type Who = 'all' | 'me';
+
+/** One meal a way of eating changed for everyone: `from` → `to`. Turn off puts `from` back if `to` is still there. */
+export interface WayChange {
+  day: number;
+  slot: SwapSlot;
+  from: string;
+  to: string;
+}
+
+/** The way of eating on this week, and exactly what it changed. */
+export interface ActiveWay {
+  key: WayKey;
+  who: Who;
+  span: 'week' | 'always';
+  changes: WayChange[];
+  /** Dishes the user unticked: left as they were. */
+  dropped: string[];
+}
+
+/** Money saved, frozen when earned: a dinner cooked at home, or a confirmed order on the cheapest app. */
+export interface SavingEntry {
+  week_of: string;
+  kind: 'dinner' | 'app';
+  /** `${week_of}|${mealKey}` for a dinner, `${week_of}|order:${id}` for an order: counted once. */
+  key: string;
+  dish_id?: string;
+  paise: number;
+  at: string;
+}
+
+/** "Every Friday": a dish on that weekday's dinner in every new week, until turned off. */
+export interface Repeat {
+  id: string;
+  dish_id: string;
+  who: Who;
+  /** Monday = 0. */
+  weekday: number;
+}
+
+/** "From now on": a way of eating applied to every new plan. */
+export interface StandingWay {
+  key: WayKey;
+  who: Who;
+  dropped: string[];
 }
 
 /** Items a "Something new" pick needs, until the user deals with them. */
@@ -81,30 +178,40 @@ export interface WeekDoc {
   need: Need | null;
   /** "Just help me with tonight", with no plan: one dinner. */
   tonight: { day: number; dish_id: string } | null;
-  /** Kept last, so a document saved before this field existed serialises in the same key order. */
+  /** Kept after the v2 fields, so a document saved before a field existed serialises in the same key order. */
   setup: SetupStep | null;
+  /** v3. Null with no plan; filled in by the store whenever a plan appears without one. */
+  baseline: Baseline | null;
+  addons: Addon[];
+  way: ActiveWay | null;
 }
 
+export const DOC_VERSION = 3;
+
 export interface AppDoc {
-  v: 2;
+  v: 3;
   week: WeekDoc;
   never: Record<string, true>;
   /** By dish id. "Loved it" is kept for the planner to use later. */
   ratings: Record<string, Rating>;
   recipes: Record<string, MyRecipe>;
+  savings: SavingEntry[];
+  repeats: Repeat[];
+  ways: StandingWay[];
 }
 
-export const NO_ORDER: Order = { status: 'none', sent: null, bought: {}, missing: [] };
+export const NO_ORDER: Order = { status: 'none', sent: null, bought: {}, missing: [], history: [] };
 
 export function emptyWeek(weekOf: string, setup: SetupStep | null = null): WeekDoc {
   return {
     week_of: weekOf, plan: null, picks: NO_PICKS, store: null, order: NO_ORDER,
     cooked: {}, started: {}, out: {}, asked: {}, rated: {}, soaked: {}, need: null, tonight: null, setup,
+    baseline: null, addons: [], way: null,
   };
 }
 
 /** A first-time household: setup starts at the plan. */
-export const emptyDoc = (weekOf: string): AppDoc => ({ v: 2, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {} });
+export const emptyDoc = (weekOf: string): AppDoc => ({ v: 3, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {}, savings: [], repeats: [], ways: [] });
 
 const SETUP_STEPS: readonly (SetupStep | null)[] = ['plan', 'groceries', 'done', null];
 
@@ -164,15 +271,36 @@ export function validPicks(v: unknown): v is Picks {
     isFlags(p.basics) && typeof p.local === 'boolean' && (p.again === undefined || isFlags(p.again));
 }
 
+const isKind = (v: unknown) => v === undefined || v === 'main' || v === 'extra';
+
+function validBaseline(v: unknown): v is Baseline {
+  if (!obj(v)) return false;
+  const b = v as Partial<Baseline>;
+  return isCounts(b.packs, 9999) && obj(b.dishes) && Object.values(b.dishes).every(isStrings);
+}
+
+function validConfirmed(v: unknown): v is ConfirmedOrder {
+  if (!obj(v)) return false;
+  const c = v as Partial<ConfirmedOrder>;
+  return typeof c.id === 'string' && (c.kind === 'main' || c.kind === 'extra') && typeof c.store === 'string' && isCounts(c.items, 9999) &&
+    typeof c.total_paise === 'number' && typeof c.saving_paise === 'number' && typeof c.at === 'string';
+}
+
+/** v2 orders have no history: an empty one is added, and nothing else changes. */
 function validOrder(v: unknown): v is Order {
   if (!obj(v)) return false;
   const o = v as Partial<Order>;
   if (o.status !== 'none' && o.status !== 'sent' && o.status !== 'bought') return false;
   if (!isCounts(o.bought, 9999) || !isStrings(o.missing)) return false;
+  if (o.history !== undefined && !(Array.isArray(o.history) && o.history.every(validConfirmed))) return false;
+  if (o.home !== undefined && !isCounts(o.home, 9999)) return false;
   if (o.sent === null) return o.status !== 'sent';
   const s = o.sent as Partial<SentOrder> | undefined;
   return !!s && typeof s.store === 'string' && isCounts(s.items, 9999) && isStrings(s.missing) &&
-    typeof s.total_paise === 'number' && typeof s.at === 'string';
+    typeof s.total_paise === 'number' && typeof s.at === 'string' && isKind(s.kind) &&
+    (s.saving_paise === undefined || typeof s.saving_paise === 'number') &&
+    (s.baseline_before === undefined || s.baseline_before === null || validBaseline(s.baseline_before)) &&
+    (s.home === undefined || isCounts(s.home, 9999));
 }
 
 function validNeed(v: unknown): v is Need | null {
@@ -191,6 +319,7 @@ function validWeek(v: unknown, weekOf: string, freshFor: FreshFor): v is WeekDoc
   return validPicks(w.picks) && (w.store === null || typeof w.store === 'string') && validOrder(w.order) &&
     isFlags(w.cooked) && isFlags(w.started) && isFlags(w.out) && isFlags(w.asked) && isRatings(w.rated) && isFlags(w.soaked) &&
     validNeed(w.need) && SETUP_STEPS.includes(setupOf(w)) &&
+    (w.baseline === undefined || w.baseline === null || validBaseline(w.baseline)) &&
     (tonight === null || (obj(tonight) && Number.isInteger(tonight.day) && typeof tonight.dish_id === 'string' && !!src.dish(tonight.dish_id)));
 }
 
@@ -200,12 +329,69 @@ function cleanRecipes(v: unknown): Record<string, MyRecipe> {
   return Object.fromEntries(Object.entries(v).filter(([id, r]) => isRecipe(r, id) && !!src.dish(id))) as Record<string, MyRecipe>;
 }
 
+const WAY_KEYS: readonly string[] = ['protein', 'light', 'sugar', 'jain', 'vrat', 'gluten'];
+const isWho = (v: unknown) => v === 'all' || v === 'me';
+const SLOTS: readonly string[] = ['breakfast', 'dal', 'sabzi', 'snack', 'dinner'];
+
+/** The v3 parts of a week. A bad entry is dropped, never the rest of the week. */
+function cleanAddons(v: unknown): Addon[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((a): a is Addon => obj(a) && typeof a.key === 'string' && typeof a.dish_id === 'string' && !!src.dish(a.dish_id) &&
+    (a.by === 'want' || WAY_KEYS.includes(a.by as string)));
+}
+
+function cleanWay(v: unknown): ActiveWay | null {
+  if (!obj(v) || !WAY_KEYS.includes(v.key as string) || !isWho(v.who) || (v.span !== 'week' && v.span !== 'always')) return null;
+  const changes = Array.isArray(v.changes) ? v.changes.filter((c): c is WayChange => obj(c) && Number.isInteger(c.day) &&
+    SLOTS.includes(c.slot as string) && typeof c.from === 'string' && typeof c.to === 'string') : [];
+  return { key: v.key as WayKey, who: v.who as Who, span: v.span, changes, dropped: isStrings(v.dropped) ? v.dropped : [] };
+}
+
+function cleanSavings(v: unknown): SavingEntry[] {
+  if (!Array.isArray(v)) return [];
+  const seen = new Set<string>();
+  return v.filter((e): e is SavingEntry => {
+    if (!obj(e) || typeof e.week_of !== 'string' || (e.kind !== 'dinner' && e.kind !== 'app') || typeof e.key !== 'string' ||
+      typeof e.paise !== 'number' || !Number.isFinite(e.paise) || e.paise < 0 || typeof e.at !== 'string') return false;
+    if (seen.has(e.key)) return false; // counted once
+    seen.add(e.key);
+    return true;
+  });
+}
+
+function cleanRepeats(v: unknown): Repeat[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((r): r is Repeat => obj(r) && typeof r.id === 'string' && typeof r.dish_id === 'string' && !!src.dish(r.dish_id) &&
+    isWho(r.who) && Number.isInteger(r.weekday) && (r.weekday as number) >= 0 && (r.weekday as number) <= 6);
+}
+
+function cleanWays(v: unknown): StandingWay[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter((w): w is StandingWay => obj(w) && WAY_KEYS.includes(w.key as string) && isWho(w.who) && isStrings(w.dropped));
+}
+
+/** A week as saved (v2 or v3) with every v3 field present. Key order: the v2 fields, then the v3 ones. */
+function upgradeWeek(w: WeekDoc): WeekDoc {
+  const raw = w as Partial<WeekDoc>;
+  const order = { ...raw.order!, history: raw.order!.history ?? [] };
+  return {
+    ...w,
+    order,
+    setup: setupOf(w),
+    baseline: raw.baseline && validBaseline(raw.baseline) ? raw.baseline : null,
+    addons: cleanAddons(raw.addons),
+    way: cleanWay(raw.way),
+  };
+}
+
 // ─── Reading a saved document ────────────────────────────────────────────────────────────────
 
 export type ParseResult =
   | { kind: 'ok'; doc: AppDoc }
   /** Valid, but saved in an earlier week: rolled over to this one. */
   | { kind: 'rolled'; doc: AppDoc }
+  /** A v2 document, read into v3 with nothing lost. The store keeps a copy of the old one until v3 reads back. */
+  | { kind: 'upgraded'; doc: AppDoc }
   | { kind: 'bad' };
 
 /**
@@ -220,9 +406,13 @@ export function parseDoc(json: string | null, weekOf: string, freshFor: FreshFor
   } catch {
     return { kind: 'bad' };
   }
-  if (!obj(raw) || raw.v !== 2 || !isFlags(raw.never) || !isRatings(raw.ratings) || !obj(raw.week)) return { kind: 'bad' };
+  if (!obj(raw) || (raw.v !== 2 && raw.v !== 3) || !isFlags(raw.never) || !isRatings(raw.ratings) || !obj(raw.week)) return { kind: 'bad' };
+  const old = raw.v === 2;
   // Same key order as emptyDoc, so a document read back serialises exactly as it was written.
-  const make = (week: WeekDoc): AppDoc => ({ v: 2, week, never: raw.never as Record<string, true>, ratings: raw.ratings as Record<string, Rating>, recipes: cleanRecipes(raw.recipes) });
+  const make = (week: WeekDoc): AppDoc => ({
+    v: 3, week, never: raw.never as Record<string, true>, ratings: raw.ratings as Record<string, Rating>, recipes: cleanRecipes(raw.recipes),
+    savings: cleanSavings(raw.savings), repeats: cleanRepeats(raw.repeats), ways: cleanWays(raw.ways),
+  });
   const week = raw.week as Partial<WeekDoc>;
   if (week.week_of !== weekOf) {
     const prevWeek = typeof week.week_of === 'string' ? week.week_of : '';
@@ -230,7 +420,7 @@ export function parseDoc(json: string | null, weekOf: string, freshFor: FreshFor
   }
   // A week that no longer checks out gets a fresh plan. It had a saved plan, so setup counts as done.
   if (!validWeek(week, weekOf, freshFor)) return { kind: 'rolled', doc: make({ ...emptyWeek(weekOf, 'done'), plan: freshPlan(weekOf, freshFor, raw.never as Record<string, true>) }) };
-  return { kind: 'ok', doc: make({ ...week, setup: setupOf(week) }) };
+  return { kind: old ? 'upgraded' : 'ok', doc: make(upgradeWeek(week as WeekDoc)) };
 }
 
 /** A fresh week's plan, with this household's "never" dishes swapped for their best-fit alternative. */
@@ -255,8 +445,15 @@ export function freshPlan(weekOf: string, freshFor: FreshFor, never: Record<stri
  */
 export function rollover(doc: AppDoc, weekOf: string, freshFor: FreshFor, prevWeekOf: string, hadPlan: boolean): AppDoc {
   const consecutive = hadPlan && addDays(prevWeekOf, 7) === weekOf;
-  return { ...doc, week: { ...emptyWeek(weekOf, consecutive ? 'plan' : null), plan: consecutive ? freshPlan(weekOf, freshFor, doc.never) : null } };
+  const next: AppDoc = { ...doc, week: { ...emptyWeek(weekOf, consecutive ? 'plan' : null), plan: consecutive ? freshPlan(weekOf, freshFor, doc.never) : null } };
+  return consecutive ? standing.apply(next) : next;
 }
+
+/**
+ * Repeats ("Every Friday") and ways of eating "from now on", put on a newly planned week. Set by
+ * wants/apply.ts at load (it needs the dish catalogue); identity until then, so doc.ts stays light.
+ */
+export const standing: { apply: (doc: AppDoc) => AppDoc } = { apply: (d) => d };
 
 const addDays = (iso: string, n: number): string => {
   const d = new Date(`${iso}T00:00:00Z`);

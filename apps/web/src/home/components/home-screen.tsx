@@ -10,6 +10,8 @@ import { loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { buildGroceryList } from '@/groceries/build-list';
 import { inCart, isOn, qtyOf } from '@/groceries/compare';
+import { changedDishIds, compareNeeds, coveredOf } from '@/groceries/needs';
+import { baselineNow, needFor } from '@/groceries/week-need';
 import { joinAnd } from '@/groceries/text';
 import type { GroceryList } from '@/groceries/types';
 import { formatPaise } from '@/i18n';
@@ -37,7 +39,7 @@ import {
   doorsText, hello, keepNote, mealKey, mealView, missedFact, missingFact, nextMeal, pickTask, recipeDishes, restTiles, slotPassed,
   soakFact, upcoming, type MainSlot, type MealView, type Task,
 } from '../model';
-import { confirmBought, haveEverything, notYet, sendToApp } from '../order';
+import { confirmOrder, declineOrder, haveEverything, haveEverythingDoc, sendToApp } from '../order';
 import type { PlateOf } from '../plate';
 import { useCheapest } from '../use-cheapest';
 import { Doors, Logo, MealCard, OutCard, RateCard, TaskCard, Tiles, WeekCard, type TaskModel, type TileModel, type WeekRow } from './cards';
@@ -117,10 +119,16 @@ const dishMeta = (d: PlanDish) => (d.side ? ht('meal.with', { mins: d.prep_mins,
 /** Packs of each item, as the list suggests them (× the stepper). */
 const packsOf = (items: GroceryList['items'], picks: AppDoc['week']['picks']) => Object.fromEntries(items.map((i) => [i.id, i.packs * qtyOf(picks, i.id)]));
 
-/** After a purchase the stepper and "buy again" ticks start over: the list now asks only for what's new. */
+/**
+ * After a purchase the stepper and "buy again" ticks start over: the list now asks only for what's
+ * new. Items left out of the main order because the household had them are covered now, so their
+ * "untick" goes too: if a change later needs more of one, it is ticked like any new item.
+ */
 function afterPurchase(d: AppDoc, bought: Readonly<Record<string, number>>): AppDoc {
   const qty = Object.fromEntries(Object.entries(d.week.picks.qty).filter(([id]) => !(id in bought)));
-  return { ...d, week: { ...d.week, picks: { ...d.week.picks, qty, again: {} } } };
+  const home = d.week.order.home ?? {};
+  const off = Object.fromEntries(Object.entries(d.week.picks.off).filter(([id]) => !(id in home))) as Record<string, true>;
+  return { ...d, week: { ...d.week, picks: { ...d.week.picks, qty, off, again: {} } } };
 }
 
 function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
@@ -149,10 +157,12 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     [stored, tonight, week.week_of, today],
   );
   const ingredientsOf = useMemo(() => ingredientsOfFor(doc.recipes), [doc.recipes]);
-  const list = useMemo(
-    () => buildGroceryList(plan ?? emptyPlanFor(week.week_of), household, undefined, { bought: order.bought, recipeFor: recipeForList(doc.recipes) }),
-    [plan, week.week_of, order.bought, doc.recipes],
+  // The one comparison (groceries/needs.ts): covered = bought + sent (until answered) + at home.
+  const cmp = useMemo(
+    () => compareNeeds({ need: needFor(plan ?? emptyPlanFor(week.week_of), doc.recipes, week.addons), covered: coveredOf(order), baseline: week.baseline }),
+    [plan, week.week_of, doc.recipes, week.addons, order, week.baseline],
   );
+  const list = cmp.list;
   const toBuy = inCart(list, week.picks);
   const listIds = useMemo(() => new Set(list.items.map((i) => i.id)), [list]);
   const have = stored ? haveFrom({ bought: order.status === 'bought' ? order.bought : null, off: week.picks.off, listIds }) : haveWithoutPlan(week.picks.off);
@@ -215,12 +225,9 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const task: Task | null = stored && !sunday
     ? pickTask({ status: order.status, missing, missed, need: needIds.length ? { ids: needIds, slot: needSlot, bought: order.status === 'bought' } : null, soak, toOrder: toBuy.length })
     : null;
-  const cheapest = useCheapest(list, toBuy, week.picks, task?.type === 'order');
+  const cheapest = useCheapest(list, toBuy, week.picks, task?.type === 'order' || task?.type === 'extra');
 
-  const confirmed = () => act((d) => {
-    const o = confirmBought(d.week.order);
-    return afterPurchase(withWeek(d, { order: o }), d.week.order.sent?.items ?? {});
-  }, ht('toast.order_done'));
+  const confirmed = () => act((d) => afterPurchase(confirmOrder(d, new Date().toISOString()), d.week.order.sent?.items ?? {}), ht('toast.order_done'));
 
   const taskModel = (t: Task): TaskModel => {
     switch (t.type) {
@@ -228,10 +235,14 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         const s = order.sent!;
         const n = Object.keys(s.items).length;
         const store = { swiggy: 'Instamart', blinkit: 'Blinkit', zepto: 'Zepto' }[s.store];
+        // A later order is asked about for its own items only.
+        const sub = s.kind === 'extra'
+          ? ht('task.asked.sub_extra', { store, items: joinAnd(Object.keys(s.items).map((id) => lower(ingredientName(id)))), total: formatPaise(s.total_paise) })
+          : ht('task.asked.sub', { store, n, total: formatPaise(s.total_paise) });
         return {
-          first: true, title: ht('task.asked.title'), sub: ht('task.asked.sub', { store, n, total: formatPaise(s.total_paise) }),
+          first: true, title: ht('task.asked.title'), sub,
           yes: { label: ht('task.asked.yes'), onClick: confirmed },
-          no: { label: ht('task.asked.no'), onClick: () => act((d) => withWeek(d, { order: notYet(d.week.order) }), ht('toast.not_yet')) },
+          no: { label: ht('task.asked.no'), onClick: () => act(declineOrder, ht('toast.not_yet')) },
         };
       }
       case 'missing': {
@@ -314,10 +325,26 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
             label: ht('task.order.no'),
             onClick: () => act((d) => {
               const items = packsOf(toBuy, d.week.picks);
-              return afterPurchase(withWeek(d, { order: haveEverything(d.week.order, items), need: null }), items);
+              return afterPurchase(withWeek(haveEverythingDoc(d, items, baselineNow(d)), { need: null }), items);
             }, ht('toast.have_all')),
           },
         };
+      case 'extra': {
+        const dishes = changedDishIds(toBuy, week.baseline).map((id) => lower(planSource.dish(id)?.name ?? id));
+        return {
+          first: false,
+          title: ht(t.count === 1 ? 'task.extra.title.one' : 'task.extra.title.other', { n: t.count }),
+          sub: dishes.length ? ht('task.extra.sub', { dishes: joinAnd(dishes) }) : upper(joinAnd(toBuy.map((i) => lower(ingredientName(i.id))))),
+          yes: { label: ht('task.extra.yes'), href: '/groceries' },
+          no: {
+            label: ht('task.extra.no'),
+            onClick: () => act((d) => {
+              const items = packsOf(toBuy, d.week.picks);
+              return afterPurchase(withWeek(d, { order: haveEverything(d.week.order, items) }), items);
+            }, ht('toast.have_all')),
+          },
+        };
+      }
     }
   };
 
@@ -382,10 +409,9 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     const r = d.recipes[dishId];
     const o = d.week.order;
     if (!p || !r?.on || o.status === 'none') return d;
-    const covered = o.status === 'bought' ? o.bought : o.sent?.items ?? {};
     const ids = new Set(recipeIngredients(r).map((x) => x.ingredient_id));
-    const l = buildGroceryList(p, household, undefined, { bought: covered, recipeFor: recipeForList(d.recipes) });
-    const items = l.items.filter((i) => ids.has(i.id) && !i.have && !(i.id in covered));
+    const l = compareNeeds({ need: needFor(p, d.recipes, d.week.addons), covered: coveredOf(o), baseline: d.week.baseline }).list;
+    const items = l.items.filter((i) => ids.has(i.id) && !i.have);
     if (!items.length) return d;
     const need: Need = { key: mealKey(today, slot), dish_id: dishId, ids: items.map((i) => i.id), cost_paise: items.reduce((n, i) => n + (i.seed_pack_paise ?? 0) * i.packs, 0) };
     return withWeek(d, { need });
@@ -531,7 +557,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     ? restTiles(stored, today, sunday ? null : night ? 'dinner' : cardSlot, sunday ? 'breakfast' : night ? 'night' : cardSlot ?? 'night', week)
       .map((t) => ({ key: t.slot, label: t.label, name: t.name, plate: plateOfView(t.view), faded: t.faded }))
     : [];
-  const doors = stored ? doorsText(stored, today, night, toBuy.length, needIds.length) : null;
+  const doors = stored ? doorsText(stored, today, night, toBuy.length, needIds.length, order.status === 'bought') : null;
 
   // ─── Cooking mode ───
   const cookSlot = overlay?.type === 'cook' ? overlay.slot : null;
@@ -565,7 +591,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
           if (!id) return d;
           const bought = { ...allPacks };
           delete bought[id];
-          return withWeek(d, { order: { status: 'bought', sent: null, bought, missing: [id] }, need: null });
+          return withWeek(d, { order: { status: 'bought', sent: null, bought, missing: [id], history: [] }, need: null });
         }
         case 'missed': {
           const k = mealKey(today, 'lunch');

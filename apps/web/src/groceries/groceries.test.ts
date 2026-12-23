@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { planSource } from '@/plan/source';
 import type { PlanState } from '@/plan/types';
 import { CATALOGUE, buildGroceryList, leftoverNote } from './build-list';
+import { compareNeeds } from './needs';
 import { NO_PICKS, allBought, cheapest, inCart, rowModel, screenModel, storeSum, sumsFor, type Picks, type QuoteState } from './compare';
 import { REFERENCE_LIST } from './reference-list';
 import { shareRows, shareUrl } from './share';
@@ -308,7 +309,7 @@ describe('opened from home after buying', () => {
   const all = Object.fromEntries(list.items.map((i) => [i.id, i.packs]));
 
   it('everything bought: nothing left to order', () => {
-    const after = buildGroceryList(week, household, undefined, { bought: all });
+    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: all, sent: {} }, baseline: null }).list;
     expect(after.items.every((i) => i.have)).toBe(true);
     expect(inCart(after, NO_PICKS)).toEqual([]);
     expect(allBought(after, NO_PICKS)).toBe(true);
@@ -321,7 +322,7 @@ describe('opened from home after buying', () => {
     const some = { ...all };
     delete some.potato;
     delete some.onion;
-    const after = buildGroceryList(week, household, undefined, { bought: some });
+    const after = compareNeeds({ need: list, covered: { status: 'bought', bought: some, sent: {} }, baseline: null }).list;
     expect(allBought(after, NO_PICKS)).toBe(false);
     expect(inCart(after, NO_PICKS).map((i) => i.id).sort()).toEqual(['onion', 'potato']);
     const q = await quotesFor(after);

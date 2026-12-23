@@ -107,9 +107,15 @@ describe('task priority', () => {
     expect(pickTask({ ...all, status: 'none', missing: null, missed: null, need: null, soak: null })).toEqual({ type: 'order', count: 32 });
   });
 
-  it('nothing to buy, or already bought: no shopping task', () => {
+  it('nothing to buy: no shopping task; after buying, what is left is "new items to buy"', () => {
     expect(pickTask(facts({ toOrder: 0 }))).toBeNull();
-    expect(pickTask(facts({ status: 'bought', toOrder: 5 }))).toBeNull();
+    expect(pickTask(facts({ status: 'bought', toOrder: 0 }))).toBeNull();
+    expect(pickTask(facts({ status: 'bought', toOrder: 5 }))).toEqual({ type: 'extra', count: 5 });
+  });
+
+  it('one card at most: today\'s items and soaking come before new items to buy', () => {
+    expect(pickTask(facts({ status: 'bought', toOrder: 3, need: { ids: ['carrot'], slot: 'dinner', bought: true } }))?.type).toBe('need');
+    expect(pickTask(facts({ status: 'bought', toOrder: 3, soak: 'rajma' }))?.type).toBe('soak');
   });
 
   it('an empty need is no task', () => {
@@ -251,7 +257,9 @@ describe('order status', () => {
 
   it('Yes, it did → bought; what was missing stays to buy', () => {
     const o = confirmBought(sendToApp(NO_ORDER, sent));
-    expect(o).toEqual({ status: 'bought', sent: null, bought: { potato: 1, onion: 2 }, missing: ['paneer'] });
+    expect(o).toMatchObject({ status: 'bought', sent: null, bought: { potato: 1, onion: 2 }, missing: ['paneer'] });
+    expect(o.history).toHaveLength(1);
+    expect(o.history[0]).toMatchObject({ kind: 'main', store: 'swiggy', items: { potato: 1, onion: 2 }, total_paise: 335700 });
   });
 
   it('Not yet → back to not ordered (or bought, if an earlier order went through)', () => {
@@ -267,7 +275,7 @@ describe('order status', () => {
   });
 
   it('I have everything → bought, nothing missing', () => {
-    expect(haveEverything(NO_ORDER, { potato: 2 })).toEqual({ status: 'bought', sent: null, bought: { potato: 2 }, missing: [] });
+    expect(haveEverything(NO_ORDER, { potato: 2 })).toEqual({ status: 'bought', sent: null, bought: { potato: 2 }, missing: [], history: [] });
   });
 });
 

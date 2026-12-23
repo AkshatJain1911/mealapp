@@ -1,5 +1,6 @@
 /**
- * The one store for Today, Week and Groceries: a single localStorage entry (`mealapp.v2`).
+ * The one store for Today, Week and Groceries: a single localStorage entry (`mealapp.v2`; the
+ * document inside is version 3 since money saved and new-item tracking).
  *
  * - Every screen reads it with useAppDoc() and writes with update(). A write notifies every screen
  *   in this tab at once (Next keeps left routes mounted but hidden) and other tabs via `storage`.
@@ -7,12 +8,17 @@
  *   memory for this visit, and v1 data is left untouched.
  * - First run of v2: the v1 keys are migrated, v2 is written, read back and checked, and only then
  *   are the v1 keys removed. If anything fails, v1 stays and the app carries on.
+ * - Upgrading a v2 document: the saved text is first copied to `mealapp.v2.backup`, the v3 document
+ *   is written, read back and checked, and only then is the copy removed. If the check fails the
+ *   copy stays (and the next load tries again from it, since v3 parsing also accepts v2).
+ * - normalise runs on every load and every update: it keeps derived state (the grocery baseline) in step.
  * - Undo: update() returns a token. undo(token) only works while nothing else has changed since
  *   (canUndo); after any other change the Undo button goes away instead of wiping that change.
  */
 import { currentMoment } from '@/clock/clock';
+import { withBaseline } from '@/groceries/week-need';
 import { planSource } from '@/plan/source';
-import { DOC_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, migrateV1, parseDoc, rollover, type AppDoc, type FreshFor } from './doc';
+import { BACKUP_KEY, DOC_KEY, UNREADABLE_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, migrateV1, parseDoc, rollover, type AppDoc, type FreshFor } from './doc';
 
 export interface UndoToken {
   before: AppDoc;
@@ -23,6 +29,8 @@ export interface StoreDeps {
   storage: () => Storage | null;
   weekOf: () => string;
   freshFor: FreshFor;
+  /** Keeps derived state in step (the grocery baseline). Identity by default. */
+  normalise?: (doc: AppDoc) => AppDoc;
 }
 
 export interface AppStore {
@@ -43,6 +51,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
   let rev = 0;
   const listeners = new Set<() => void>();
   const notify = () => listeners.forEach((l) => l());
+  const norm = deps.normalise ?? ((d: AppDoc) => d);
 
   function write(next: AppDoc): void {
     doc = next;
@@ -63,14 +72,57 @@ export function createAppStore(deps: StoreDeps): AppStore {
     } catch {
       saved = null;
     }
-    const parsed = parseDoc(saved, weekOf, deps.freshFor);
-    if (parsed.kind === 'ok') {
-      json = JSON.stringify(parsed.doc);
-      return parsed.doc;
+    // A backup left by an upgrade that didn't check out: start from it again.
+    let backup: string | null = null;
+    try {
+      backup = s.getItem(BACKUP_KEY);
+    } catch {
+      backup = null;
     }
-    if (parsed.kind === 'rolled') {
-      write(parsed.doc);
-      return parsed.doc;
+    const source = backup ?? saved;
+    const parsed = parseDoc(source, weekOf, deps.freshFor);
+    const isV2 = versionOf(source) === 2;
+    if (parsed.kind === 'ok' && !isV2) {
+      const d = norm(parsed.doc);
+      json = JSON.stringify(parsed.doc);
+      if (d !== parsed.doc) write(d);
+      return d;
+    }
+    if (parsed.kind === 'ok' || parsed.kind === 'rolled' || parsed.kind === 'upgraded') {
+      if (isV2 && backup === null) {
+        try {
+          s.setItem(BACKUP_KEY, source!);
+        } catch {
+          // Can't keep a copy: don't overwrite the old data either. This visit runs in memory.
+          doc = norm(parsed.doc);
+          json = JSON.stringify(doc);
+          return doc;
+        }
+      }
+      const d = norm(parsed.doc);
+      write(d);
+      if (isV2) {
+        // Remove the copy only once the new document reads back whole and valid.
+        try {
+          const back = s.getItem(DOC_KEY);
+          const check = parseDoc(back, weekOf, deps.freshFor);
+          if (back === json && check.kind === 'ok' && JSON.stringify(check.doc) === json) s.removeItem(BACKUP_KEY);
+        } catch {
+          // Keep the copy.
+        }
+      }
+      return d;
+    }
+    // Saved but unreadable (damaged, or from a version this one doesn't know): keep the text, never just drop it.
+    if (source !== null) {
+      try {
+        if (s.getItem(UNREADABLE_KEY) === null) s.setItem(UNREADABLE_KEY, source);
+      } catch {
+        // Can't keep it: carry on in memory and leave the saved text where it is.
+        doc = norm(emptyDoc(weekOf));
+        json = JSON.stringify(doc);
+        return doc;
+      }
     }
     // No (readable) v2: migrate v1 if there is any.
     let v1Plan: string | null = null;
@@ -81,7 +133,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
     } catch {
       // Unreadable v1: start empty, and leave v1 where it is.
     }
-    const migrated = v1Plan !== null || v1Groceries !== null ? migrateV1(v1Plan, v1Groceries, weekOf, deps.freshFor) : emptyDoc(weekOf);
+    const migrated = norm(v1Plan !== null || v1Groceries !== null ? migrateV1(v1Plan, v1Groceries, weekOf, deps.freshFor) : emptyDoc(weekOf));
     write(migrated);
     if (v1Plan !== null || v1Groceries !== null) {
       // Delete v1 only once v2 reads back whole and valid.
@@ -106,7 +158,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
       if (!json) json = JSON.stringify(doc);
     } else if (doc.week.week_of !== weekOf) {
       // The week turned while the app was open.
-      write(rollover(doc, weekOf, deps.freshFor, doc.week.week_of, doc.week.plan !== null));
+      write(norm(rollover(doc, weekOf, deps.freshFor, doc.week.week_of, doc.week.plan !== null)));
       rev++;
     }
     return doc;
@@ -116,7 +168,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
     getDoc,
     update(fn) {
       const before = getDoc();
-      const next = fn(before);
+      const next = norm(fn(before));
       const nextJson = JSON.stringify(next);
       if (nextJson === json) return null;
       write(next);
@@ -151,6 +203,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
       try {
         const s = deps.storage();
         s?.removeItem(DOC_KEY);
+        s?.removeItem(BACKUP_KEY);
         s?.removeItem(V1_PLAN_KEY);
         s?.removeItem(V1_GROCERIES_KEY);
       } catch {
@@ -169,6 +222,15 @@ export function createAppStore(deps: StoreDeps): AppStore {
   };
 }
 
+function versionOf(json: string | null): unknown {
+  try {
+    const raw: unknown = json === null ? null : JSON.parse(json);
+    return raw && typeof raw === 'object' ? (raw as { v?: unknown }).v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function browserStorage(): Storage | null {
   try {
     const s = window.localStorage;
@@ -185,4 +247,5 @@ export const appStore: AppStore = createAppStore({
   storage: browserStorage,
   weekOf: () => currentMoment().monday,
   freshFor: (weekOf) => planSource.getWeekPlan(weekOf).state,
+  normalise: withBaseline,
 });

@@ -19,6 +19,8 @@ const en = {
   'group.protein': 'Eggs, meat and fish', // not in the design
   'group.grain': 'Dal, rice, atta',
   'group.snack': 'Snacks and extras',
+  'group.new': 'New for your changes',
+  'changed': 'You changed your week, so we took out {items}.',
   'count': '{n} of {total}',
 
   'local.button': 'Buy from sabziwala',
@@ -64,7 +66,7 @@ const en = {
   'sub.lacks': '{store} doesn’t have {items}.',
   'sub.same_list': 'Same list, fees included.',
   'sub.empty': 'Tick anything you need and the prices will come back.',
-  'sub.all_bought': 'Everything on this week’s list is bought. Tick an item if you need more of it.', // new
+  'sub.all_bought': 'Nothing left to buy this week. Tick anything that ran out.',
   'sub.checking': 'Comparing {stores} for your list.', // new
   'sub.checking_solo': 'Looking up your list on {store}.', // new
   'sub.checking_one': 'This takes a few seconds.', // new

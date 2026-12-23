@@ -3,7 +3,7 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { clearDraft } from '@/app/onboarding/draft-store';
 import { DEV } from '@/clock/clock';
 import { useMoment } from '@/clock/use-moment';
@@ -13,8 +13,15 @@ import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { BackArrow } from '@/nav/back-arrow';
 import { ONBOARDING_FROM_PLAN, inSetup } from '@/nav/flow';
 import { goBack, markStep, notePush, openGroceriesStep, tagSetupUrl, takeResumeGroceries } from '@/nav/nav';
+import { addedText, namesText } from '@/groceries/needs';
+import type { GroceryItem } from '@/groceries/types';
+import type { Offer } from '@/groceries/use-offer';
+import { useOffer } from '@/groceries/use-offer';
+import { altNeeds, comparisonOf } from '@/groceries/week-need';
+import { formatPaise } from '@/i18n';
+import { sendOrder } from '@/home/order';
 import { appStore, type UndoToken } from '@/store/app-store';
-import { freshPlan, planOf, withPlan } from '@/store/doc';
+import { freshPlan, planOf, withPlan, type AppDoc } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
 import type { MyRecipe } from '@/recipes/types';
@@ -23,7 +30,8 @@ import { TOAST_MS, initialUi, reducer, type Action, type UiState } from '../redu
 import { planSource } from '../source';
 import type { PlanState, SwapSlot } from '../types';
 import { useMounted } from '../use-mounted';
-import { subtitle, totals } from '../view';
+import { subtitle, totals, type BuyNeeds } from '../view';
+import { BuySheet } from './buy-sheet';
 import { CookSheet } from './cook-sheet';
 import { DayStrip } from './day-strip';
 import { DayView } from './day-view';
@@ -95,10 +103,13 @@ function Plan() {
   }, [plan === null, moment]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!plan || !moment) return null;
   const today = plan.week.days.findIndex((d) => d.date === moment.iso);
-  return <PlanBody plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
+  return <PlanBody doc={doc!} plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
 }
 
-function PlanBody({ plan, today, recipes, setup }: { plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>>; setup: boolean }) {
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+const packs = (items: readonly GroceryItem[]) => Object.fromEntries(items.map((i) => [i.id, i.packs]));
+
+function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>>; setup: boolean }) {
   const router = useRouter();
   const [ui, setUi] = useState<UiState>(() => ({ ...initialUi(plan), day: dayFromUrl() ?? today }));
   const uiRef = useRef(ui);
@@ -184,7 +195,51 @@ function PlanBody({ plan, today, recipes, setup }: { plan: PlanState; today: num
     return () => ro.disconnect();
   }, []);
 
-  const sheetOpen = s.sheet !== null;
+  // ─── Groceries after a change (groceries/needs.ts, the same comparison as Home and /groceries) ───
+  const { order, baseline, addons } = doc.week;
+  const cmp = useMemo(() => comparisonOf(doc), [doc.week.plan, order, baseline, addons, recipes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [buyOpen, setBuyOpen] = useState(false);
+  const barBtn = useRef<HTMLButtonElement>(null);
+  const hadBuy = useRef(false);
+  // Focus goes back to the bar's button when "For your new meals" closes (if the bar is still there).
+  useEffect(() => {
+    if (hadBuy.current && !buyOpen) requestAnimationFrame(() => barBtn.current?.focus({ preventScroll: true }));
+    hadBuy.current = buyOpen;
+  }, [buyOpen]);
+  // Before ordering: the total and "See groceries", with a green strip when a change moved the list.
+  const beforeOrder = order.status === 'none';
+  const showTotal = setup || beforeOrder;
+  const news = beforeOrder && cmp && (cmp.added.length || cmp.removed.length)
+    ? [cmp.added.length ? pt('news.added', { items: addedText(cmp.added) }) : '', cmp.removed.length ? pt('news.removed', { items: namesText(cmp.removed) }) : ''].filter(Boolean).join(' ')
+    : '';
+  // After buying: the black bar, collecting every change until it is ordered (gone again if undone).
+  // Not while an order waits for its answer: Home asks about that first.
+  const toBuy = useMemo(() => (order.status === 'bought' && cmp ? cmp.toBuy : []), [order.status, cmp]);
+  const spare = order.status === 'bought' && cmp ? cmp.spare : [];
+  const bar = order.status === 'bought' && (toBuy.length > 0 || spare.length > 0);
+  const offer = useOffer(toBuy, toBuy, bar && toBuy.length > 0);
+  const buyFor = useMemo(
+    () => (order.status === 'bought' ? (ids: readonly string[]): BuyNeeds => altNeeds(appStore.getDoc(), planOf(appStore.getDoc()) ?? plan, s.sheet?.type === 'swap' ? s.sheet.day : 0, s.sheet?.type === 'swap' ? s.sheet.slot : 'dinner', ids) : null),
+    [order.status, plan, s.sheet],
+  );
+
+  const sendNew = (ticked: readonly GroceryItem[], unticked: readonly GroceryItem[], o: Offer | null) => {
+    setBuyOpen(false);
+    const token = appStore.update((d) => {
+      const w = d.week;
+      const home = { ...(w.order.home ?? {}) };
+      for (const i of unticked) home[i.id] = (home[i.id] ?? 0) + i.packs;
+      let n: AppDoc = unticked.length ? { ...d, week: { ...w, order: { ...w.order, home } } } : d;
+      if (ticked.length && o) {
+        const sold = ticked.filter((i) => !o.missing.some((m) => m.id === i.id));
+        n = sendOrder(n, { store: o.store, items: packs(sold), missing: o.missing.map((m) => m.id), total_paise: o.total, at: new Date().toISOString(), saving_paise: 0, kind: 'extra' }, null);
+      }
+      return n;
+    });
+    recipeToast(ticked.length && o ? pt('toast.buy.sent', { store: o.name }) : pt('toast.buy.done'), token);
+  };
+
+  const sheetOpen = s.sheet !== null || buyOpen;
   const { total, under } = totals(s.plan, household);
   const anim = s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b';
   const isDay = s.view === 'day';
@@ -270,10 +325,37 @@ function PlanBody({ plan, today, recipes, setup }: { plan: PlanState; today: num
           {!setup && <div aria-hidden="true" style={{ height: 'env(safe-area-inset-bottom)' }} />}
         </div>
 
-        {setup && <TotalBar total={total} under={under} />}
+        {showTotal && news && (
+          <div role="status" className="-mb-[30px] shrink-0 rounded-t-[30px] bg-[#B8E0A8] px-[22px] pt-3 pb-[42px] text-[14px] leading-[1.4]">
+            <b>{pt('news.updated')}</b> {news}
+          </div>
+        )}
+        {showTotal && <TotalBar total={total} under={under} href={setup ? undefined : '/groceries'} />}
+        {!showTotal && bar && (
+          <div role="status" className="wp-a box-border shrink-0 rounded-t-[30px] bg-[#14140F] pt-4 pr-4 pl-5 text-[#EFEDE7]" style={{ paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-[18px] leading-[1.2] font-extrabold tracking-[-0.4px]">
+                  {toBuy.length ? pt(toBuy.length === 1 ? 'bar.title.one' : 'bar.title.other', { n: toBuy.length }) : pt('bar.title.none')}
+                </div>
+                <div className="mt-[3px] text-[14px] leading-[1.35] text-[#BDBBB0]">
+                  {toBuy.length ? cap(namesText(toBuy)) : pt(spare.length === 1 ? 'bar.spare.one' : 'bar.spare.other', { items: cap(namesText(spare)) })}
+                </div>
+              </div>
+              <button
+                ref={barBtn}
+                type="button"
+                onClick={() => setBuyOpen(true)}
+                className="h-14 shrink-0 rounded-[28px] border-0 bg-[#B8E0A8] px-[22px] text-[16px] font-bold text-[#14140F]"
+              >
+                {toBuy.length && offer ? pt('bar.order', { amount: formatPaise(offer.total) }) : pt('bar.see')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      <UndoToast toast={toast} onUndo={() => dispatch({ type: 'undo' })} bottom={setup ? 106 : 24} />
+      <UndoToast toast={toast} onUndo={() => dispatch({ type: 'undo' })} bottom={showTotal ? (news ? 166 : 106) : bar ? 112 : 24} />
 
       <AnimatePresence>
         {s.sheet?.type === 'swap' && (
@@ -291,6 +373,7 @@ function PlanBody({ plan, today, recipes, setup }: { plan: PlanState; today: num
             onSkip={() => dispatch({ type: 'skip' })}
             onNever={() => dispatch({ type: 'never' })}
             mine={!!recipeDish(s.plan, s.sheet.day, s.sheet.slot, recipes)?.mine}
+            buyFor={buyFor}
             onRecipe={() => dispatch({ type: 'openRecipe' })}
             onClose={close}
           />
@@ -304,6 +387,7 @@ function PlanBody({ plan, today, recipes, setup }: { plan: PlanState; today: num
             onClose={() => dispatch({ type: 'closeRecipe' })}
           />
         )}
+        {buyOpen && <BuySheet key="buy" items={toBuy} spare={spare} onSend={sendNew} onClose={() => setBuyOpen(false)} />}
         {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} recipes={recipes} onClose={close} />}
       </AnimatePresence>
     </div>

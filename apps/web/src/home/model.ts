@@ -140,12 +140,13 @@ export function tomorrowShort(p: PlanState, day: number, night: boolean): string
 }
 
 /** The two cards at the bottom of home. `toGet`: items still to buy (or that a new pick needs). */
-export function doorsText(p: PlanState, day: number, night: boolean, toGet: number, needs: number): { week: string; shop: string } {
+export function doorsText(p: PlanState, day: number, night: boolean, toGet: number, needs: number, bought = false): { week: string; shop: string } {
   const food = tomorrowShort(p, day, night);
   const n = needs || toGet;
   return {
     week: food ? ht('doors.tomorrow', { food }) : ht('doors.see'),
-    shop: n ? ht('doors.to_get', { n: itemsText(n) }) : ht('doors.all_bought'),
+    // After the main order, what's left is new: "3 new items to get".
+    shop: !n ? ht('doors.all_bought') : bought && !needs ? ht(n === 1 ? 'doors.new_one' : 'doors.new_other', { n }) : ht('doors.to_get', { n: itemsText(n) }),
   };
 }
 
@@ -157,7 +158,8 @@ export type Task =
   | { type: 'missed'; canMove: boolean; item: string }
   | { type: 'need'; ids: string[]; slot: MainSlot; bought: boolean }
   | { type: 'soak'; what: string }
-  | { type: 'order'; count: number };
+  | { type: 'order'; count: number }
+  | { type: 'extra'; count: number };
 
 export interface TaskFacts {
   status: Order['status'];
@@ -169,7 +171,11 @@ export interface TaskFacts {
   toOrder: number;
 }
 
-/** Order went through? → out of stock → skipped meal → items for this meal → soak → not ordered. */
+/**
+ * Order went through? → out of stock → skipped meal → items for this meal → soak → not ordered →
+ * new items to buy (after the main order, from changes to the week). One card at most: today's
+ * items come first, "new items to buy" only once those are dealt with.
+ */
 export function pickTask(f: TaskFacts): Task | null {
   if (f.status === 'sent') return { type: 'asked' };
   if (f.missing) return { type: 'missing', ...f.missing };
@@ -177,6 +183,7 @@ export function pickTask(f: TaskFacts): Task | null {
   if (f.need && f.need.ids.length > 0) return { type: 'need', ...f.need };
   if (f.soak) return { type: 'soak', what: f.soak };
   if (f.status === 'none' && f.toOrder > 0) return { type: 'order', count: f.toOrder };
+  if (f.status === 'bought' && f.toOrder > 0) return { type: 'extra', count: f.toOrder };
   return null;
 }
 

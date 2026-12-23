@@ -1,4 +1,5 @@
 import type { BaseUnit } from '@mealapp/data';
+import type { Use } from './build-list';
 import type { Section } from './catalog';
 import type { IconId } from './components/grocery-icon';
 
@@ -30,8 +31,14 @@ export interface GroceryItem {
   placeholder: boolean;
   /** Meals that use it, as `${day}:${slot}` (a carried-forward sabzi lists lunch and dinner). */
   meals: string[];
-  /** Already bought this week, enough for what the plan needs now: shown as "Already have it". */
+  /** Every dish, base and side that needs it, by day and meal. */
+  useList?: readonly Use[];
+  /** Already bought (or sent to an app), enough for what the plan needs now: shown as "Already have it". */
   have?: boolean;
+  /** Set by compareNeeds: not on the list when the week was last settled (a change added it). */
+  added?: boolean;
+  /** Set by compareNeeds: "for gajar matar on Monday", only the meals the change added. */
+  forText?: string;
 }
 
 export interface GroceryList {

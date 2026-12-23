@@ -13,18 +13,18 @@ import { planSource } from '@/plan/source';
 import { useMounted } from '@/plan/use-mounted';
 import { appStore } from '@/store/app-store';
 import { planOf, type AppDoc } from '@/store/doc';
-import { sendToApp } from '@/home/order';
-import { recipeForList } from '@/recipes/use';
+import { sendOrder } from '@/home/order';
 import { useAppDoc } from '@/store/use-app-doc';
-import { buildGroceryList } from '../build-list';
 import { GROUPS } from '../catalog';
 import { allBought, fillable, inCart, isOn, qtyOf, rowModel, screenModel, storeSum, type QuoteState, type StoreRef } from '../compare';
+import { namesText } from '../needs';
 import { REFERENCE_LIST } from '../reference-list';
 import { shareRows } from '../share';
 import { initialState, reducer, type Action, type GroceryState } from '../state';
 import { createProviders, groceryConfig, type GroceryConfig } from '../store/config';
 import type { QuoteItem, StoreId, StoreProvider } from '../store/types';
-import type { GroceryList } from '../types';
+import type { GroceryItem, GroceryList } from '../types';
+import { baselineNow, comparisonOf } from '../week-need';
 import { BasicsCard } from './basics-card';
 import { CartSheet } from './cart-sheet';
 import { GroceryGroup } from './grocery-group';
@@ -34,6 +34,8 @@ import { StorePicker } from './store-picker';
 
 const { household } = planSource.getWeekPlan();
 const TOAST_MS = 4000;
+/** The design's tint for "New for your changes". */
+const NEW_TINT = '#E3F1DA';
 
 export function GroceriesScreen() {
   return (
@@ -85,13 +87,22 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   const weekPlan = doc.week.plan;
   const never = doc.never;
   const plan = useMemo(() => planOf({ ...doc, week: { ...doc.week, plan: weekPlan }, never }) ?? emptyPlanFor(doc.week.week_of), [weekPlan, never]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Bought this week shows as "Already have it"; the household's own recipes replace the app's.
-  const bought = doc.week.order.bought;
+  // One comparison for every screen (needs.ts): what the plan needs against what's bought, sent or at
+  // home. Covered items show as "Already have it"; the household's own recipes replace the app's.
+  const { order: ord, baseline, addons } = doc.week;
   const recipes = doc.recipes;
-  const list = useMemo(
-    () => (cfg.reference ? REFERENCE_LIST : buildGroceryList(plan, household, undefined, { bought, recipeFor: recipeForList(recipes) })),
-    [cfg.reference, plan, bought, recipes],
+  const cmp = useMemo(
+    () => (cfg.reference ? null : comparisonOf({ ...doc, week: { ...doc.week, plan } })),
+    [cfg.reference, plan, ord, baseline, addons, recipes], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const list = cmp ? cmp.list : REFERENCE_LIST;
+  // "New for your changes": before ordering, what changes added; after, everything still to buy.
+  const fresh = useMemo(() => {
+    if (!cmp) return [] as GroceryItem[];
+    return (cmp.mode === 'before' ? cmp.added : cmp.toBuy).map((i) => ({ ...i, tint: NEW_TINT, uses: i.forText || i.uses }));
+  }, [cmp]);
+  const freshIds = useMemo(() => new Set(fresh.map((i) => i.id)), [fresh]);
+  const changed = cmp?.mode === 'before' && cmp.removed.length ? gt('changed', { items: namesText(cmp.removed) }) : '';
   const sig = sigOf(list);
   const providers = useMemo(() => createProviders(cfg, [...list.items, ...list.basics].map((i) => i.id)), [cfg, list]);
   const stores: StoreRef[] = useMemo(() => providers.map((p) => ({ id: p.id, name: p.name })), [providers]);
@@ -210,7 +221,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
   const vegItems = list.items.filter((i) => i.section === 'veg' && isOn(s.picks, i));
   const sheetOpen = s.sheet !== null;
-  const rows = (id: string) => list.items.filter((i) => i.section === id).map((i) => rowModel(i, s.picks, stores, quotes, sel));
+  const rows = (id: string) => list.items.filter((i) => i.section === id && !freshIds.has(i.id)).map((i) => rowModel(i, s.picks, stores, quotes, sel));
+  const freshRows = fresh.map((i) => rowModel(i, s.picks, stores, quotes, sel));
   const sample = providers.some((p) => p.sample);
   const had = (id: string) => byId.get(id)?.have === true;
   const handlers = {
@@ -263,6 +275,21 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
                 <span>{gt('untick')}</span>
                 <span>{model.eta}</span>
               </div>
+            )}
+
+            {changed && <div className="mt-3 rounded-[22px] bg-[#DCF0D2] px-[18px] py-[13px] text-[14px] leading-[1.45] text-[#16301A]">{changed}</div>}
+
+            {freshRows.length > 0 && (
+              <GroceryGroup
+                id="new"
+                rows={freshRows}
+                open={s.open}
+                local={false}
+                handlers={handlers}
+                onLocal={() => {}}
+                onSendVeg={() => {}}
+                onPutBack={() => {}}
+              />
             )}
 
             {GROUPS.map((g) => {
@@ -368,12 +395,17 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               // Sent to the app, not bought: home asks whether the order went through.
               const cart = s.cart!;
               const added = cart.added.map((id) => byId.get(id)).filter((x) => x !== undefined);
+              const saving = cart.store === model.best ? model.saving_paise : 0;
               const send = (d: AppDoc): AppDoc => {
                 if (!added.length) return d;
                 const items = Object.fromEntries(added.map((i) => [i.id, i.packs * qtyOf(s.picks, i.id)]));
                 const missing = [...new Set([...cart.ranOut, ...notSold.map((i) => i.id)])];
                 const total = storeSum(selQuote.quote, added, s.picks).total;
-                return { ...d, week: { ...d.week, order: sendToApp(d.week.order, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString() }) } };
+                // The main order: what's left out because the household has it counts as covered.
+                const main = d.week.order.status === 'none' || (d.week.order.status === 'sent' && (d.week.order.sent?.kind ?? 'main') === 'main');
+                const cartIds = new Set(inCart(list, s.picks).map((i) => i.id));
+                const home = main ? Object.fromEntries(list.items.filter((i) => !i.have && !cartIds.has(i.id)).map((i) => [i.id, i.packs])) : undefined;
+                return sendOrder(d, { store: cart.store, items, missing, total_paise: total, at: new Date().toISOString(), saving_paise: saving, ...(home ? { home } : {}) }, baselineNow(d));
               };
               dispatch({ type: 'closeSheet' });
               if (cfg.reference) {
