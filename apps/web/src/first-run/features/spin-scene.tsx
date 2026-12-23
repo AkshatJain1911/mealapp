@@ -5,18 +5,24 @@ import Image from 'next/image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatPaise } from '@/i18n';
 import { ft, type LanguageCode } from '@/i18n/first-run';
-import thali from '../welcome/thali.webp';
 import { Count } from './count';
+import bhurji from './dishes/bhurji.webp';
+import dosa from './dishes/dosa.webp';
+import khichdi from './dishes/khichdi.webp';
+import palakPaneer from './dishes/palak-paneer.webp';
+import pavBhaji from './dishes/pav-bhaji.webp';
+import pulao from './dishes/pulao.webp';
+import rajma from './dishes/rajma.webp';
 
 /** What is on the wheel, clockwise, with an example cost for 3 people in rupees. Seven come to 1,680, as in the savings scene. */
 const DISHES = [
-  { name: 'scene.dish.1', cost: 195 }, // khichdi
-  { name: 'scene.dish.3', cost: 255 }, // pav bhaji
-  { name: 'scene.dish.4', cost: 270 }, // palak paneer
-  { name: 'scene.dish.5', cost: 225 }, // pulao
-  { name: 'scene.dish.2', cost: 255 }, // masala dosa
-  { name: 'scene.dish.6', cost: 240 }, // paneer bhurji
-  { name: 'scene.dish.7', cost: 240 }, // rajma
+  { name: 'scene.dish.1', cost: 195, photo: khichdi },
+  { name: 'scene.dish.3', cost: 255, photo: pavBhaji },
+  { name: 'scene.dish.4', cost: 270, photo: palakPaneer },
+  { name: 'scene.dish.5', cost: 225, photo: pulao },
+  { name: 'scene.dish.2', cost: 255, photo: dosa },
+  { name: 'scene.dish.6', cost: 240, photo: bhurji },
+  { name: 'scene.dish.7', cost: 240, photo: rajma },
 ] as const;
 /** Which dish each day lands on, Monday first. */
 const LANDS = [4, 2, 0, 5, 1, 6, 3] as const;
@@ -89,29 +95,19 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
           {ready ? ft(lang, 'scene.ready') : ft(lang, 'scene.ask', { day: weekday(day, 'long') })}
         </m.div>
 
-        {/* The wheel: the thali, cut into dinners. */}
+        {/* The wheel: a dish on every slice. */}
         <div className="absolute rounded-full shadow-[0_0_0_5px_rgb(255_255_255/0.14),0_24px_60px_-10px_#000]" style={{ left: CX - R, top: CY - R, width: 2 * R, height: 2 * R }}>
           <m.div className="absolute inset-0 overflow-hidden rounded-full will-change-transform" initial={false} animate={{ rotate: rot }} transition={{ duration: still ? 0 : TURN, ease: [0.16, 0.66, 0.14, 1] }}>
-            <Image src={thali} alt="" sizes="390px" className="size-full scale-[1.12] select-none" draggable={false} loading="eager" />
             <svg viewBox={`0 0 ${2 * R} ${2 * R}`} className="absolute inset-0 size-full">
-              {/* Dark where the names are, clear towards the middle so the food shows. */}
-              <defs>
-                {['#0b0b0a', '#2b2b25'].map((c, i) => (
-                  <radialGradient key={c} id={`dinner-wedge-${i}`} gradientUnits="userSpaceOnUse" cx={R} cy={R} r={R}>
-                    <stop offset="0.42" stopColor={c} stopOpacity="0.12" />
-                    <stop offset="0.66" stopColor={c} stopOpacity="0.84" />
-                    <stop offset="1" stopColor={c} stopOpacity="0.94" />
-                  </radialGradient>
-                ))}
-              </defs>
               {DISHES.map((d, i) => {
                 const hit = up && i === LANDS[day];
-                return <path key={d.name} d={WEDGE} transform={`rotate(${i * SEG} ${R} ${R})`} fill={hit ? 'var(--color-coriander)' : `url(#dinner-wedge-${i % 2})`} stroke="#fbfaf5" strokeOpacity="0.3" strokeWidth="1.5" />;
+                return <path key={d.name} d={WEDGE} transform={`rotate(${i * SEG} ${R} ${R})`} fill={hit ? 'var(--color-coriander)' : i % 2 ? '#141412' : '#2a2a25'} stroke="#fbfaf5" strokeOpacity="0.3" strokeWidth="1.5" />;
               })}
             </svg>
             {DISHES.map((d, i) => (
               <div key={d.name} className="absolute inset-0" style={{ transform: `rotate(${i * SEG}deg)` }}>
-                <span lang={lang} className={`absolute top-[18px] left-1/2 grid h-[38px] w-[98px] -translate-x-1/2 place-items-center text-center text-[14px] leading-[17px] font-bold tracking-[-0.02em] ${up && i === LANDS[day] ? 'text-coriander-ink' : 'text-ink'}`}>{ft(lang, d.name)}</span>
+                <span lang={lang} className={`absolute top-[11px] left-1/2 grid h-[36px] w-[104px] -translate-x-1/2 place-items-center text-center text-[14px] leading-[17px] font-bold tracking-[-0.02em] ${up && i === LANDS[day] ? 'text-coriander-ink' : 'text-ink'}`}>{ft(lang, d.name)}</span>
+                <Image src={d.photo} alt="" sizes="64px" className="absolute top-[47px] left-1/2 size-[58px] -translate-x-1/2 select-none" draggable={false} loading="eager" />
               </div>
             ))}
           </m.div>
@@ -132,12 +128,12 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
           setTap(0);
           spin(filled >= 7 ? 0 : filled);
         }}
-        className="pointer-events-auto absolute z-10 grid size-[92px] place-items-center rounded-full"
-        style={{ left: CX - 46, top: CY - 46 }}
+        className="pointer-events-auto absolute z-10 grid size-[82px] place-items-center rounded-full"
+        style={{ left: CX - 41, top: CY - 41 }}
       >
         {/* Breathes while it waits for a tap. */}
         {!still && !busy && <m.span className="absolute inset-0 rounded-full border-2 border-ink" animate={{ scale: [1, 1.4], opacity: [0.7, 0] }} transition={{ duration: 1.3, repeat: Infinity, ease: 'easeOut' }} />}
-        <m.span key={`b${rot}`} lang={lang} className="relative grid size-full place-items-center rounded-full bg-ink px-1 text-center text-[19px] leading-[1.1] font-extrabold tracking-[-0.04em] text-paper shadow-[0_0_0_6px_rgb(11_11_10/0.55),0_10px_24px_rgb(0_0_0/0.6)]" initial={false} animate={busy && !still ? { scale: [1, 0.86, 1] } : { scale: 1 }} transition={{ duration: 0.3 }}>
+        <m.span key={`b${rot}`} lang={lang} className="relative grid size-full place-items-center rounded-full bg-ink px-1 text-center text-[18px] leading-[1.1] font-extrabold tracking-[-0.04em] text-paper shadow-[0_0_0_4px_rgb(11_11_10/0.7),0_10px_24px_rgb(0_0_0/0.6)]" initial={false} animate={busy && !still ? { scale: [1, 0.86, 1] } : { scale: 1 }} transition={{ duration: 0.3 }}>
           {ft(lang, 'scene.spin')}
         </m.span>
       </button>
@@ -159,7 +155,7 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
               <div key={d} className="absolute top-[10px] w-[46px] text-center" style={{ left: plateX(d) - 23 }}>
                 <div className={`relative mx-auto size-[34px] rounded-full ${next ? 'shadow-[0_0_0_2px_var(--color-coriander)]' : full ? '' : 'shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.3)]'}`}>
                   <m.div className="size-full overflow-hidden rounded-full" initial={false} animate={full ? { scale: still ? 1 : [0.3, 1.25, 1], opacity: 1 } : { scale: 0.3, opacity: 0 }} transition={{ duration: still ? 0 : 0.35 }}>
-                    <Image src={thali} alt="" sizes="64px" className="size-full scale-[1.4]" draggable={false} loading="eager" />
+                    <Image src={DISHES[LANDS[d]!]!.photo} alt="" sizes="64px" className="size-full" draggable={false} loading="eager" />
                   </m.div>
                 </div>
                 <span lang={lang} className={`mt-[3px] block text-[11px] leading-[14px] font-bold ${full || next ? 'text-ink' : 'text-muted'}`}>{weekday(d, 'narrow')}</span>
@@ -182,12 +178,13 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
         {up && (
           <m.div
             key={rot}
-            className="absolute z-20 w-[236px] rounded-[24px] bg-coriander px-4 pt-[13px] pb-[15px] text-center text-coriander-ink shadow-[0_24px_50px_-8px_#000]"
-            style={{ left: CX - 118, top: CY - 50 }}
+            className="absolute z-20 w-[236px] rounded-[24px] bg-coriander px-4 pt-[66px] pb-[15px] text-center text-coriander-ink shadow-[0_24px_50px_-8px_#000]"
+            style={{ left: CX - 118, top: CY - 42 }}
             initial={still ? false : { y: -84, scale: 0.35, opacity: 0 }}
-            animate={phase === 'won' || still ? { x: 0, y: 0, scale: 1, opacity: 1 } : { x: plateX(day) - CX, y: 178 - 50 + 2, scale: 0.1, opacity: 0.7 }}
+            animate={phase === 'won' || still ? { x: 0, y: 0, scale: 1, opacity: 1 } : { x: plateX(day) - CX, y: 82, scale: 0.1, opacity: 0.7 }}
             transition={phase === 'won' ? { type: 'spring', stiffness: 330, damping: 21, opacity: { duration: 0.1 } } : { duration: FLY, ease: [0.5, 0, 0.8, 0.5] }}
           >
+            <Image src={won.photo} alt="" sizes="116px" className="absolute -top-[54px] left-1/2 size-[116px] -translate-x-1/2 rounded-full shadow-[0_0_0_5px_var(--color-coriander),0_16px_30px_-6px_rgb(0_0_0/0.6)]" draggable={false} loading="eager" />
             <span lang={lang} className="block text-[13px] leading-[18px] font-semibold">{weekday(day, 'long')}</span>
             <span lang={lang} className="block text-[25px] leading-[30px] font-extrabold tracking-[-0.045em]">{ft(lang, won.name)}</span>
             <span lang={lang} className="mt-[3px] block text-[14px] leading-[19px] font-semibold">{ft(lang, 'scene.for', { x: formatPaise(won.cost * 100) })}</span>
