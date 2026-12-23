@@ -18,7 +18,7 @@ export function WelcomePlate({ lang, wait }: { lang: LanguageCode; /** Seconds b
   return (
     <div className="relative size-full" aria-hidden="true">
       <FoodDefs />
-      <div className="absolute inset-0 rounded-full shadow-[0_26px_50px_-14px_rgb(20_20_15/0.5)]" />
+      <div className="absolute inset-0 rounded-full shadow-[0_30px_70px_-6px_rgb(0_0_0/0.75)]" />
       <m.svg
         viewBox="0 0 120 120"
         className="absolute inset-0 size-full"
@@ -27,9 +27,12 @@ export function WelcomePlate({ lang, wait }: { lang: LanguageCode; /** Seconds b
         animate={reduce ? { scale: 1 } : { scale: [1, 0.965, 1.015, 1] }}
         transition={{ duration: 0.5, delay: 0.12, times: [0, 0.35, 0.7, 1] }}
       >
-        <circle cx="60" cy="60" r="60" fill="url(#food-plate)" />
-        <circle cx="60" cy="60" r="51.5" fill="none" stroke="#45453B" strokeWidth="1" />
-        <path d="M13 44C20 25 37 12 57 10" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" fill="none" opacity="0.22" />
+        <circle cx="60" cy="60" r="60" fill="url(#food-brass-rim)" />
+        <circle cx="60" cy="60" r="55.8" fill="url(#food-brass-lip)" />
+        <circle cx="60" cy="60" r="53.4" fill="url(#food-brass)" />
+        {/* Turned on a lathe. */}
+        {[47, 40, 33, 26, 19, 12].map((r) => <circle key={r} cx="60" cy="60" r={r} fill="none" stroke="#FFE9B4" strokeOpacity="0.16" strokeWidth="0.45" />)}
+        <path d="M9 40C16 23 33 9 52 5.5" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity="0.75" />
       </m.svg>
       <AnimatePresence initial>
         <m.div
@@ -42,7 +45,7 @@ export function WelcomePlate({ lang, wait }: { lang: LanguageCode; /** Seconds b
         >
           {plate.leaf && (
             <m.div
-              className="absolute inset-[8.5%]"
+              className="absolute inset-[11%]"
               initial={reduce ? false : { scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ type: 'spring', stiffness: 170, damping: 20, delay: wait }}

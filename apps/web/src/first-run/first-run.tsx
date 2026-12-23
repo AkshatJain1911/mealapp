@@ -6,14 +6,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { isSetupDone } from '@/app/onboarding/draft-store';
 import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
-import { ft } from '@/i18n/first-run';
+import { ft, type LanguageCode } from '@/i18n/first-run';
+import { displayFontVar } from './display-font';
 import { FeaturesScreen } from './features/features-screen';
 import { DEV } from '@/clock/clock';
+import { Glow } from './glow';
 import { NameScreen } from './screens';
 import { EMPTY_PROFILE, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
 import { Thali, type BowlFill } from './thali';
 import { BackButton } from './ui';
 import { useVisualViewportVars } from './use-visual-viewport';
+import { PLATES } from './welcome/plates';
 import { WelcomeScreen } from './welcome/welcome-screen';
 
 type Phase = 'boot' | 'splash' | 'language' | 'features' | 'name' | 'home';
@@ -115,13 +118,17 @@ function Flow() {
     if (phase === 'home') splashShown = true;
   }, [phase]);
 
-  // Browser chrome follows the screen: mint while the splash is up.
+  // Browser chrome follows the screen: dark for the intro, light again on leaving it.
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', phase === 'boot' || phase === 'splash' ? '#b8e0a8' : '#efede7');
+    const chrome = (c: string) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
+    chrome(phase === 'home' ? '#efede7' : '#1a0710');
+    return () => chrome('#efede7');
   }, [phase]);
 
   const update = (patch: Partial<FirstRunProfile>) => setProfile((p) => ({ ...p, ...patch }));
   const lang = profile.language;
+  // The language whose meal the welcome screen is showing: its colour lights the page.
+  const [shown, setShown] = useState<LanguageCode>(lang);
   const onSplash = phase === 'boot' || phase === 'splash';
 
   const continueFromLanguage = () => {
@@ -148,8 +155,9 @@ function Flow() {
   };
 
   return (
-    <div lang={lang} className="fixed inset-x-0 top-0 bg-paper" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div lang={lang} className={`night ${displayFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden">
+        <Glow color={PLATES[phase === 'language' ? shown : lang].glow} />
         <LayoutGroup>
           {/* The welcome screen fills the page and has the plate itself; it shrinks into the header after. */}
           {!onSplash && phase !== 'language' && (
@@ -174,7 +182,7 @@ function Flow() {
           <AnimatePresence>
             {phase === 'language' && (
               <m.div key="language" className="absolute inset-0 z-10" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
-                <WelcomeScreen lang={lang} onPick={(language) => update({ language })} onContinue={continueFromLanguage} move={MOVE} />
+                <WelcomeScreen lang={lang} onPick={(language) => update({ language })} onShow={setShown} onContinue={continueFromLanguage} move={MOVE} />
               </m.div>
             )}
           </AnimatePresence>
@@ -199,12 +207,12 @@ function Flow() {
             </AnimatePresence>
           </main>
 
-          {/* Mint backdrop with the wordmark: fades to the page colour while the logo moves to the header. */}
+          {/* The wordmark, on the same dark page: it fades while the logo grows into the plate. */}
           <AnimatePresence>
             {onSplash && (
               <m.div
-                key="mint"
-                className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-mint"
+                key="splash"
+                className="absolute inset-0 z-20 flex flex-col items-center justify-center"
                 // Quick, or the plate growing underneath shows through it as a ghost.
                 exit={{ opacity: 0, transition: { duration: quick ? 0.35 : 0.14 } }}
                 onClick={leaveSplash}
@@ -236,7 +244,7 @@ function Flow() {
 }
 
 /**
- * The splash column: logo slot, wordmark, tagline. Drawn twice with identical layout: once on the mint
+ * The splash column: logo slot, wordmark, tagline. Drawn twice with identical layout: once on the page
  * (text visible, empty logo slot) and once on top (logo only, text invisible), so the logo lines up.
  */
 function SplashStack({ quick, visible, children }: { quick: boolean; visible: boolean; children: React.ReactNode }) {
@@ -246,10 +254,10 @@ function SplashStack({ quick, visible, children }: { quick: boolean; visible: bo
     <div className="flex flex-col items-center">
       {children}
       {/* Only the text is hidden in the logo layer's copy; `invisible` on the wrapper would hide the logo too. */}
-      <m.p {...rise(WORDMARK_AT)} aria-hidden={visible ? undefined : true} className={`mt-7 text-[46px] leading-none font-extrabold tracking-[-0.045em] text-ink ${visible ? '' : 'invisible'}`}>
+      <m.p {...rise(WORDMARK_AT)} aria-hidden={visible ? undefined : true} className={`mt-7 text-[50px] leading-none font-extrabold font-display tracking-[-0.045em] text-ink ${visible ? '' : 'invisible'}`}>
         {t('app.name')}
       </m.p>
-      <m.p {...rise(TAGLINE_AT)} aria-hidden={visible ? undefined : true} className={`mt-3 text-[15px] font-medium text-leaf-muted ${visible ? '' : 'invisible'}`}>
+      <m.p {...rise(TAGLINE_AT)} aria-hidden={visible ? undefined : true} className={`mt-3 text-[15px] font-medium text-saffron ${visible ? '' : 'invisible'}`}>
         {/* TODO(i18n): the tagline is Hinglish in every language for now. */}
         {ft('en', 'splash.tagline')}
       </m.p>

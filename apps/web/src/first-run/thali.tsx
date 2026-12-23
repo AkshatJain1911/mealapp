@@ -1,14 +1,15 @@
 'use client';
 
 import { m } from 'framer-motion';
+import { useId } from 'react';
 
 /** Logo colours (spec). Exported for the splash and anything else that draws the thali. */
 export const THALI = {
-  plate: '#14140F',
-  rim: '#3A3A31',
-  ring: '#F4F2EC',
-  empty: '#45453B',
-  bowls: ['#8CCB76', '#F29B6C', '#86B4EA'] as const, // top, bottom-left, bottom-right
+  plate: ['#FFE6A6', '#C98A2E', '#7E4C12'] as const, // brass, lit from the top left
+  rim: '#FFF0C4',
+  ring: '#FFF8EA',
+  empty: '#5E360C',
+  bowls: ['#5F9B35', '#B5341B', '#F5B01E'] as const, // top, bottom-left, bottom-right
 };
 
 // viewBox 0 0 120 120: plate r 58, rim r 50, bowls r 17 (ring) / 12.5 (centre) in a triangle.
@@ -50,6 +51,7 @@ const PLATE_TRACK = (() => {
 })();
 
 export function Thali({ size, filled, assemble = false, className, label, initialFilled }: ThaliProps) {
+  const brass = useId();
   return (
     <svg
       width={size}
@@ -67,8 +69,13 @@ export function Thali({ size, filled, assemble = false, className, label, initia
         animate={assemble ? { scale: PLATE_TRACK.scale } : { scale: 1 }}
         transition={assemble ? { duration: PLATE_TRACK.duration, times: PLATE_TRACK.times, ease: 'easeOut' } : { duration: 0 }}
       >
-        <circle cx="60" cy="60" r="58" fill={THALI.plate} />
-        <circle cx="60" cy="60" r="50" fill="none" stroke={THALI.rim} strokeWidth="1.4" />
+        <defs>
+          <linearGradient id={brass} x1="0.1" y1="0" x2="0.9" y2="1">
+            {THALI.plate.map((c, i) => <stop key={c} offset={i / 2} stopColor={c} />)}
+          </linearGradient>
+        </defs>
+        <circle cx="60" cy="60" r="58" fill={`url(#${brass})`} />
+        <circle cx="60" cy="60" r="50" fill="none" stroke={THALI.rim} strokeOpacity="0.55" strokeWidth="1.4" />
         {BOWLS.map((b, i) => (
           <m.g
             key={i}

@@ -19,11 +19,16 @@
   /* Something switched off or left out. */
   --color-coral: #f58a6c;
   --color-coral-ink: #451507;
+  /* Dark look. */
+  --color-saffron: #ffb740;
+  --color-on-brass: #2c0d14;
 }
 
 /* Inter first; each Noto face only downloads when its script is on the page (unicode-range). */
 @theme inline {
   --font-sans: var(--font-inter), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil),
+    var(--font-noto-telugu), var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil),
     var(--font-noto-telugu), var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
 }
 
@@ -63,6 +68,58 @@
 }
 
 @layer components {
+  /*
+   * The dark look (intro first; other screens follow). Re-points the colour tokens, so every utility
+   * inside follows. `.day` puts the light ones back, for the pictures of light screens.
+   */
+  .night {
+    --color-paper: #1a0710;
+    --color-card: rgb(255 236 214 / 0.1);
+    --color-ink: #fff1dc;
+    --color-muted: #d9b9ae;
+    color-scheme: dark;
+    color: var(--color-ink);
+    background: var(--color-paper);
+  }
+
+  .day {
+    --color-paper: #efede7;
+    --color-card: #ffffff;
+    --color-ink: #14140f;
+    --color-muted: #5a5a50;
+    color-scheme: light;
+    color: var(--color-ink);
+  }
+
+  /* Glass: a dark tint so cream text stays readable over the plate, a sheen, and a lit top edge. */
+  .glass {
+    background: linear-gradient(155deg, rgb(255 240 224 / 0.24), rgb(255 240 224 / 0.05) 48%, rgb(255 240 224 / 0.12)), rgb(46 13 25 / 0.5);
+    box-shadow:
+      inset 0 1px 0 rgb(255 246 232 / 0.42),
+      inset 0 0 0 1px rgb(255 240 224 / 0.14),
+      0 12px 26px -14px rgb(0 0 0 / 0.7);
+  }
+
+  /* Real blur, only for the tiles that lie over the plate. */
+  .glass-blur {
+    -webkit-backdrop-filter: blur(14px) saturate(1.5);
+    backdrop-filter: blur(14px) saturate(1.5);
+  }
+
+  /* Polished brass, for the one main action and for what is chosen. */
+  .brass {
+    background: linear-gradient(170deg, #ffe3a0, #ffbe4d 42%, #e8932a);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.75),
+      inset 0 -1px 0 rgb(120 60 0 / 0.35),
+      0 12px 30px -10px rgb(255 160 40 / 0.5);
+    color: var(--color-on-brass);
+  }
+
+  .night button:focus-visible {
+    outline-color: #fff;
+  }
+
   /* 44px tall so the thumb is easy to grab; --fill is set inline from the value. */
   .budget-range {
     appearance: none;

@@ -318,10 +318,12 @@ There is no backend: everything lives in this browser, in **one store** shared b
 - Framer Motion (v15) breaks CLAUDE.md's 50 KB rule; the user asked for it. It's loaded via `LazyMotion` + `domMax` (needed for `layoutId`), `m.*` only (`strict`).
 - Splash → header is one shared `layoutId="thali"`. The splash logo sits in its own layer outside AnimatePresence, or the handoff turns into a crossfade. `SplashStack` is drawn twice (mint layer and logo layer) so the logo lines up with the text. Only the copy's text is `invisible`; hiding the wrapper hid the logo.
 - The header logo mounts full (`initialFilled`) and empties mid-move. Mounting empty made the bowls go dark at take-off.
+- **The dark look** (user's choice, Dec 2026: glass tiles, dark, premium) covers the intro only so far; `/onboarding` and later screens are still light. `.night` in `globals.css` re-points the colour tokens, so utilities like `text-ink` and `bg-card` follow; `.day` restores them (the phone mocks, which show the light screens). `.glass` is the tile, `.brass` the main action and the chosen tile, `font-display` the headline face (Bricolage Grotesque, Latin only; Indian scripts fall through to Noto).
+- Only the four language tiles over the plate have a real blur (`.glass-blur`); it is the costly part on a cheap phone. Never animate opacity on their parent: it switches the blur off. `glow.tsx` lights the page in the colour of the meal shown (`glow` in `plates.tsx`).
 - The welcome screen has no header: it holds the shared thali itself, at full size, so the splash logo grows into the plate and the plate shrinks into the header on Continue.
 - Until it is touched, the welcome plate goes once round the eight languages (once per visit; none under reduced motion). Only the picture, its label and the headline change: the chosen language, Continue and the screen-reader text don't. Swiping the plate picks the next language.
 - Already set up? In development, `/?intro` (or “Play the welcome screen again” in home's dev sheet) replays the intro and keeps everything saved.
-- The Tamil headline is set smaller so it stays on one line at 320 px.
+- The Tamil headline is set smaller so it stays on two lines at 320 px.
 - `Choice` sets `tabIndex={-1}` on its label, or `whileTap` makes the label a second tab stop.
 - Feature mocks are HTML, not screenshots: sharp, no image weight. Savings compares against ordering in, never groceries (decision 4), labelled "Example" (3 people, 7 dinners, ₹300 vs ₹80 a plate).
 - The carousel autoplays once (4 s a slide) and stops on touch, key or focus. The heading's own mount focus is excluded, or autoplay never starts.

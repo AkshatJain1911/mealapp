@@ -56,10 +56,21 @@ export function FoodDefs() {
           <stop offset="0.72" stopColor="#000" stopOpacity="0.55" />
           <stop offset="1" stopColor="#000" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="food-plate" cx="0.4" cy="0.3" r="0.8">
-          <stop offset="0" stopColor="#34342C" />
-          <stop offset="0.55" stopColor="#1A1A14" />
-          <stop offset="1" stopColor="#0C0C08" />
+        <linearGradient id="food-brass-rim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FFF0BE" />
+          <stop offset="0.28" stopColor="#C4842A" />
+          <stop offset="0.5" stopColor="#F9D888" />
+          <stop offset="0.72" stopColor="#9A601A" />
+          <stop offset="1" stopColor="#D9A048" />
+        </linearGradient>
+        <linearGradient id="food-brass-lip" x1="1" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#FFE3A2" />
+          <stop offset="1" stopColor="#744510" />
+        </linearGradient>
+        <radialGradient id="food-brass" cx="0.36" cy="0.26" r="0.86">
+          <stop offset="0" stopColor="#EDC068" />
+          <stop offset="0.5" stopColor="#B97A28" />
+          <stop offset="1" stopColor="#663B0C" />
         </radialGradient>
       </defs>
     </svg>
@@ -306,6 +317,4 @@ export const BananaLeaf = () => (
 
 // ─── Loose spices around the plate ─────────────────────────────────────────────────────────────
 
-export const Chilli = () => <Art shade={0}><path d="M18 22C40 24 74 44 86 84C60 78 26 56 18 22Z" fill="#00000030" transform="translate(3 5)" /><path d="M18 22C40 24 74 44 86 84C60 78 26 56 18 22Z" fill={g('red')} /><path d="M28 30C46 36 62 50 70 62" stroke="#fff" strokeWidth="3" strokeLinecap="round" opacity="0.4" fill="none" /><path d="M20 25C14 22 10 16 8 8" stroke="#4F8A2A" strokeWidth="6" strokeLinecap="round" fill="none" /></Art>;
-export const LeafSprig = () => <Art shade={0}><path d="M12 88C34 66 60 40 84 12" stroke="#4F8A2A" strokeWidth="2.4" fill="none" />{[[26, 62, -10], [40, 78, 100], [44, 44, -10], [60, 60, 100], [64, 26, -8], [78, 40, 98], [84, 12, 45]].map(([x, y, a], i) => <CurryLeaf key={i} x={x!} y={y!} a={a} s={1.5} />)}</Art>;
 export const StarAnise = () => <Art shade={0}>{Array.from({ length: 8 }, (_, i) => <g key={i} transform={`rotate(${i * 45} 50 50)`}><path d="M50 50C42 36 43 18 50 7C57 18 58 36 50 50Z" fill="#7A4218" /><ellipse cx="50" cy="26" rx="3" ry="6.4" fill="#C98A45" /></g>)}<circle cx="50" cy="50" r="6" fill="#4E260B" /></Art>;
