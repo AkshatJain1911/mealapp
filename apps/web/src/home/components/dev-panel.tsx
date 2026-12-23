@@ -5,6 +5,10 @@
  * only when NODE_ENV is development (DEV in clock.ts), so production builds drop it. Not user-facing,
  * so its labels are not translated.
  */
+import { clearDraft } from '@/app/onboarding/draft-store';
+import { setDevClock } from '@/clock/clock';
+import { clearProfile } from '@/first-run/storage';
+import { appStore } from '@/store/app-store';
 import { CloseButton, Sheet } from '@/plan/components/sheet';
 import { WEEKDAYS_SHORT } from '@/i18n/plan';
 
@@ -46,9 +50,28 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
             <CloseButton onClose={onClose} />
           </div>
           <div className="wp-scroll mt-3 min-h-0 overflow-y-auto">
+            {/* Everything goes: name, answers, plan, orders. The way to test the app as a new user. */}
+            <button
+              type="button"
+              onClick={() => {
+                clearProfile();
+                clearDraft();
+                appStore.clear();
+                setDevClock(null);
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                window.location.assign('/');
+              }}
+              className="mb-2 min-h-[56px] w-full rounded-[25px] border-0 bg-ink px-5 py-2 text-left text-[14px] font-bold text-paper"
+            >
+              Start again as a new user
+              <span className="block text-[12px] font-medium opacity-70">Clears your name, answers, plan and orders</span>
+            </button>
             {/* A full reload on purpose: the intro starts from a fresh page. */}
             {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
-            <button type="button" onClick={() => window.location.assign('/?intro')} className="mb-4 h-[50px] w-full rounded-[25px] border-0 bg-card px-5 text-left text-[14px] font-bold text-ink">Play the welcome screen again</button>
+            <button type="button" onClick={() => window.location.assign('/?intro')} className="mb-4 min-h-[56px] w-full rounded-[25px] border-0 bg-card px-5 py-2 text-left text-[14px] font-bold text-ink">
+              Replay only the welcome screens
+              <span className="block text-[12px] font-medium text-muted">Keeps your answers, so the questions are skipped</span>
+            </button>
             <div className="text-[15px] font-bold">Day</div>
             <div className="mt-2 grid grid-cols-7 gap-1">
               {WEEKDAYS_SHORT.map((d, i) => (

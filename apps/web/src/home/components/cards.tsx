@@ -83,7 +83,7 @@ export function MealCard({ when, name, meta, plate, mine, onRecipe, onCook, onMo
     <section className="relative px-1 pt-3 pb-3 text-center">
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-10 -top-10 h-[430px] opacity-45"
+        className="pointer-events-none absolute -inset-x-4 -top-10 h-[430px] opacity-45"
         style={{ background: `radial-gradient(closest-side, ${glowOf(plate)}, transparent)` }}
       />
       <div key={name} className="plate-in relative mx-auto flex size-[264px] items-center justify-center max-[374px]:size-[204px]">
