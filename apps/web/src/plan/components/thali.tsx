@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, m } from 'framer-motion';
-import { thaliDiscs } from '../plate';
+import { thaliDiscs, type Disc } from '../plate';
 import type { DayDishes } from '../types';
 
 /**
@@ -16,7 +16,17 @@ export function Thali({ dishes, size, ring = false, clip = false, animate = fals
   clip?: boolean;
   animate?: boolean;
 }) {
-  const discs = thaliDiscs(dishes, size);
+  return <Plate discs={thaliDiscs(dishes, size)} size={size} ring={ring} clip={clip} animate={animate} />;
+}
+
+/** The dark plate itself, with whatever food is on it. */
+export function Plate({ discs, size, ring = false, clip = false, animate = false }: {
+  discs: readonly Disc[];
+  size: number;
+  ring?: boolean;
+  clip?: boolean;
+  animate?: boolean;
+}) {
   return (
     <span
       aria-hidden="true"

@@ -12,7 +12,6 @@ import { baselineOf, compareNeeds, coveredOf, seedCost, type Comparison } from '
 import type { GroceryItem, GroceryList } from './types';
 
 type Recipes = AppDoc['recipes'];
-const { household } = planSource.getWeekPlan();
 
 /** Add-ons to buy for: a note (a plate made differently) buys nothing. */
 export const listAddons = (addons: readonly Addon[]): ListAddon[] =>
@@ -27,7 +26,7 @@ let last: { plan: PlanState; recipes: Recipes; addons: readonly Addon[]; list: G
 /** Everything the plan needs this week, before anything bought is taken off. */
 export function needFor(plan: PlanState, recipes: Recipes, addons: readonly Addon[]): GroceryList {
   if (last && last.plan === plan && last.recipes === recipes && last.addons === addons) return last.list;
-  const list = buildGroceryList(plan, household, undefined, { recipeFor: recipeForList(recipes), addons: listAddons(addons) });
+  const list = buildGroceryList(plan, plan.household, undefined, { recipeFor: recipeForList(recipes), addons: listAddons(addons) });
   last = { plan, recipes, addons, list };
   return list;
 }
@@ -75,7 +74,7 @@ export function altNeeds(doc: AppDoc, plan: PlanState, day: number, slot: SwapSl
   const out = new Map<string, AltNeed>();
   for (const id of dishIds) {
     const p = planSource.applySwap(plan, day, slot, id).state;
-    const list = buildGroceryList(p, household, undefined, { recipeFor: recipeForList(doc.recipes), addons: listAddons(w.addons) });
+    const list = buildGroceryList(p, p.household, undefined, { recipeFor: recipeForList(doc.recipes), addons: listAddons(w.addons) });
     const after = compareNeeds({ need: list, covered, baseline: w.baseline });
     const items = after.toBuy
       .filter((i) => i.packs > (left.get(i.id) ?? 0))

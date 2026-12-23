@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CATALOGUE } from '@/groceries/build-list';
 import { needFor, withBaseline } from '@/groceries/week-need';
 import { mockPlanSource as src } from '@/plan/mock-source';
@@ -6,12 +6,28 @@ import { MOCK_DISHES, mockInitialState } from '@/plan/mock-data';
 import { emptyDoc, rollover, withPlan, type AppDoc } from '@/store/doc';
 import { WEEK_START, addRepeat, applyWant, applyWay, matchWant, needsChoice, removeRepeat, turnOffWay, wayRows, type Now } from './apply';
 import { FOODS, WAYS } from './placeholder';
+import type { PlanState } from '@/plan/types';
+import type { MyRecipe } from '@/recipes/types';
+import type { Addon } from '@/store/doc';
+
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
 
 const WEEK = '2026-12-21';
 const planned = (): AppDoc => withBaseline(withPlan({ ...emptyDoc(WEEK), week: { ...emptyDoc(WEEK).week, setup: 'done' } }, mockInitialState(WEEK)));
 const items = (d: AppDoc) => new Map(needFor(d.week.plan!, d.recipes, d.week.addons).items.map((i) => [i.id, i.packs]));
 const meal = (d: AppDoc, day: number, slot: 'breakfast' | 'lunch' | 'snack' | 'dinner') => d.week.plan!.week.days[day]!.meals[slot];
 const MON_MORNING: Now = { day: 0, minutes: 8 * 60 };
+
+/** The cook's WhatsApp message in Hindi, as the cook sheet makes it: the planner's day, plus what the household added. */
+async function hindiMessage(plan: PlanState, day: number, recipes: Readonly<Record<string, MyRecipe>> = {}, addons: readonly Addon[] = []): Promise<string> {
+  const { plannerSource } = await import('@/plan/planner-source');
+  const { cookExtras } = await import('@/plan/view');
+  const { cookMessage } = await import('@/plan/cook-message');
+  const { cook } = await import('@/i18n/cook/hi');
+  const menu = plannerSource.cookDay(plan, day);
+  return cookMessage(menu, 'hi', cook, cookExtras(menu, day, recipes, addons));
+}
 
 describe('a picked dish', () => {
   it('veg household, fish at Monday lunch for everyone: the dal stays, dinner keeps its sabzi fresh, groceries keep it', () => {
@@ -81,16 +97,16 @@ describe('every Friday', () => {
   it('sets this Friday dinner and every new week, until turned off', () => {
     const d = addRepeat(planned(), 'fish-curry', 'all', MON_MORNING);
     expect(meal(d, 4, 'dinner')).toMatchObject({ dish_id: 'fish-curry' });
-    const next = rollover(d, '2026-12-28', (w) => src.getWeekPlan(w).state, WEEK, true);
+    const next = rollover(d, '2026-12-28', (w) => mockInitialState(w), WEEK, true);
     expect(meal(next, 4, 'dinner')).toMatchObject({ dish_id: 'fish-curry' });
     const off = removeRepeat(next, d.repeats[0]!.id);
-    const after = rollover(off, '2027-01-04', (w) => src.getWeekPlan(w).state, '2026-12-28', true);
+    const after = rollover(off, '2027-01-04', (w) => mockInitialState(w), '2026-12-28', true);
     expect(meal(after, 4, 'dinner')).not.toMatchObject({ dish_id: 'fish-curry' });
   });
 
   it('a veg household\'s new week has no fish except the repeat', () => {
     const d = addRepeat(planned(), 'fish-curry', 'me', MON_MORNING);
-    const next = rollover(d, '2026-12-28', (w) => src.getWeekPlan(w).state, WEEK, true);
+    const next = rollover(d, '2026-12-28', (w) => mockInitialState(w), WEEK, true);
     expect(next.week.addons).toEqual([{ key: '4:dinner', dish_id: 'fish-curry', by: 'want' }]);
   });
 });
@@ -166,9 +182,9 @@ describe('ways of eating', () => {
 
   it('from now on carries into new weeks', () => {
     const d = applyWay(planned(), { key: 'protein', who: 'all', span: 'always', dropped: [], now: MON_MORNING, day: null });
-    const next = rollover(d, '2026-12-28', (w) => src.getWeekPlan(w).state, WEEK, true);
+    const next = rollover(d, '2026-12-28', (w) => mockInitialState(w), WEEK, true);
     expect(next.week.way?.key).toBe('protein');
-    expect(next.week.way!.changes.length).toBe(wayRows({ ...next, week: { ...next.week, plan: rollover(planned(), '2026-12-28', (w) => src.getWeekPlan(w).state, WEEK, true).week.plan } }, 'protein', 'all', WEEK_START).length);
+    expect(next.week.way!.changes.length).toBe(wayRows({ ...next, week: { ...next.week, plan: rollover(planned(), '2026-12-28', (w) => mockInitialState(w), WEEK, true).week.plan } }, 'protein', 'all', WEEK_START).length);
   });
 
   it('the rule-based ways have care notes, and the diabetes and gluten notes are as written', () => {
@@ -207,20 +223,21 @@ describe('extra cost and notes', () => {
 
 describe('just me shows everywhere', () => {
   it('grocery list names the portion, and the cook message adds it to that meal', async () => {
-    const { cookMenu, cookText } = await import('@/plan/view');
     const d = applyWant(planned(), { dish_id: 'fish-curry', who: 'me', day: 0, meal: 'lunch' });
     const fish = needFor(d.week.plan!, d.recipes, d.week.addons).items.find((i) => i.id === 'fish')!;
     expect(fish.uses).toMatch(/fish curry for you/);
-    const text = cookText(cookMenu(d.week.plan!, 0, src.getWeekPlan().household, d.recipes, d.week.addons));
+    const text = await hindiMessage(d.week.plan!, 0, d.recipes, d.week.addons);
     expect(text).toContain('फिश करी (एक प्लेट)');
+    // Under its meal, not another.
+    const { translate } = await import('@/i18n');
+    expect(text.split('\n\n').find((b) => b.includes('फिश करी'))).toMatch(new RegExp(`^\\*${translate('hi', 'slots.lunch').toLocaleUpperCase('en')}\\*`));
     // Not on another day's message.
-    expect(cookText(cookMenu(d.week.plan!, 1, src.getWeekPlan().household, d.recipes, d.week.addons))).not.toContain('फिश करी');
+    expect(await hindiMessage(d.week.plan!, 1, d.recipes, d.week.addons)).not.toContain('फिश करी');
   });
 
   it('a no-onion-garlic plate for one is a note for the cook and buys nothing', async () => {
-    const { cookMenu, cookText } = await import('@/plan/view');
     const d = applyWay(planned(), { key: 'jain', who: 'me', span: 'week', dropped: [], now: MON_MORNING, day: null });
-    const text = cookText(cookMenu(d.week.plan!, 0, src.getWeekPlan().household, d.recipes, d.week.addons));
+    const text = await hindiMessage(d.week.plan!, 0, d.recipes, d.week.addons);
     expect(text).toContain('बिना प्याज़ और लहसुन');
   });
 });

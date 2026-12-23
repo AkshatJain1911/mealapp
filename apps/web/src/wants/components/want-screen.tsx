@@ -13,6 +13,7 @@ import { useMoment } from '@/clock/use-moment';
 import { BackArrow } from '@/nav/back-arrow';
 import { goBack, leaveTo, notePush, setFlash } from '@/nav/nav';
 import { CloseButton, Sheet } from '@/plan/components/sheet';
+import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
 import type { PlanDish } from '@/plan/types';
 import { useMounted } from '@/plan/use-mounted';
@@ -23,8 +24,8 @@ import { applyWay, extraCost, matchWant, wayRows, type Now, type WayRow } from '
 import { FOODS, WAYS, type FoodKey } from '../placeholder';
 import { applyWhen, dishCost, dishMeta, whenOptions, whenToast, type WhenOption } from '../view';
 
-const { household } = planSource.getWeekPlan();
-const PEOPLE = household.members.length;
+/** Who this week is planned for: the plan's household, or the onboarding answers before there is a plan. */
+const householdOf = (doc: AppDoc) => doc.week.plan?.household ?? currentHousehold();
 const FOOD_KEYS = Object.keys(FOODS) as FoodKey[];
 const WAY_KEYS = Object.keys(WAYS) as WayKey[];
 const isFood = (k: string | null): k is FoodKey => !!k && (FOOD_KEYS as string[]).includes(k);
@@ -225,6 +226,7 @@ function FoodResult({ doc, now, food, onBack, onFinish }: {
   const dishes = useMemo(() => f.dishes.map((id) => planSource.dish(id)).filter((d): d is PlanDish => !!d), [f]);
   const costs = useMemo(() => new Map(dishes.map((d) => [d.id, dishCost(doc, now, d.id, who)])), [dishes, doc, now.day, now.minutes, who]); // eslint-disable-line react-hooks/exhaustive-deps
   const options = useMemo(() => (dish ? whenOptions(doc, now, dish.id, who) : []), [dish, doc, now.day, now.minutes, who]); // eslint-disable-line react-hooks/exhaustive-deps
+  const household = householdOf(doc);
   const vegNote = f.nonveg && household.diet === 'veg' ? wt('veg.note', { food: low(f.label) }) : '';
   const close = () => {
     setDish(null);
@@ -242,7 +244,7 @@ function FoodResult({ doc, now, food, onBack, onFinish }: {
         <Top onBack={onBack} />
         <Scroll>
           <H1>{f.title}</H1>
-          <WhoCard who={who} setWho={setWho} text={wt(who === 'me' ? 'who.food.me' : 'who.food.all', { n: PEOPLE })} />
+          <WhoCard who={who} setWho={setWho} text={wt(who === 'me' ? 'who.food.me' : 'who.food.all', { n: household.members.length })} />
           {vegNote && <div className="mt-2 rounded-[22px] bg-[#F6E2A0] px-[18px] py-[13px] text-[14px] leading-[1.45]">{vegNote}</div>}
           <div className="mt-4 flex flex-col gap-2">
             {dishes.map((d) => (
@@ -343,7 +345,7 @@ function WayResult({ doc, now, way, onBack, onFinish }: {
       <Top onBack={onBack} />
       <Scroll bottom={24}>
         <H1>{w.title}</H1>
-        <WhoCard who={who} setWho={(x) => { setWho(x); reset(); }} text={wt(who === 'me' ? 'who.way.me' : 'who.way.all', { n: PEOPLE })} />
+        <WhoCard who={who} setWho={(x) => { setWho(x); reset(); }} text={wt(who === 'me' ? 'who.way.me' : 'who.way.all', { n: householdOf(doc).members.length })} />
         {vrat && (
           <div className="mt-2 rounded-[28px] bg-white pt-[14px] pr-4 pb-4 pl-[18px]">
             <div className="text-[15px] font-bold">{wt('vrat.day')}</div>

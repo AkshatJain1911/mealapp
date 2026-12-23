@@ -8,29 +8,21 @@
  * leftovers night buy nothing. The same ingredient across dishes is added up, then rounded up to
  * whole packs.
  */
-import { buildCatalogue, cookingFor, seasonOf, type Catalogue, type Day, type Household, type MealSlot, type PortionSize } from '@mealapp/core';
-import { accompaniments, bases, dishes, ingredients, priceSeeds, type Dish, type DishIngredient, type Ingredient } from '@mealapp/data';
+import { cookingFor, seasonOf, type Catalogue, type Day, type Household, type MealSlot, type PortionSize } from '@mealapp/core';
+import { ingredients, type Dish, type DishIngredient, type Ingredient } from '@mealapp/data';
 import { NUMBER_WORDS, gt } from '@/i18n/groceries';
 import { MONTHS_SHORT, WEEKDAYS_EN } from '@/i18n/plan';
-import { planSource } from '@/plan/source';
+import { catalogue, displayName } from '@/plan/planner-source';
 import type { PlanState } from '@/plan/types';
 import { CATALOG_ORDER, GROUPS, amount, basicRank, displayOf, packLabels, tintOf } from './catalog';
-import { PLACEHOLDER_DISHES, PLACEHOLDER_INGREDIENTS, PLACEHOLDER_PRICES } from './placeholder-data';
 import { joinAnd, low } from './text';
-import { WANT_INGREDIENTS, WANT_PRICES, WANT_RECIPES } from '@/wants/placeholder';
 import type { GroceryItem, GroceryList } from './types';
 
-/** The dataset plus the placeholder recipes, as core wants it. */
-export const CATALOGUE: Catalogue = buildCatalogue(
-  [...dishes, ...PLACEHOLDER_DISHES, ...WANT_RECIPES],
-  bases,
-  [...ingredients, ...PLACEHOLDER_INGREDIENTS, ...WANT_INGREDIENTS],
-  [...priceSeeds, ...PLACEHOLDER_PRICES, ...WANT_PRICES],
-  accompaniments,
-);
-
-const PLACEHOLDER_DISH_IDS = new Set([...PLACEHOLDER_DISHES, ...WANT_RECIPES].map((d) => d.id));
-const PLACEHOLDER_ING_IDS = new Set([...PLACEHOLDER_INGREDIENTS, ...WANT_INGREDIENTS].map((i) => i.id));
+/**
+ * The catalogue every screen costs and lists from: the dataset, plus the placeholder dishes only a
+ * household's own pick puts in a plan ("Want something specific?"). The planner's, so they never differ.
+ */
+export const CATALOGUE: Catalogue = catalogue;
 
 /** Only `members` matters for quantities; the rest is what core's Household type requires. */
 function householdOf(members: readonly PortionSize[]): Household {
@@ -55,7 +47,7 @@ const SIDE_NAMES: Readonly<Record<string, string>> = {
 function nameOfUse(u: Use, cat: Catalogue): string {
   if (u.kind === 'base') return BASE_NAMES[u.id] ?? low(cat.bases.get(u.id)?.name ?? u.id);
   if (u.kind === 'side') return SIDE_NAMES[u.id] ?? u.id;
-  const name = low(planSource.dish(u.id)?.name ?? cat.dishes.get(u.id)?.name ?? u.id);
+  const name = low(displayName(cat.dishes.get(u.id)?.name ?? u.id));
   return u.mine ? gt('uses.for_you', { name }) : name;
 }
 
@@ -134,7 +126,7 @@ const weekday = (iso: string) => WEEKDAYS_EN[(utc(iso).getUTCDay() + 6) % 7]!;
 const short = (iso: string) => `${utc(iso).getUTCDate()} ${MONTHS_SHORT[utc(iso).getUTCMonth()]}`;
 
 /** Within a group: the catalogue's order (the design's, where it has one), then the dataset's. */
-const DATASET_ORDER = new Map([...ingredients, ...PLACEHOLDER_INGREDIENTS].map((x, k) => [x.id, k]));
+const DATASET_ORDER = new Map(ingredients.map((x, k) => [x.id, k]));
 const GROUP_RANK = new Map<string, number>(GROUPS.map((g, k) => [g.id, k]));
 const rankOf = (id: string) => CATALOG_ORDER.get(id) ?? 1000 + (DATASET_ORDER.get(id) ?? 0);
 
@@ -155,14 +147,12 @@ export interface ListOptions {
  * The plan's full need, before anything bought is taken off. What is bought or sent is compared
  * with it in needs.ts (compareNeeds), the one place every screen gets "to buy" and "spare" from.
  */
-
-export function buildGroceryList(plan: PlanState, household: { members: readonly PortionSize[] }, cat: Catalogue = CATALOGUE, opts: ListOptions = {}): GroceryList {
+export function buildGroceryList(plan: PlanState, household: { members: readonly PortionSize[] }, cat: Catalogue = catalogue, opts: ListOptions = {}): GroceryList {
   if (opts.recipeFor) cat = withRecipes(cat, plan, opts.recipeFor, (opts.addons ?? []).map((a) => a.dish_id));
   const h = householdOf(household.members);
   const days = plan.week.days;
   const dayNames = days.map((d) => weekday(d.date));
   const totals = new Map<string, { qty: number; uses: Use[]; meals: Set<string> }>();
-  const usedPlaceholders = new Set<string>();
 
   const add = (id: string, qty: number, use: Use) => {
     const t = totals.get(id) ?? { qty: 0, uses: [], meals: new Set<string>() };
@@ -179,7 +169,6 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
       if (plan.skipped[`${i}:${slot}`]) continue;
       const ids = meal.shape === 'thali' ? [meal.dal_id, meal.sabzi_id] : meal.shape === 'leftovers' ? [] : [meal.dish_id];
       if (!ids.every((id) => cat.dishes.has(id))) continue;
-      ids.filter((id) => PLACEHOLDER_DISH_IDS.has(id)).forEach((id) => usedPlaceholders.add(id));
       meals[slot] = meal;
     }
     const cooking = cookingFor({ ...d, meals }, h, cat);
@@ -192,7 +181,6 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     if (plan.skipped[`${a.day}:${a.slot}`]) continue;
     const dish = cat.dishes.get(a.dish_id);
     if (!dish) continue;
-    if (PLACEHOLDER_DISH_IDS.has(a.dish_id)) usedPlaceholders.add(a.dish_id);
     for (const x of dish.ingredients) {
       const ing = cat.ingredients.get(x.ingredient_id);
       if (ing && x.qty_per_serving > 0) add(x.ingredient_id, x.qty_per_serving, { kind: 'dish', id: a.dish_id, day: a.day, slots: [a.slot], mine: true });
@@ -201,7 +189,6 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
 
   const items: GroceryItem[] = [];
   const basics: GroceryItem[] = [];
-  const usedPlaceholderIngredients: string[] = [];
   for (const [id, { qty, uses, meals }] of totals) {
     const ing = cat.ingredients.get(id);
     const price = cat.prices.get(id);
@@ -210,14 +197,13 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     const packs = Math.max(1, Math.ceil(qty / packSize - 1e-9)); // float dust must not buy an extra pack
     const d = displayOf(ing);
     const labels = packLabels(d.style, packs, packSize, ing.base_unit);
-    if (PLACEHOLDER_ING_IDS.has(id)) usedPlaceholderIngredients.push(id);
     const item: GroceryItem = {
       id, name: d.name, name_hi: d.name_hi, section: d.section, icon: d.icon, tint: tintOf(d.section), unit: ing.base_unit,
       need: qty, pack_size: packSize, packs, pack_label: labels.en, pack_label_hi: labels.hi,
       uses: usesText(uses, dayNames, cat),
       note: noteFor(qty, packs, packSize, ing, plan.week.week_of, d.keeps),
       seed_pack_paise: price?.pack_price_paise ?? null,
-      placeholder: PLACEHOLDER_ING_IDS.has(id),
+      week_share: ing.cadence === 'monthly' ? Math.min(1, qty / (packs * packSize)) : 1,
       meals: [...meals],
       useList: uses,
     };
@@ -232,7 +218,6 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     label: `${short(days[0]!.date)} to ${short(days[days.length - 1]!.date)}`,
     items,
     basics,
-    placeholders: { dishes: [...usedPlaceholders].sort(), ingredients: usedPlaceholderIngredients.sort() },
   };
 }
 

@@ -6,6 +6,8 @@
  * Rules:
  *  - An app's total is ticked items × quantity at its prices, plus its fees.
  *  - Cheapest = fewest missing items first, then lowest total. Missing items never win on price.
+ *  - The budget is a week's, so it is compared with what this week uses: fresh things in full, monthly
+ *    staples by share (CLAUDE.md decision 5). The plan's total is worked out the same way.
  *  - The savings line compares only apps missing the same number of items.
  */
 import { formatPaise } from '@/i18n';
@@ -54,6 +56,8 @@ export interface StoreSum {
   goods: number;
   fees: number;
   total: number;
+  /** The part of the total this week uses, fees included. */
+  week: number;
   missing: GroceryItem[];
   free: boolean;
   /** Items this app has. */
@@ -62,15 +66,20 @@ export interface StoreSum {
 
 export function storeSum(q: StoreQuote, cart: readonly GroceryItem[], p: Picks): StoreSum {
   let goods = 0;
+  let used = 0;
   const missing: GroceryItem[] = [];
   for (const i of cart) {
     const price = q.prices[i.id];
     if (price === undefined || q.unavailable.includes(i.id)) missing.push(i);
-    else goods += price * qtyOf(p, i.id);
+    else {
+      goods += price * qtyOf(p, i.id);
+      // A second bag of atta is for later: this week still uses the same amount.
+      used += i.week_share < 1 ? Math.round(price * i.week_share) : price * qtyOf(p, i.id);
+    }
   }
   const free = goods >= q.fees.free_delivery_from_paise;
   const fees = goods ? q.fees.handling_paise + (free ? 0 : q.fees.delivery_paise) : 0;
-  return { goods, fees, total: goods + fees, missing, free, count: cart.length - missing.length };
+  return { goods, fees, total: goods + fees, week: used + fees, missing, free, count: cart.length - missing.length };
 }
 
 /** Fewest missing items, then lowest total; ties go to the first app in the setting's order. */
@@ -122,6 +131,8 @@ export interface ScreenModel {
   /** "Save ₹20 on Zepto", when another app with the same list is cheaper. */
   better: { text: string; store: StoreId } | null;
   calm: string;
+  /** "₹1,690 is for this week", when some of the total is staples for later. Empty otherwise. */
+  share: string;
   canOrder: boolean;
   orderText: string;
   best: StoreId | null;
@@ -236,18 +247,19 @@ export function screenModel(args: {
   });
 
   const total = me?.total ?? 0;
-  const left = budget_paise - total;
+  const left = budget_paise - (me?.week ?? 0);
   const sameList = me !== null && bestSum !== null && me.missing.length === bestSum.missing.length;
   const better = me && bestSum && !empty && best !== null && sel !== best && sameList && settled && bestSum.total < me.total
     ? { text: gt('better', { amount: rs(me.total - bestSum.total), store: nameOf(best) }), store: best } : null;
   const calm = !me ? (status(sel) === 'loading' ? gt('calm.checking') : '')
     : better ? '' : gt(left >= 0 ? 'under' : 'over', { amount: rs(Math.abs(left)) });
+  const share = me && calm && me.week < me.total ? gt('share_of_week', { amount: rs(me.week) }) : '';
   const eta = etaOf(sel);
 
   return {
     head, sub, cards, sel,
     eta: eta === null ? shop : gt('eta', { store: shop, mins: eta }),
-    empty, allFailed, total, better, calm,
+    empty, allFailed, total, better, calm, share,
     canOrder: allFailed || (!empty && me !== null && me.count > 0),
     orderText: allFailed ? gt('retry') : gt('order', { store: shop }),
     best, me, saving_paise, saving_vs,

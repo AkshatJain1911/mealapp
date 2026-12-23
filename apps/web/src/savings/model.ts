@@ -14,13 +14,10 @@
 import type { MealSlot } from '@mealapp/core';
 import { buildGroceryList } from '@/groceries/build-list';
 import { listAddons } from '@/groceries/week-need';
-import { planSource } from '@/plan/source';
 import type { PlanState } from '@/plan/types';
 import { recipeForList } from '@/recipes/use';
 import type { Addon, AppDoc, SavingEntry } from '@/store/doc';
 import { CITY_TYPE, ORDERING_PRICE, type CityType } from './config';
-
-const { household } = planSource.getWeekPlan();
 
 export function orderingPrice(people: number, city: CityType = CITY_TYPE): number {
   const t = ORDERING_PRICE[city];
@@ -40,7 +37,7 @@ export function dinnerCost(plan: PlanState, day: number, recipes: AppDoc['recipe
     for (const s of SLOTS) if (!(d === day && s === 'dinner')) skipped[`${d}:${s}`] = true;
   });
   const only: PlanState = { ...plan, skipped };
-  const list = buildGroceryList(only, household, undefined, {
+  const list = buildGroceryList(only, plan.household, undefined, {
     recipeFor: recipeForList(recipes),
     addons: listAddons(addons).filter((a) => a.day === day && a.slot === 'dinner'),
   });
@@ -50,7 +47,7 @@ export function dinnerCost(plan: PlanState, day: number, recipes: AppDoc['recipe
 }
 
 /** Saving for tonight's dinner, rounded to whole rupees: ordering price minus grocery cost, never below 0. */
-export function dinnerSaving(plan: PlanState, day: number, recipes: AppDoc['recipes'], addons: readonly Addon[] = [], people = household.members.length): number {
+export function dinnerSaving(plan: PlanState, day: number, recipes: AppDoc['recipes'], addons: readonly Addon[] = [], people = plan.household.members.length): number {
   const raw = orderingPrice(people) - dinnerCost(plan, day, recipes, addons);
   return Math.max(0, Math.round(raw / 100) * 100);
 }

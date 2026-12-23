@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ALL_WEEKDAYS, GOALS, type Diet, type Goal, type MealSlot, type OnboardingDraft, type OnboardingStepId, type PortionSize, type Weekday } from '@mealapp/core';
+import { ALL_WEEKDAYS, CUISINE_CHOICES, GOALS, type CuisineChoice, type Diet, type Goal, type MealSlot, type OnboardingDraft, type OnboardingStepId, type PortionSize, type Weekday } from '@mealapp/core';
 import { formatPaise } from '@/i18n';
 import { useI18n } from '@/i18n/use-i18n';
 import { SLOTS } from './draft-store';
@@ -154,7 +154,7 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
   );
 }
 
-// ─── Diet, meals ────────────────────────────────────────────────────────────────────────────────
+// ─── Diet, cuisines, meals ────────────────────────────────────────────────────────────────────────────────
 
 const DIETS: readonly Diet[] = ['veg', 'egg', 'nonveg'];
 
@@ -183,7 +183,7 @@ function DayPicker({ diet, days, onChange, reveal }: { diet: 'egg' | 'nonveg'; d
       </div>
       <p aria-live="polite" className="mt-3 min-h-[2.625rem] px-2 text-sm leading-normal text-leaf-muted">{days.length === 0 ? t('diet.days.hint')
           : days.length === ALL_WEEKDAYS.length ? t('diet.days.all')
-          : <strong className="font-semibold text-leaf-ink">{t('done.diet.veg_days', { days: days.map((d) => t(`day.${d}`)).join(', ') })}</strong>}</p>
+          : <strong className="font-semibold text-leaf-ink">{t('diet.days.only_veg', { days: days.map((d) => t(`day.${d}`)).join(', ') })}</strong>}</p>
     </fieldset>
   );
 }
@@ -214,6 +214,23 @@ function DietStep({ draft, onAnswer, submitLabel }: StepProps) {
   );
 }
 
+/** Everything is the starting answer, and what unticking the last choice goes back to. */
+function CuisinesStep({ draft, onAnswer, submitLabel }: StepProps) {
+  const { t } = useI18n();
+  const [picked, setPicked] = useState<CuisineChoice[]>(draft.cuisines ?? []);
+  return (
+    <StepForm title={t('cuisines.title')} body={t('cuisines.body')} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, cuisines: picked })}>
+      <fieldset className="space-y-2.5">
+        <legend className="sr-only">{t('cuisines.title')}</legend>
+        <Choice type="checkbox" name="cuisines" label={t('cuisines.all')} hint={t('cuisines.all.hint')} checked={picked.length === 0} onChange={() => setPicked([])} />
+        {CUISINE_CHOICES.map((c) => (
+          <Choice key={c} type="checkbox" name="cuisines" label={t(`cuisines.${c}`)} hint={t(`cuisines.${c}.hint`)} checked={picked.includes(c)} onChange={() => setPicked(toggle(picked, c, CUISINE_CHOICES))} />
+        ))}
+      </fieldset>
+    </StepForm>
+  );
+}
+
 function SlotsStep({ draft, onAnswer, submitLabel }: StepProps) {
   const { t } = useI18n();
   const [slots, setSlots] = useState<MealSlot[]>(draft.slots ?? ['breakfast', 'lunch', 'dinner']);
@@ -234,5 +251,6 @@ export const STEPS: Readonly<Record<OnboardingStepId, (p: StepProps) => ReactNod
   members: MembersStep,
   budget: BudgetStep,
   diet: DietStep,
+  cuisines: CuisinesStep,
   slots: SlotsStep,
 };

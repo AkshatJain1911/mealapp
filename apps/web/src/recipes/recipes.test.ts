@@ -1,13 +1,27 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ingredientOf, quantityOf } from './match';
 import { parseText, servesOf } from './parse';
 import { findAmount, formatAmount, scaleLine, stepHasAmount } from './scale';
 import { CATALOGUE, buildGroceryList } from '@/groceries/build-list';
 import { catalogueIngredients } from '@/home/dishes';
-import { mockPlanSource as src } from '@/plan/mock-source';
-import { cookMenu, cookText } from '@/plan/view';
 import type { MyRecipe } from './types';
 import { ingredientsOfFor, ownStepsFor, recipeForList, recipeIngredients } from './use';
+import { mockInitialState, MOCK_HOUSEHOLD } from '@/plan/mock-data';
+import type { PlanState } from '@/plan/types';
+import type { Addon } from '@/store/doc';
+
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
+
+/** The cook's WhatsApp message in Hindi, as the cook sheet makes it: the planner's day, plus what the household added. */
+async function hindiMessage(plan: PlanState, day: number, recipes: Readonly<Record<string, MyRecipe>> = {}, addons: readonly Addon[] = []): Promise<string> {
+  const { plannerSource } = await import('@/plan/planner-source');
+  const { cookExtras } = await import('@/plan/view');
+  const { cookMessage } = await import('@/plan/cook-message');
+  const { cook } = await import('@/i18n/cook/hi');
+  const menu = plannerSource.cookDay(plan, day);
+  return cookMessage(menu, 'hi', cook, cookExtras(menu, day, recipes, addons));
+}
 
 describe('reading amounts', () => {
   it.each([
@@ -180,8 +194,8 @@ describe('matching lines to the shopping list', () => {
 });
 
 describe('a saved recipe, on and off', () => {
-  const plan = src.getWeekPlan().state;
-  const household = src.getWeekPlan().household;
+  const plan = mockInitialState();
+  const household = MOCK_HOUSEHOLD;
   const khichdi = 'moong-dal-khichdi';
   const mine = (on: boolean): MyRecipe => ({
     dish_id: khichdi, serves: 6, on, saved_at: '2026-12-23T10:00:00.000Z',
@@ -225,12 +239,12 @@ describe('a saved recipe, on and off', () => {
     expect(ownStepsFor({ [khichdi]: { ...mine(true), serves: 3 } }, 3)(khichdi)!.steps[2]!.note).toBeUndefined();
   });
 
-  it('goes to the cook with the day’s menu, while on', () => {
+  it('goes to the cook with the day’s menu, while on', async () => {
     const day = plan.week.days.findIndex((d) => Object.values(d.meals).some((m) => m && 'dish_id' in m && m.dish_id === khichdi));
-    const text = cookText(cookMenu(plan, day, household, { [khichdi]: mine(true) }));
+    const text = await hindiMessage(plan, day, { [khichdi]: mine(true) });
     expect(text).toContain('हमारी रेसिपी');
     expect(text).toContain('- ½ cup moong dal');
     expect(text).toContain('3. Add 12 cups water. Cook for 5 whistles. (यह मात्रा 6 लोगों के लिए है)');
-    expect(cookText(cookMenu(plan, day, household, { [khichdi]: mine(false) }))).not.toContain('हमारी रेसिपी');
+    expect(await hindiMessage(plan, day, { [khichdi]: mine(false) })).not.toContain('हमारी रेसिपी');
   });
 });

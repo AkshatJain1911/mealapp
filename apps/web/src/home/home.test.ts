@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockPlanSource as src } from '@/plan/mock-source';
 import { applyTrade, canTrade, tradeDays } from '@/plan/trade';
 import type { PlanState } from '@/plan/types';
@@ -10,8 +10,12 @@ import { confirmBought, haveEverything, notYet, sendToApp } from './order';
 import { PLACEHOLDER_STEPS } from './steps/placeholder-steps';
 import { REFERENCE_STEPS } from './steps/reference-steps';
 import { MOCK_DISHES } from '@/plan/mock-data';
+import { mockInitialState } from '@/plan/mock-data';
 
-const week = src.getWeekPlan().state; // the design's week
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
+
+const week = mockInitialState(); // the design's week
 const MON = 0, TUE = 1, WED = 2, THU = 3, SAT = 5, SUN = 6;
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 const none = { cooked: {}, out: {} };
@@ -95,7 +99,7 @@ describe('task priority', () => {
   const facts = (f: Partial<TaskFacts>): TaskFacts => ({ status: 'none', missing: null, missed: null, need: null, soak: null, toOrder: 0, ...f });
   const all = facts({
     status: 'sent', missing: { id: 'moong-dal', slot: 'dinner' }, missed: { canMove: true, item: 'cauliflower' },
-    need: { ids: ['pav'], slot: 'dinner', bought: true }, soak: 'the rajma', toOrder: 32,
+    need: { ids: ['pav'], slot: 'dinner', bought: true }, soak: { what: 'the rajma', meals: 'lunch' }, toOrder: 32,
   });
 
   it('order went through? first, then out of stock, skipped meal, items needed, soak, not ordered', () => {
@@ -115,7 +119,7 @@ describe('task priority', () => {
 
   it('one card at most: today\'s items and soaking come before new items to buy', () => {
     expect(pickTask(facts({ status: 'bought', toOrder: 3, need: { ids: ['carrot'], slot: 'dinner', bought: true } }))?.type).toBe('need');
-    expect(pickTask(facts({ status: 'bought', toOrder: 3, soak: 'rajma' }))?.type).toBe('soak');
+    expect(pickTask(facts({ status: 'bought', toOrder: 3, soak: { what: 'rajma', meals: 'lunch' } }))?.type).toBe('soak');
   });
 
   it('an empty need is no task', () => {

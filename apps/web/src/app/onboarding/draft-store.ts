@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { ALL_WEEKDAYS, GOALS, nextOnboardingStep, type Diet, type MealSlot, type OnboardingDraft, type PortionSize } from '@mealapp/core';
+import { ALL_WEEKDAYS, CUISINE_CHOICES, GOALS, nextOnboardingStep, type Diet, type MealSlot, type OnboardingDraft, type PortionSize } from '@mealapp/core';
 
 // Answers live in this browser only until there is a backend, so a reload or a dropped connection
 // loses nothing.
@@ -24,6 +24,7 @@ function sanitise(raw: unknown): OnboardingDraft {
   const diet = DIETS.find((x) => x === r.diet);
   if (diet) d.diet = diet;
   if (diet && diet !== 'veg' && listOf(r.veg_days, ALL_WEEKDAYS) && r.veg_days.length < ALL_WEEKDAYS.length) d.veg_days = r.veg_days;
+  if (listOf(r.cuisines, CUISINE_CHOICES)) d.cuisines = CUISINE_CHOICES.filter((c) => (r.cuisines as string[]).includes(c));
   if (listOf(r.slots, SLOTS) && r.slots.length > 0) d.slots = r.slots;
   return d;
 }
@@ -50,6 +51,9 @@ export function saveDraft(d: OnboardingDraft): void {
   }
   listeners.forEach((l) => l());
 }
+
+/** The saved answers, outside React (the app store plans new weeks with them). Browser only. */
+export const loadDraft = (): OnboardingDraft => read();
 
 /** Whether every household question is answered. Browser only. */
 export const isSetupDone = (): boolean => nextOnboardingStep(read()) === null;

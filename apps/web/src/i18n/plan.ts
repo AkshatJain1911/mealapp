@@ -1,6 +1,6 @@
 /**
  * Week plan strings. English copy is from design/weekplan-reference.html, word for word.
- * TODO(i18n): Hinglish launch copy. The Hindi strings are the cook's menu, which is always Hindi.
+ * TODO(i18n): Hinglish launch copy. The cook's message is in src/i18n/cook.
  */
 const en = {
   'title.named': '{name}’s week',
@@ -27,12 +27,11 @@ const en = {
   'day.next': 'Next, {day}',
 
   'soak.title': 'Soak {what} tonight',
-  'soak.body': 'It’s for tomorrow’s lunch',
+  'soak.body': 'It’s for tomorrow’s {meals}',
+  'soak.the': 'the {what}',
+  'list.and': '{list} and {last}',
   'soak.remind': 'Remind me',
   'soak.reminded': 'Reminder set',
-  'soak.rajma': 'the rajma',
-  'soak.kala-chana': 'the kala chana',
-  'soak.lobia': 'the lobia',
 
   'slot.breakfast': 'Breakfast',
   'slot.lunch': 'Lunch',
@@ -43,20 +42,20 @@ const en = {
   'row.mins': '{mins} min',
   'row.with': '{meta}, with {side}',
   'row.pick': 'Your pick, {meta}',
-  'row.from_lunch': 'From lunch, with hot phulka',
-  'row.cooked_fresh': 'Cooked fresh, with hot phulka',
-  'lunch.label': 'Lunch, {mins} min',
-  'lunch.sides': 'With {base}, dahi and salad',
-  'lunch.sides.papad': 'With {base}, papad and salad',
+  'row.from_lunch': 'From lunch, with hot {base}',
+  'row.cooked_fresh': 'Cooked fresh, with hot {base}',
+  'row.leftovers': 'Nothing to cook or buy',
+  'lunch.label': '{meal}, {mins} min',
+  'lunch.sides': 'With {sides}',
 
   'week.lunch_out': 'Lunch out',
   'week.unplanned': 'Not planned',
   'day.unplanned': 'Nothing planned. Your plan starts on {day}.',
   'week.dinner_out': 'Dinner out',
-  'week.dinner_carry': 'Dinner: {dish} again, phulka',
+  'week.dinner_carry': 'Dinner: {dish} again, {base}',
   'week.dinner': 'Dinner: {dish}',
 
-  'total.about': 'About {amount}',
+  'total.about': 'Est. {amount}',
   'total.under': '{amount} under budget',
   'total.over': '{amount} over budget',
   'total.groceries': 'See groceries',
@@ -135,7 +134,11 @@ const en = {
   'close': 'Close',
 
   'cook.title': 'Send {day} to your cook',
-  'cook.body': 'They get this on WhatsApp, in Hindi.',
+  'cook.body': 'Pick the language they read. This is the message they get.',
+  'cook.language': 'Message language',
+  'cook.preview': 'Message preview',
+  'cook.failed': 'Couldn’t load this language. Check your connection.',
+  'cook.retry': 'Try again',
   'cook.label': 'Send to your cook',
   'cook.send': 'Send on WhatsApp',
 
@@ -151,31 +154,6 @@ export function pt(key: PlanKey, vars: Readonly<Record<string, string | number>>
   return fill(en[key], vars);
 }
 
-/** The cook's menu. Always Hindi, whatever the app language. */
-const hi = {
-  'cook.people.one': '{n} व्यक्ति के लिए',
-  'cook.people.other': '{n} लोगों के लिए',
-  'cook.breakfast': 'नाश्ता',
-  'cook.lunch': 'दोपहर का खाना',
-  'cook.snack': 'शाम',
-  'cook.dinner': 'रात का खाना',
-  'cook.phulka': 'फुल्का',
-  'cook.both': '{dish} दोपहर और रात, दोनों के लिए बनाएं।',
-  'cook.extra': 'एक व्यक्ति के लिए अलग से: {dish} (एक प्लेट)',
-  'cook.extra.no_og': 'एक प्लेट {dish} बिना प्याज़ और लहसुन',
-  'cook.extra.note': 'एक व्यक्ति के लिए: {note}', // TODO(i18n): the note itself is English (wants/placeholder.ts)
-  'cook.recipe': '{dish}: हमारी रेसिपी',
-  'cook.recipe.ingredients': 'सामग्री ({n} लोगों के लिए):',
-  'cook.recipe.ingredients.one': 'सामग्री (1 व्यक्ति के लिए):',
-  'cook.recipe.steps': 'विधि:',
-  'cook.recipe.step_note': '(यह मात्रा {n} लोगों के लिए है)',
-} as const;
-
-export function ph(key: keyof typeof hi, vars: Readonly<Record<string, string | number>> = {}): string {
-  return fill(hi[key], vars);
-}
-
 export const WEEKDAYS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const;
 export const WEEKDAYS_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
-export const WEEKDAYS_HI = ['सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार', 'रविवार'] as const;
 export const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;

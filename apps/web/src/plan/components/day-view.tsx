@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { pt } from '@/i18n/plan';
 import type { Addon } from '@/store/doc';
 import { addonLines } from '@/wants/view';
@@ -29,6 +30,8 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers, addons 
   devTools?: React.ReactNode;
   handlers: DayViewHandlers;
 }) {
+  /** Meals opened into cards, by "day:slot". All start closed. */
+  const [open, setOpen] = useState<Readonly<Record<string, boolean>>>({});
   const info = dayInfo(plan, day);
   const soak = soakFor(plan, day);
   const withAddons = (r: RowModel): RowModel => {
@@ -39,10 +42,17 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers, addons 
   const raw = mealRows(plan, day);
   const rows = { before: raw.before.map(withAddons), after: raw.after.map(withAddons) };
   const lunch0 = lunchModel(plan, day);
-  const lunchExtra = addonLines(addons, day, 'lunch');
+  const lunchExtra = lunch0 ? addonLines(addons, day, lunch0.dishes.main) : [];
   const lunch = lunch0 && lunchExtra.length ? { ...lunch0, sides: [lunch0.sides, ...lunchExtra].join('. ') } : lunch0;
   const next = day + 1 < plan.week.days.length ? day + 1 : null;
   const press = (row: RowModel, key: string) => (row.action.type === 'swap' ? handlers.onSwap(row.action.slot, key) : handlers.onRestore(row));
+
+  const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
+  const lunchKey = `${day}:main`;
+  const meal = (r: RowModel) => (
+    <MealRow key={r.focusKey} row={r} open={open[r.focusKey] === true} color={info.color} onPress={press}
+      onToggle={() => toggle(r.focusKey)} />
+  );
 
   return (
     <div className={`flex flex-col gap-[10px] px-5 pt-1 pb-7 ${anim}`}>
@@ -64,8 +74,8 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers, addons 
       {soak && (
         <div className="flex items-center gap-3 rounded-[24px] bg-[#14140F] py-3 pr-3 pl-[18px] text-[#EFEDE7]">
           <div className="grow">
-            <div className="text-[15px] font-bold">{pt('soak.title', { what: soak })}</div>
-            <div className="mt-[2px] text-[13px] text-[#BDBBB0]">{pt('soak.body')}</div>
+            <div className="text-[15px] font-bold">{pt('soak.title', { what: soak.what })}</div>
+            <div className="mt-[2px] text-[13px] text-[#BDBBB0]">{pt('soak.body', { meals: soak.meals })}</div>
           </div>
           <button type="button" onClick={handlers.onRemind} aria-pressed={reminded} className="h-11 shrink-0 rounded-[22px] border-0 bg-[#B8E0A8] px-4 text-[14px] font-bold text-[#14140F]">
             {pt(reminded ? 'soak.reminded' : 'soak.remind')}
@@ -78,9 +88,9 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers, addons 
           {pt('day.unplanned', { day: dayInfo(plan, plan.week.days.findIndex((_, i) => !isUnplanned(plan, i))).full })}
         </div>
       )}
-      {rows.before.map((r) => <MealRow key={r.focusKey} row={r} onPress={press} />)}
-      {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} onSwap={handlers.onSwap} />}
-      {rows.after.map((r) => <MealRow key={r.focusKey} row={r} onPress={press} />)}
+      {rows.before.map(meal)}
+      {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} open={open[lunchKey] === true} onToggle={() => toggle(lunchKey)} onSwap={handlers.onSwap} />}
+      {rows.after.map(meal)}
 
       {next !== null && (
         <button type="button" onClick={handlers.onNext} className="flex min-h-[56px] w-full items-center gap-[10px] border-0 bg-transparent px-[6px] py-2 text-left text-[#14140F]">

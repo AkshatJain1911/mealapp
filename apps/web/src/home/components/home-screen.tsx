@@ -2,7 +2,7 @@
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DEV, addDaysIso, devClock, setDevClock, type Moment } from '@/clock/clock';
 import { MEAL_TIMES } from '@/clock/meal-times';
 import { useMoment } from '@/clock/use-moment';
@@ -22,6 +22,7 @@ import { push, resumeSetup, startSetup, takeFlash } from '@/nav/nav';
 import { CookSheet } from '@/plan/components/cook-sheet';
 import { emptyPlanFor, planFromToday } from '@/plan/from-today';
 import { skipKey } from '@/plan/keys';
+import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
 import { applyTrade, canTrade, type Locked } from '@/plan/trade';
 import type { PlanDish, PlanState } from '@/plan/types';
@@ -30,7 +31,7 @@ import { lunchText } from '@/plan/view';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
 import { ingredientsOfFor, ownStepsFor, recipeForList, recipeIngredients } from '@/recipes/use';
 import { appStore, type UndoToken } from '@/store/app-store';
-import { NO_ORDER, emptyWeek, freshPlan, planOf, standing, withPlan, type AppDoc, type Need, type Rating } from '@/store/doc';
+import { NO_ORDER, emptyWeek, freshPlan, planOf, standing, withPlan, type AppDoc, type FreshFor, type Need, type Rating } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
 import { choicesFor, haveFrom, haveWithoutPlan, tonightChoices, type Choices, type NewChoice } from '../choices';
 import { cookSteps } from '../cooking';
@@ -57,9 +58,6 @@ import { needsChoice, removeRepeat, turnOffWay, wayText } from '@/wants/apply';
 import { WantCard, type OnRow } from '@/wants/components/want-card';
 import { addonLines } from '@/wants/view';
 
-const { household } = planSource.getWeekPlan();
-const PEOPLE = household.members.length;
-const freshFor = (weekOf: string) => planSource.getWeekPlan(weekOf).state;
 const TOAST_MS = 6500;
 /** The Sunday card waits until this time after "Remind me this evening" (no notifications yet). */
 const SUNDAY_EVENING = 18 * 60;
@@ -162,6 +160,11 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
 
   // The shared plan, or, with no plan this week, just tonight's pick ("Just help me with tonight").
   const stored = useMemo(() => planOf(doc), [week.plan, doc.never]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Who this week is for: the plan's household, or the onboarding answers before there is a plan.
+  // Memoised: planning a week is slow, and a new household object would plan it again on every render.
+  const household = useMemo(() => stored?.household ?? currentHousehold(), [stored]);
+  const PEOPLE = household.members.length;
+  const freshFor = useCallback<FreshFor>((weekOf, never) => planSource.makePlan(household, weekOf, never), [household]);
   const plan = useMemo<PlanState | null>(
     () => stored ?? (tonight ? planFromToday(emptyPlanFor(week.week_of), today, 0, tonight) : null),
     [stored, tonight, week.week_of, today],
@@ -321,7 +324,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
       }
       case 'soak':
         return {
-          first: false, title: ht('task.soak.title', { what: t.what }), sub: ht('task.soak.sub'),
+          first: false, title: ht('task.soak.title', { what: t.what }), sub: ht('task.soak.sub', { meals: t.meals }),
           yes: { label: ht('task.soak.yes'), onClick: () => act((d) => withWeek(d, { soaked: { ...d.week.soaked, [iso]: true } }), null) },
           no: { label: ht('task.soak.no'), onClick: () => setSoakLater(true) },
         };
@@ -490,8 +493,10 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const cardSlot: MainSlot | null = next && (next.kind === 'meal' || next.kind === 'out') ? next.slot : null;
   const cardView = plan && cardSlot ? mealView(plan, today, cardSlot) : null;
 
-  const previewNoPlan = useMemo(() => (stored ? null : planFromToday(freshPlan(week.week_of, freshFor, doc.never), today, minutes, null)), [stored, week.week_of, doc.never, today, minutes]);
-  const nextWeek = useMemo(() => (today === 6 ? freshPlan(addDaysIso(week.week_of, 7), freshFor, doc.never) : null), [today, week.week_of, doc.never]);
+  // Planned once (it is slow), then cut to what is left of today as the clock moves.
+  const freshNoPlan = useMemo(() => (stored ? null : freshPlan(week.week_of, freshFor, doc.never)), [stored, week.week_of, doc.never, freshFor]);
+  const previewNoPlan = useMemo(() => (freshNoPlan ? planFromToday(freshNoPlan, today, minutes, null) : null), [freshNoPlan, today, minutes]);
+  const nextWeek = useMemo(() => (today === 6 ? freshPlan(addDaysIso(week.week_of, 7), freshFor, doc.never) : null), [today, week.week_of, doc.never, freshFor]);
   const thaliRow = (p: PlanState, day: number): WeekRow => ({ day: WEEKDAYS_SHORT[day]!, food: lunchText(p, day), plate: { kind: 'thali', dishes: planSource.dayDishes(p, day) } });
 
   const startCooking = (slot: MainSlot) => {
@@ -744,7 +749,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
           />
         )}
         {overlay?.type === 'savings' && <SavingsSheet key="savings" s={money} people={PEOPLE} onClose={close} />}
-        {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} household={household} recipes={doc.recipes} addons={week.addons} onClose={close} />}
+        {overlay?.type === 'send' && plan && <CookSheet key="send" plan={plan} day={today} recipes={doc.recipes} addons={week.addons} onClose={close} />}
         {overlay?.type === 'recipe' && (
           <RecipeSheet
             key="recipe"

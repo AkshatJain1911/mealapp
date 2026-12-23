@@ -10,7 +10,7 @@ import { ArrowIcon } from './icons';
  * The week's estimated total against the budget, and the grocery list. During setup, and after it
  * until the week's groceries are ordered; it sits at the bottom of the screen, above the home indicator.
  */
-export function TotalBar({ total, under, href = GROCERIES_SETUP }: { total: string; under: string; href?: string }) {
+export function TotalBar({ total, under, over, href = GROCERIES_SETUP }: { total: string; under: string; over: boolean; href?: string }) {
   return (
     <div
       className="relative box-border flex shrink-0 items-center justify-between gap-3 rounded-t-[30px] bg-white pt-[14px] pr-4 pl-[22px]"
@@ -18,7 +18,7 @@ export function TotalBar({ total, under, href = GROCERIES_SETUP }: { total: stri
     >
       <div>
         <div className="text-[20px] leading-[1.2] font-extrabold tracking-[-0.7px]">{total}</div>
-        <div className="mt-[2px] text-[13px] font-medium text-[#2C5233]">{under}</div>
+        <div className={`mt-[2px] text-[13px] font-medium ${over ? 'text-[#A8321F]' : 'text-[#2C5233]'}`}>{under}</div>
       </div>
       <Link
         href={href}

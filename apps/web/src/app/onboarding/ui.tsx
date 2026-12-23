@@ -4,7 +4,6 @@ import { useI18n } from '@/i18n/use-i18n';
 const PATHS = {
   back: <path d="m14.5 6-6 6 6 6" />,
   forward: <path d="M5 12h14m-6-6 6 6-6 6" />,
-  chevron: <path d="m9.5 6 6 6-6 6" />,
   check: <path d="m5.5 12.5 4.5 4.5 8.5-10" />,
   plus: <path d="M12 5.5v13M5.5 12h13" />,
   minus: <path d="M5.5 12h13" />,

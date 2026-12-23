@@ -1,8 +1,9 @@
 import { buildCatalogue, cookingFor, type Household } from '@mealapp/core';
 import { describe, expect, it } from 'vitest';
-import { planSource } from '@/plan/source';
+import { MOCK_HOUSEHOLD as household, mockInitialState } from '@/plan/mock-data';
+import { mockPlanSource as planSource } from '@/plan/mock-source';
 import type { PlanState } from '@/plan/types';
-import { CATALOGUE, buildGroceryList, leftoverNote } from './build-list';
+import { CATALOGUE, buildGroceryList as build, leftoverNote, type ListOptions } from './build-list';
 import { compareNeeds } from './needs';
 import { NO_PICKS, allBought, cheapest, inCart, rowModel, screenModel, storeSum, sumsFor, type Picks, type QuoteState } from './compare';
 import { REFERENCE_LIST } from './reference-list';
@@ -13,7 +14,9 @@ import { MOCK_STORES, createMockProvider } from './store/mock';
 import type { StoreId, StoreQuote } from './store/types';
 import type { GroceryList } from './types';
 
-const { household, state: week } = planSource.getWeekPlan();
+// The design's fixed week. real-plan.test.ts runs the list on the real planner's weeks.
+const week = mockInitialState();
+const buildGroceryList = (p: PlanState, h: Parameters<typeof build>[1], cat = CATALOGUE, opts?: ListOptions) => build(p, h, cat, opts);
 const list = buildGroceryList(week, household);
 const item = (l: GroceryList, id: string) => [...l.items, ...l.basics].find((i) => i.id === id);
 const STORES = ALL_STORES.map((id) => ({ id, name: MOCK_STORES[id].name }));
@@ -46,8 +49,6 @@ describe('the list comes from the plan', () => {
     // Oil, salt and masalas are basics, not list rows.
     expect(list.basics.map((b) => b.id)).toEqual(expect.arrayContaining(['oil', 'salt', 'turmeric']));
     expect(list.items.some((i) => i.section === 'basic')).toBe(false);
-    // Two default dishes have no recipe in packages/data yet; the list says which.
-    expect(list.placeholders.dishes).toEqual(['guava-orange', 'poori-sabzi']);
   });
 
   it('adds the same ingredient up across dishes and keeps the dishes and days', () => {

@@ -2,7 +2,7 @@ import { isPulseCourse, type Dish, type Kitchen } from '@mealapp/data';
 import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Theme, Week, Weekday } from './types';
 import { ALL_WEEKDAYS, CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
 import {
-  RICE_MEALS_PER_WEEK, cerealRegime, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek, riceMealsPerWeek,
+  RICE_MEALS_PER_WEEK, cerealRegime, cuisineFit, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek, riceMealsPerWeek,
 } from './household';
 import { QUICK_DINNER_MINS, addDays, consumesRice, isCarriedForward, validateDay, validateWeek } from './validate';
 import {
@@ -78,6 +78,8 @@ const PULSE_STEER_G_PER_DAY = PULSE_MEASURED_G_PER_DAY.nnmb - 3;
 
 const TOP_K_MAIN = 40;
 const TOP_K_LIGHT = 30;
+/** Meat and fish get their own places: on a household's one non-veg day they outscore everything, and a shortlist of only them has no veg meal to put beside the one sitting allowed. */
+const TOP_K_NONVEG = 12;
 /**
  * The budget is a CEILING, never a target. The planner never picks dishes to use budget up. Only if
  * the natural week costs more than the ceiling does it lean cheaper, through these tilts, in order.
@@ -89,9 +91,10 @@ const W = {
   noise: 1.0,            // random preference per dish, for variety between seeds
   repeat: 0.8,           // per earlier day this dish was cooked this week
   nonvegUrgency: 2.0,    // pulls non-veg in while the household is below its weekly minimum
-  // Added on the last day a household with veg days can eat it: the day they chose beats the day's theme
-  // and the weekend's signature special. Without it Saturday-only households got meat in 4 weeks of 10.
-  nonvegLastChance: 4.0,
+  // Added on the last day the week can take it (Sunday, or the last day that isn't a veg day): it beats the
+  // day's theme and the weekend's signature special. Without it Saturday-only households got meat in 4
+  // weeks of 10, and Punjabi ones with no veg days in 3 winter weeks of 8.
+  nonvegLastChance: 7.0,
   riceUrgency: 2.0,      // pulls rice in while below the region's weekly rice target
   riceAfterRice: -1.5,   // rice the day after a rice day: spread the week's rice meals out
   paneerUrgency: 2.0,    // pulls paneer in while a veg household is below its one sitting
@@ -127,6 +130,7 @@ const W = {
   season: 0.8,           // × seasonFit: up in season, down out of it, never excluded
   kitchenFeatured: 0.5,  // the regional kitchen this day rotates to
   kitchenRepeat: -0.5,   // a kitchen served yesterday
+  cuisineFit: 1.5,       // × cuisineFit: a kitchen the household chose, and against the region's others
   // Weeks of 2–3 rice meals (wheat-led): rice once the weekly minimum is
   // met, on a meal that isn't the day's theme. Keeps the last rice meal for rajma-chawal at the weekend
   // rather than an ordinary Friday.
@@ -315,7 +319,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
   // Kitchen rotation: each day features a different regional kitchen from those the pool offers.
   const kitchenCounts = new Map<Kitchen, number>();
   for (const d of pool) if (d.kitchen && d.meal_slots.some((s) => s === 'lunch' || s === 'dinner')) kitchenCounts.set(d.kitchen, (kitchenCounts.get(d.kitchen) ?? 0) + 1);
-  const kitchens = [...kitchenCounts].filter(([, n]) => n >= 2).map(([k]) => k).sort();
+  // A household that chose kitchens rotates only among those.
+  const kitchens = [...kitchenCounts].filter(([k, n]) => n >= 2 && (!h.kitchens || h.kitchens.includes(k))).map(([k]) => k).sort();
   const kOffset = Math.floor(hash(seed, 'kitchen') * Math.max(1, kitchens.length));
 
   for (let di = 0; di < 7; di++) {
@@ -344,7 +349,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const dishScore = (d: Dish): number => {
       let s = W.noise * hash(seed, di, d.id) - W.repeat * (st.daysCooked.get(d.id) ?? 0) + W.season * seasonFit(d, season, cat);
       if (d.kitchen && d.kitchen === featured) s += W.kitchenFeatured;
-      if (d.kitchen && st.yesterdayKitchens.has(d.kitchen)) s += W.kitchenRepeat;
+      if (h.kitchens) s += W.cuisineFit * cuisineFit(d, h);
+      if (d.kitchen && st.yesterdayKitchens.has(d.kitchen) && kitchens.length > 1) s += W.kitchenRepeat;
       return s;
     };
     const dishCost = new Map<string, number>();
@@ -379,7 +385,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (rice) score += (W.riceUrgency * riceShort) / (7 - di) + (meal.slot === 'dinner' && !carriesTheme ? rw.riceDinner : 0) +
         (st.lastRiceDay === di - 1 && fewRice ? W.riceAfterRice : 0);
       if (base?.kind === 'roti' && meal.slot !== 'breakfast') score += rw.roti;
-      if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / nonvegDaysLeft + (h.veg_days?.length && nonvegDaysLeft === 1 ? W.nonvegLastChance : 0);
+      if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / nonvegDaysLeft + (nonvegDaysLeft === 1 ? W.nonvegLastChance : 0);
       if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / (7 - di);
       if (!carried && ds.some((d) => d.course === 'dal' && varieties(d).includes(EVERYDAY_DAL))) score += W.everydayDal;
       if (meal.shape === 'thali' && ds[0]!.course === 'dal' && (varieties(ds[0]!).includes(EVERYDAY_DAL)
@@ -498,12 +504,15 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       if (!snack) throw new Error(`No snack fits ${date}: the snack pool is too small`);
     }
 
-    const assemble = (relaxed: Relaxed): { chosen: Option[]; score: number } | null => {
-      const B = h.slots.includes('breakfast') ? top(singles('breakfast'), 6, relaxed) : [null];
+    /** `wide` lengthens every shortlist, for the day on which nothing on the usual ones fits together. */
+    const assemble = (relaxed: Relaxed, wide = 1): { chosen: Option[]; score: number } | null => {
+      const B = h.slots.includes('breakfast') ? top(singles('breakfast'), 6 * wide, relaxed) : [null];
       // Shortlist rice and non-rice main meals separately: when rice is urgent, a single shortlist can
       // fill up with rice thalis and leave no roti lunch, which locks a rice one-pot out of dinner.
       const mains = main ? [...thalis(main), ...singles(main)] : [];
-      const M = main ? [...top(mains.filter((o) => o.rice), TOP_K_MAIN / 2, relaxed), ...top(mains.filter((o) => !o.rice), TOP_K_MAIN / 2, relaxed)] : [null];
+      const isNonveg = (o: Option) => o.dishes.some((d) => d.type === 'nonveg');
+      const shortlist = (os: Option[], k: number) => [...top(os.filter((o) => !isNonveg(o)), k * wide, relaxed), ...top(os.filter(isNonveg), TOP_K_NONVEG * wide, relaxed)];
+      const M = main ? [...shortlist(mains.filter((o) => o.rice), TOP_K_MAIN / 2), ...shortlist(mains.filter((o) => !o.rice), TOP_K_MAIN / 2)] : [null];
       let best: { chosen: Option[]; score: number } | null = null;
       for (const b of B) for (const m of M) {
         const lightOpts: (Option | null)[] = [];
@@ -522,7 +531,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
           // After a main session only a quick dish; after a thali never a second pulse dish. After a
           // sabzi-on-roti lunch, dal with roti is a fine dinner (the founder's rule is lunch only).
           const quick = lunchSabzi ? QUICK_DINNER_MINS : Infinity;
-          lightOpts.push(...top(singles(light, quick).filter((o) => m?.meal.shape !== 'thali' || o.dishes.every((d) => !isPulseCourse(d.course))), TOP_K_LIGHT, relaxed));
+          lightOpts.push(...shortlist(singles(light, quick).filter((o) => m?.meal.shape !== 'thali' || o.dishes.every((d) => !isPulseCourse(d.course))), TOP_K_LIGHT));
         }
         for (const l of lightOpts) {
           const chosen = [b, m, l, snack ?? null].filter((o): o is Option => o !== null);
@@ -545,7 +554,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
       .filter((x): x is MealSlot => x !== undefined && daySlots.includes(x)).map((x) => new Set([x])), new Set(daySlots)];
     let best: { chosen: Option[]; score: number } | null = null;
     let relaxed: Relaxed = attempts[0]!;
-    for (const a of attempts) if ((best = assemble((relaxed = a)))) break;
+    search: for (const wide of [1, 4]) for (const a of attempts) if ((best = assemble((relaxed = a), wide))) break search;
     if (best && relaxed.size) {
       const inRelaxed = best.chosen.filter((o) => relaxed.has(o.meal.slot));
       const over = inRelaxed.filter((o) => !o.carried).flatMap((o) => o.dishes.map((d) => ({ d, slot: o.meal.slot })))

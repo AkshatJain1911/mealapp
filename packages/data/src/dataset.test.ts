@@ -8,7 +8,7 @@ const prices = new Map(priceSeeds.map((p) => [p.ingredient_id, p]));
 const recipes = [...dishes, ...bases];
 const allRecipes = [...recipes, ...accompaniments];
 const isSnack = (d: Dish) => d.meal_slots.includes('snack');
-const MEAT = new Set(['chicken', 'fish']);
+const MEAT = new Set(['chicken', 'chicken-keema', 'mutton', 'fish', 'prawns']);
 const ALLIUM = new Set(['onion', 'garlic']);
 const RICE_INGREDIENTS = new Set(['rice', 'basmati-rice']);
 /** Cooked rice served as a South Indian tiffin, like idli: never takes the day's rice slot (still counted in quantities). */
@@ -99,8 +99,8 @@ describe('bases and accompaniments', () => {
 });
 
 describe('dishes', () => {
-  it('have exactly 110 dishes and ids unique across dishes and bases', () => {
-    expect(dishes.length).toBe(110);
+  it('have exactly 145 dishes and ids unique across dishes and bases', () => {
+    expect(dishes.length).toBe(145);
     const ids = recipes.map((d) => d.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(ID);
@@ -110,9 +110,9 @@ describe('dishes', () => {
     const count = (f: (d: Dish) => string) =>
       dishes.reduce<Record<string, number>>((acc, d) => ((acc[f(d)] = (acc[f(d)] ?? 0) + 1), acc), {});
     // By region of origin (regions[0]).
-    expect(count((d) => d.regions[0]!)).toEqual({ north: 37, south: 26, west: 14, east: 15, northeast: 3, pan_indian: 15 });
-    expect(count((d) => d.type)).toEqual({ veg: 96, egg: 5, nonveg: 9 });
-    expect(count((d) => d.course)).toEqual({ dal: 14, legume: 2, sabzi: 40, standalone: 54 });
+    expect(count((d) => d.regions[0]!)).toEqual({ north: 44, south: 28, west: 29, east: 21, northeast: 3, pan_indian: 20 });
+    expect(count((d) => d.type)).toEqual({ veg: 118, egg: 9, nonveg: 18 });
+    expect(count((d) => d.course)).toEqual({ dal: 18, legume: 3, sabzi: 57, standalone: 67 });
   });
 
   it('list each region once, never pan_indian alongside another', () => {
@@ -151,7 +151,7 @@ describe('dishes', () => {
   });
 
   it('mark course consistently: dals and legume curries are pulse gravies, standalones are exactly the standalone texture', () => {
-    expect(dishes.filter((d) => d.course === 'legume').map((d) => d.id).sort()).toEqual(['chole', 'rajma']);
+    expect(dishes.filter((d) => d.course === 'legume').map((d) => d.id).sort()).toEqual(['chole', 'matki-usal', 'rajma']);
     for (const d of dishes) {
       expect(d.course === 'standalone', d.id).toBe(d.texture === 'standalone');
       if (d.course === 'dal' || d.course === 'legume') {

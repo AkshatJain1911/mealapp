@@ -1,16 +1,17 @@
 /**
- * PLACEHOLDER DATA. Not part of the dataset; written for the grocery screen so every dish the plan
- * screen can show has a recipe. Each recipe and price here is a guess, not research. Move them into
- * packages/data (with real quantities) and delete them from here.
+ * The design's fixed week (plan/mock-data.ts) has dishes packages/data lacks; this gives them recipes.
+ * The tests run on that week. The real planner never plans or suggests these dishes, but they are in
+ * its catalogue (through wants/placeholder.ts), so a plan saved before the real planner arrived still
+ * reads, costs and lists. Each recipe and price here is a guess, not research.
  *
  * Gaps, as of Dec 2026:
- *  - 20 plan dishes have no recipe in packages/data: listed in PLACEHOLDER_DISHES below. Two of them
+ *  - 18 plan dishes have no recipe in packages/data: listed in PLACEHOLDER_DISHES below. Two of them
  *    are in the default week (poori sabzi on Saturday, guava and orange on Saturday's snack).
- *  - 9 ingredients are not in packages/data: guava, orange, mooli, shakarkandi, sweet corn, khakhra,
- *    til gajak, lobia, and mushrooms (only for a household's own recipe; no plan dish uses them). Listed in PLACEHOLDER_INGREDIENTS, each with a made-up pack price.
+ *  - 5 ingredients are not in packages/data: guava, orange, mooli, til gajak, lobia. Listed in PLACEHOLDER_INGREDIENTS, each with a made-up pack price.
  *  - The leftovers night is core's `leftovers` shape: nothing is bought for it, so it needs no recipe.
  */
-import type { Dish, DishIngredient, Ingredient, PriceSeed } from '@mealapp/data';
+import { buildCatalogue, type Catalogue } from '@mealapp/core';
+import { accompaniments, bases, dishes, ingredients, priceSeeds, type Dish, type DishIngredient, type Ingredient, type PriceSeed } from '@mealapp/data';
 import type { DishKind } from '@/plan/types';
 
 const AS_OF = '2026-12-23';
@@ -34,11 +35,7 @@ const PLACEHOLDER = [
   veg('guava', 'Guava', 'अमरूद', 500, 6000, { food_group: 'other', veg_density: undefined, seasons: ['winter'], yield_factor: 0.9 }),
   veg('orange', 'Orange', 'संतरा', 1000, 8000, { food_group: 'other', veg_density: undefined, seasons: ['winter'], yield_factor: 0.7 }),
   veg('mooli', 'Mooli (Radish)', 'मूली', 500, 2500, { veg_density: 'root', seasons: ['winter'] }),
-  veg('shakarkandi', 'Shakarkandi (Sweet Potato)', 'शकरकंदी', 500, 4000, { veg_density: 'root', seasons: ['winter'] }),
-  veg('sweet-corn', 'Sweet Corn', 'स्वीट कॉर्न', 200, 4500, { volatile: false }),
-  veg('khakhra', 'Khakhra', 'खाखरा', 200, 6000, { category: 'staple', cadence: 'monthly', food_group: 'other', veg_density: undefined, volatile: false, yield_factor: 1 }),
   veg('til-gajak', 'Til Gajak', 'तिल गजक', 200, 8000, { category: 'staple', cadence: 'monthly', food_group: 'other', veg_density: undefined, volatile: false, yield_factor: 1, allergens: ['sesame'] }),
-  veg('mushroom', 'Mushrooms', 'मशरूम', 200, 5500, { veg_density: 'regular', yield_factor: 0.95, volatile: false, protein_g_per_100: 3 }),
   veg('lobia', 'Lobia', 'लोबिया', 500, 7000, { category: 'staple', cadence: 'monthly', food_group: 'pulse', veg_density: undefined, volatile: false, yield_factor: 1, protein_g_per_100: 24 }),
 ];
 
@@ -82,9 +79,12 @@ export const PLACEHOLDER_DISHES: readonly Dish[] = [
   dish('palak-khichdi', 'Palak Khichdi with Dahi', 'पालक खिचड़ी', 'dinner', 15, [['rice', 50], ['moong-dal', 30], ['spinach', 60], ['ghee', 6], ['cumin-seeds', 1], ['hing', 0.05], ['turmeric', 0.5], ['ginger', 2], ['garlic', 2], ['salt', 2], ['curd', 75]], { counts_as_rice_meal: true }),
   dish('soya-pulao', 'Soya Pulao with Raita', 'सोया पुलाव', 'dinner', 20, [['basmati-rice', 70], ['soya-chunks', 20], ['onion', 30], ['green-peas', 20], ['carrot', 20], ['ghee', 6], ['cumin-seeds', 1], ['garam-masala', 0.4], ['salt', 1.5], ['curd', 50]], { counts_as_rice_meal: true }),
   dish('guava-orange', 'Guava and Orange', 'अमरूद, संतरा', 'snack', 4, [['guava', 100], ['orange', 120], ['salt', 0.3]]),
-  dish('masala-corn', 'Masala Corn', 'मसाला भुट्टा', 'snack', 8, [['sweet-corn', 80], ['butter', 5], ['lemon', 0.1], ['red-chilli-powder', 0.2], ['salt', 0.5]]),
-  dish('khakhra-chai', 'Khakhra and Chai', 'खाखरा, चाय', 'snack', 6, [['khakhra', 30], ...CHAI]),
   dish('til-gajak', 'Til Gajak and Chai', 'तिल गजक, चाय', 'snack', 5, [['til-gajak', 30], ...CHAI]),
   dish('kala-chana-chaat', 'Kala Chana Chaat', 'काला चना चाट', 'snack', 10, [['kala-chana', 30], ['onion', 15], ['tomato', 15], ['lemon', 0.1], ['green-chilli', 1], ['coriander-leaves', 2], ['salt', 0.5]], { soak_overnight: true }),
   dish('shakarkandi-chaat', 'Shakarkandi Chaat', 'शकरकंदी चाट', 'snack', 10, [['shakarkandi', 120], ['lemon', 0.15], ['red-chilli-powder', 0.2], ['salt', 0.5]]),
 ];
+
+/** The dataset plus these, as core wants it. */
+export const FIXTURE_CATALOGUE: Catalogue = buildCatalogue(
+  [...dishes, ...PLACEHOLDER_DISHES], bases, [...ingredients, ...PLACEHOLDER_INGREDIENTS], [...priceSeeds, ...PLACEHOLDER_PRICES], accompaniments,
+);

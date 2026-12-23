@@ -78,7 +78,7 @@ const en = {
   'task.missed.ate': 'We ate it',
   'task.missed.skip': 'Skip it', // NEW
   'task.soak.title': 'Soak {what} tonight', // NEW: soak reminder (copy from /plan)
-  'task.soak.sub': 'It’s for tomorrow’s lunch',
+  'task.soak.sub': 'It’s for tomorrow’s {meals}',
   'task.soak.yes': 'Done, it’s soaking',
   'task.soak.no': 'Later',
   'task.plan.title': 'Plan the rest of this week?',
@@ -163,7 +163,6 @@ const en = {
   'week.noplan.alt': 'Just help me with tonight',
   'week.you_choose': 'You choose',
   'next.title': 'Next week',
-  'next.placeholder': 'Placeholder',
   'next.line': 'You can change it from Monday.',
   'next.back': 'Back to home',
 

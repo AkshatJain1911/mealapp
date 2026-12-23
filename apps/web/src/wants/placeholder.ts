@@ -12,8 +12,7 @@
  *  - Allergies are not part of this (an onboarding setting still to build: see NOTES.md).
  */
 import { dishes as DATA_DISHES, type Dish, type Ingredient, type PriceSeed } from '@mealapp/data';
-import { MASALA, PLACEHOLDER_DISHES, dish, veg, type Row } from '@/groceries/placeholder-data';
-import { MOCK_DISHES } from '@/plan/mock-data';
+import { MASALA, PLACEHOLDER_DISHES, PLACEHOLDER_INGREDIENTS, PLACEHOLDER_PRICES, dish, veg, type Row } from '@/groceries/placeholder-data';
 import type { PlanDish, PlateShape } from '@/plan/types';
 
 // ─── New ingredients (not in packages/data) ─────────────────────────────────────────────────────
@@ -24,9 +23,12 @@ const NEW_INGREDIENTS = [
   veg('mustard-paste', 'Mustard Paste (Kasundi)', 'सरसों का पेस्ट', 100, 6000, { category: 'spice', cadence: 'monthly', food_group: 'spice', veg_density: undefined, volatile: false, yield_factor: 1, allergens: ['mustard'], protein_g_per_100: 5 }),
   veg('kuttu-atta', 'Kuttu Atta', 'कुट्टू का आटा', 500, 9000, { category: 'staple', cadence: 'monthly', food_group: 'cereal', veg_density: undefined, volatile: false, yield_factor: 1, protein_g_per_100: 13 }),
   veg('samak-rice', 'Samak Rice', 'समा के चावल', 500, 9500, { category: 'staple', cadence: 'monthly', food_group: 'cereal', veg_density: undefined, volatile: false, yield_factor: 1, protein_g_per_100: 7 }),
+  // Also what a household's own recipe with mushrooms buys (recipes/match.ts).
+  veg('mushroom', 'Mushrooms', 'मशरूम', 200, 5500, { veg_density: 'regular', yield_factor: 0.95, volatile: false, protein_g_per_100: 3 }),
 ];
-export const WANT_INGREDIENTS: readonly Ingredient[] = NEW_INGREDIENTS.map((x) => x.ingredient);
-export const WANT_PRICES: readonly PriceSeed[] = NEW_INGREDIENTS.map((x) => x.price);
+/** With the fixtures' (guava, mooli…), which the design week's dishes need. */
+export const WANT_INGREDIENTS: readonly Ingredient[] = [...PLACEHOLDER_INGREDIENTS, ...NEW_INGREDIENTS.map((x) => x.ingredient)];
+export const WANT_PRICES: readonly PriceSeed[] = [...PLACEHOLDER_PRICES, ...NEW_INGREDIENTS.map((x) => x.price)];
 
 // ─── New dishes: how the plan draws them, and their recipes (per adult, as purchased) ───────────
 
@@ -142,27 +144,35 @@ const ONION_GARLIC: ReadonlySet<string> = new Set(['onion', 'garlic']);
 const ONION_LED: ReadonlySet<string> = new Set(['kanda-poha', 'uttapam']);
 export const NO_OG_SUFFIX = '--no-og';
 
-const ALL_RECIPES: ReadonlyMap<string, Dish> = new Map([...DATA_DISHES, ...PLACEHOLDER_DISHES, ...NEW.flatMap((n) => (n.recipe ? [n.recipe] : []))].map((d) => [d.id, d]));
-const PLAN_DISHES: readonly PlanDish[] = [...MOCK_DISHES, ...NEW.map((n) => n.plan)];
+const DATA_IDS: ReadonlySet<string> = new Set(DATA_DISHES.map((d) => d.id));
+/** New recipes, except where packages/data has since added the dish (prawn masala, sabudana khichdi): the dataset's wins. */
+const NEW_RECIPES: readonly Dish[] = NEW.flatMap((n) => (n.recipe && !DATA_IDS.has(n.recipe.id) ? [n.recipe] : []));
+/** Every recipe a plan can hold: the dataset, the design week's fixtures (plans saved before the real planner), the new ones. */
+const ALL_RECIPES: readonly Dish[] = [...DATA_DISHES, ...PLACEHOLDER_DISHES, ...NEW_RECIPES];
 
-function noOnionGarlic(d: PlanDish): { plan: PlanDish; recipe: Dish } | null {
-  const r = ALL_RECIPES.get(d.id);
-  if (!r || ONION_LED.has(d.id) || !r.ingredients.some((x) => ONION_GARLIC.has(x.ingredient_id))) return null;
+/** The dish's recipe without onion or garlic, a pinch of hing instead. Null when it has none, or is its onion. */
+function noOnionGarlic(r: Dish): Dish | null {
+  if (ONION_LED.has(r.id) || !r.ingredients.some((x) => ONION_GARLIC.has(x.ingredient_id))) return null;
   const ingredients = r.ingredients.filter((x) => !ONION_GARLIC.has(x.ingredient_id));
   if (!ingredients.some((x) => x.ingredient_id === 'hing')) ingredients.push({ ingredient_id: 'hing', qty_per_serving: 0.05 });
-  const id = `${d.id}${NO_OG_SUFFIX}`;
-  return {
-    plan: { ...d, id, name: `${d.name}, no onion or garlic`, name_hi: `${d.name_hi} (बिना प्याज़ लहसुन)` },
-    recipe: { ...r, id, name: `${r.name} (no onion or garlic)`, no_onion_garlic: true, ingredients },
-  };
+  // The planner shows "Dal tadka, no onion or garlic" from this name (displayName drops brackets, so none here).
+  return { ...r, id: `${r.id}${NO_OG_SUFFIX}`, name: `${r.name}, no onion or garlic`, name_hi: `${r.name_hi} (बिना प्याज़ लहसुन)`, no_onion_garlic: true, ingredients };
 }
-const NO_OG = PLAN_DISHES.map(noOnionGarlic).filter((x): x is NonNullable<typeof x> => x !== null);
+const NO_OG: readonly Dish[] = ALL_RECIPES.map(noOnionGarlic).filter((x): x is Dish => x !== null);
+
+/** A plan dish's no-onion-or-garlic version, as the plan shows it. */
+export const noOgPlan = (d: PlanDish): PlanDish =>
+  ({ ...d, id: `${d.id}${NO_OG_SUFFIX}`, name: `${d.name}, no onion or garlic`, name_hi: `${d.name_hi} (बिना प्याज़ लहसुन)` });
 
 // ─── What the rest of the app reads ───────────────────────────────────────────────────────────
 
-/** Plan dishes the planner never suggests (not in swaps, shuffle or new weeks): only picked ones. */
-export const WANT_PLAN_DISHES: readonly PlanDish[] = [...NEW.map((n) => n.plan), ...NO_OG.map((x) => x.plan)];
-export const WANT_RECIPES: readonly Dish[] = [...NEW.flatMap((n) => (n.recipe ? [n.recipe] : [])), ...NO_OG.map((x) => x.recipe)];
+/** How the plan draws the new dishes (name, colours, shape). Their kind and minutes come from the recipe. */
+export const WANT_PLAN_DISHES: readonly PlanDish[] = NEW.map((n) => n.plan);
+/**
+ * Recipes the planner never plans or suggests (not in swaps, shuffle or new weeks), but a plan can
+ * hold: the design week's fixtures, the new dishes, and every no-onion-or-garlic version.
+ */
+export const WANT_RECIPES: readonly Dish[] = [...PLACEHOLDER_DISHES, ...NEW_RECIPES, ...NO_OG];
 export const WANT_BASE: Readonly<Record<string, Base>> = Object.fromEntries(NEW.map((n) => [n.plan.id, n.base]));
 const OG_STEP = 'Leave out the onion and garlic; add a pinch of hing to the hot oil instead.';
 export const WANT_STEPS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(NEW.map((n) => [n.plan.id, n.steps]));
@@ -272,9 +282,10 @@ export const WAYS: Readonly<Record<WayKeyP, Way>> = {
 };
 // The no-onion-or-garlic versions, for everyone; for one person, a note (their portion made separately).
 for (const x of NO_OG) {
-  const from = x.plan.id.slice(0, -NO_OG_SUFFIX.length);
-  (WAYS.jain.swap as Record<string, string>)[from] = x.plan.id;
-  (WAYS.jain.me as Record<string, { note: string }>)[from] = { note: `Your ${x.plan.name.split(',')[0]!.toLowerCase()}, made without onion or garlic` };
+  const from = x.id.slice(0, -NO_OG_SUFFIX.length);
+  const name = (WANT_PLAN_DISHES.find((d) => d.id === from)?.name ?? x.name.split(',')[0]!).replace(/\s*\([^)]*\)/g, '').replace(/ with Dahi$/, '');
+  (WAYS.jain.swap as Record<string, string>)[from] = x.id;
+  (WAYS.jain.me as Record<string, { note: string }>)[from] = { note: `Your ${name.toLowerCase()}, made without onion or garlic` };
 }
 
 /** Fits the vrat rule: only these ingredients (a common North Indian vrat; homes differ, as the note says). */

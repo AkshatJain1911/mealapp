@@ -1,15 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { confirmOrder, declineOrder, haveEverythingDoc, sendOrder } from '@/home/order';
 import { mockPlanSource as src } from '@/plan/mock-source';
-import { mockInitialState } from '@/plan/mock-data';
+import { MOCK_HOUSEHOLD, mockInitialState } from '@/plan/mock-data';
 import type { PlanState } from '@/plan/types';
 import { createAppStore } from '@/store/app-store';
 import { BACKUP_KEY, DOC_KEY, emptyDoc, withPlan, type AppDoc } from '@/store/doc';
 import { compareNeeds, coveredOf, addedText } from './needs';
 import { baselineNow, comparisonOf, needFor, withBaseline } from './week-need';
 
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
+
 const WEEK = '2026-12-21';
-const freshFor = (w: string) => src.getWeekPlan(w).state;
+const freshFor = (w: string) => mockInitialState(w);
 
 /** A planned week as the store keeps it: plan in, baseline set (as normalise does on load). */
 function planned(plan: PlanState = mockInitialState(WEEK)): AppDoc {
@@ -181,15 +184,21 @@ class FakeStorage implements Storage {
   setItem(k: string, v: string) {
     if (this.opts.failWrite === k) throw new Error('QuotaExceededError');
     // Simulates a write that doesn't read back as written.
-    this.map.set(k, this.opts.mangleOn === k && !v.startsWith('{"v":2') ? v.replace('"v":3', '"v":3 ') : v);
+    this.map.set(k, this.opts.mangleOn === k && !v.startsWith('{"v":2') ? v.replace('"v":4', '"v":4 ') : v);
   }
   removeItem(k: string) { this.map.delete(k); }
 }
 
-/** A document exactly as the current (v2) app saves it: a swapped plan, ticks, a bought order, a rating and a recipe. */
+/**
+ * A document exactly as the v2 app saved it: a swapped plan, ticks, a bought order, a rating and a
+ * recipe. Plans had no household then.
+ */
 function v2Saved(): string {
   let plan = mockInitialState(WEEK);
   plan = src.applySwap(plan, 0, 'sabzi', 'gajar-matar').state;
+  const { household: _, ...noHousehold } = plan;
+  void _;
+  plan = noHousehold as typeof plan;
   return JSON.stringify({
     v: 2,
     week: {
@@ -204,14 +213,15 @@ function v2Saved(): string {
 const storeOn = (ls: Storage) => createAppStore({ storage: () => ls, weekOf: () => WEEK, freshFor, normalise: withBaseline });
 
 describe('upgrading saved v2 data', () => {
-  it('keeps everything, adds the new fields, and removes the backup only after reading v3 back', () => {
+  it('keeps everything, adds the new fields, and removes the backup only after reading v4 back', () => {
     const ls = new FakeStorage();
     const old = v2Saved();
     ls.setItem(DOC_KEY, old);
     const doc = storeOn(ls).getDoc();
     const was = JSON.parse(old);
-    expect(doc.v).toBe(3);
-    expect(doc.week.plan).toEqual(was.week.plan);
+    expect(doc.v).toBe(4);
+    // The plan is kept whole, now saying who it is for: the household the answers describe.
+    expect(doc.week.plan).toEqual({ ...was.week.plan, household: MOCK_HOUSEHOLD });
     expect(doc.week.picks).toEqual(was.week.picks);
     expect(doc.week.order).toMatchObject({ ...was.week.order, history: [] });
     expect(doc.week.cooked).toEqual({ '0:lunch': true });
@@ -221,7 +231,7 @@ describe('upgrading saved v2 data', () => {
     expect(doc.week.addons).toEqual([]);
     // A plan without a baseline starts comparing from how it is now.
     expect(doc.week.baseline).not.toBeNull();
-    expect(JSON.parse(ls.getItem(DOC_KEY)!).v).toBe(3);
+    expect(JSON.parse(ls.getItem(DOC_KEY)!).v).toBe(4);
     expect(ls.getItem(BACKUP_KEY)).toBeNull();
     // A refresh reads the same document.
     expect(storeOn(ls).getDoc()).toEqual(doc);
@@ -240,7 +250,7 @@ describe('upgrading saved v2 data', () => {
     const old = v2Saved();
     ls.map.set(DOC_KEY, old);
     const doc = storeOn(ls).getDoc();
-    expect(doc.v).toBe(3);
+    expect(doc.v).toBe(4);
     expect(ls.getItem(DOC_KEY)).toBe(old);
   });
 
@@ -250,7 +260,56 @@ describe('upgrading saved v2 data', () => {
     ls.map.set(BACKUP_KEY, old);
     ls.map.set(DOC_KEY, '{"v":3,"broken":');
     const doc = storeOn(ls).getDoc();
-    expect(doc.week.plan).toEqual(JSON.parse(old).week.plan);
+    expect(doc.week.plan).toEqual({ ...JSON.parse(old).week.plan, household: MOCK_HOUSEHOLD });
     expect(ls.getItem(BACKUP_KEY)).toBeNull();
+  });
+});
+
+/** A document as the v3 app saved it (before plans carried a household): v2's, plus money saved, a just-me portion and a way of eating. */
+function v3Saved(): string {
+  const d = JSON.parse(v2Saved());
+  d.v = 3;
+  d.week.order.history = [];
+  d.week.baseline = null;
+  d.week.addons = [{ key: '0:lunch', dish_id: 'fish-curry', by: 'want' }];
+  d.week.way = null;
+  d.savings = [{ week_of: WEEK, kind: 'dinner', key: `${WEEK}|0:dinner`, dish_id: 'gajar-matar', paise: 24600, at: '2026-12-21T20:00:00.000Z' }];
+  d.repeats = [{ id: 'r1', dish_id: 'fish-curry', who: 'me', weekday: 4 }];
+  d.ways = [];
+  return JSON.stringify(d);
+}
+
+describe('upgrading saved v3 data', () => {
+  it('keeps everything, says who the plan is for, and removes the backup only after reading v4 back', () => {
+    const ls = new FakeStorage();
+    const old = v3Saved();
+    ls.setItem(DOC_KEY, old);
+    const doc = storeOn(ls).getDoc();
+    const was = JSON.parse(old);
+    expect(doc.v).toBe(4);
+    expect(doc.week.plan).toEqual({ ...was.week.plan, household: MOCK_HOUSEHOLD });
+    expect(doc.week.addons).toEqual(was.week.addons);
+    expect(doc.savings).toEqual(was.savings);
+    expect(doc.repeats).toEqual(was.repeats);
+    expect(doc.week.order).toMatchObject(was.week.order);
+    expect(doc.never).toEqual(was.never);
+    expect(ls.getItem(BACKUP_KEY)).toBeNull();
+    expect(storeOn(ls).getDoc()).toEqual(doc);
+  });
+
+  it('keeps the v3 text when v4 does not read back correctly, and tries again from it', () => {
+    const ls = new FakeStorage({ mangleOn: DOC_KEY });
+    const old = v3Saved();
+    ls.map.set(DOC_KEY, old);
+    storeOn(ls).getDoc();
+    expect(ls.getItem(BACKUP_KEY)).toBe(old);
+    // Next load, with storage working again: read from the copy, and only then let it go.
+    const healthy = new FakeStorage();
+    healthy.map.set(DOC_KEY, ls.map.get(DOC_KEY)!);
+    healthy.map.set(BACKUP_KEY, old);
+    const doc = storeOn(healthy).getDoc();
+    expect(doc.week.addons).toEqual(JSON.parse(old).week.addons);
+    expect(doc.savings).toEqual(JSON.parse(old).savings);
+    expect(healthy.getItem(BACKUP_KEY)).toBeNull();
   });
 });

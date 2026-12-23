@@ -87,6 +87,7 @@ const en = {
   'better': 'Save {amount} on {store}',
   'under': '{amount} under budget',
   'over': '{amount} over budget',
+  'share_of_week': '{amount} is for this week', // new: the rest is staples that last the month
   'calm.checking': 'Checking prices…', // new
   'order': 'Order on {store}',
   'retry': 'Try again', // new

@@ -7,7 +7,7 @@
 ## First run
 
 **Files** (all under `src/`):
-- `app/page.tsx`: `/` is the first-run flow, then home. After the name it goes to `/onboarding` (household questions, from main), whose summary starts the week's setup at `/plan` (see Flow and navigation). The plan's subtitle (✎) opens `/onboarding?from=plan`, which returns to the plan.
+- `app/page.tsx`: `/` is the first-run flow, then home. After the name it goes to `/onboarding` (household questions, from main), whose last answer starts the week's setup at `/plan` (there is no summary page; see Flow and navigation). The plan's subtitle (✎) opens `/onboarding?from=plan`: the questions start over with the answers filled in, and the last one returns to the plan, which plans the rest of the week again for the new answers. The cuisine question starts on "A bit of everything" and is optional in the saved draft, so people set up before it existed keep their plan and find it through ✎.
 - `first-run/first-run.tsx`: phases boot → splash → language → features → name → home. `home` renders home, which sends an unfinished setup back to its step. The splash shows once per visit (module flag). Splash timeline; persistent header; bowl progress (Continue on language fills 1, Continue on name fills 2 and 3).
 - `first-run/thali.tsx`: logo SVG and its colours (`THALI`); props `filled`, `assemble` (splash build), `initialFilled`.
 - `first-run/screens.tsx`: Language, Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
@@ -23,16 +23,18 @@
 Ported from `design/weekplan-reference.html` (the six states are in `design/weekplan-screens.png`). Merged into `main`. Every size, colour, radius and string comes from the HTML file, as arbitrary Tailwind values (`rounded-[26px]`); don't round them to Tailwind defaults.
 
 **Files** (under `src/`)
-- `plan/types.ts`: `PlanSource`, the only thing components talk to; `plan/source.ts` points it at the mock. `PlanState` = core `Week` + picks + skipped + never + spins, which is exactly what Undo restores.
-- `plan/mock-data.ts`: the design's 60 dishes and week, on core's `Week`/`Day`/`Meal` shapes (dataset ids where one exists). **Placeholders, not data:** every price (the design's cost unit × ₹2), every cooking time, ₹640 essentials, ₹28 lunch sides, ₹32 carry phulka, the ₹5,400 budget, and the household (3 people, veg, week of 28 Dec 2026).
-- `plan/mock-source.ts`: the rules (below). `plan/keys.ts`: pick/skip keys (`"0:sabzi"`, `"0:lunch"`).
-- `plan/view.ts`: everything the screen shows, as pure functions (rows, lunch card, day minutes, strip dots, soak, filters, deltas, cook menu, wa.me URL, totals). `plan/plate.ts`: `thali()`/`mini()` disc maths.
+- `plan/types.ts`: `PlanSource`, the only thing components talk to; `plan/source.ts` points it at `planner-source.ts` (core's planner over the seed data). Functions are pure and take the state explicitly. `PlanState` = the household it was planned for + core `Week` + picks + skipped + never + spins, which is exactly what Undo restores.
+- `plan/planner-source.ts`: `makePlan` runs `planWeek` on the dataset only; every swap is re-checked with `validateDay` and re-costed with `groceryList` (whole packs, so deltas jump). Shuffle and "never" also keep the day's theme, the season and the weekly meat/fish limit. Its catalogue also holds the recipes only a household's own pick puts in a plan (`wants/placeholder.ts`: the "Want something specific?" dishes, every no-onion-or-garlic version, and the design week's fixtures, so plans saved before the real planner still read); `dish(id)` draws any of them. `plan/visuals.ts`: colour, fleck and shape per dish id (a test fails if a dish has none).
+- `DayDishes.main` is the meal the thali card shows: lunch, or dinner when lunch isn't planned. One-dish main meals (biryani, chole-puri) use the `dal` or `sabzi` place.
+- `plan/household.ts`: `currentHousehold()` reads the onboarding answers outside React (the store plans new weeks with it); before they are all in it is the design's household (PLACEHOLDER). `plan/use-household.ts`: the same as a hook (unfinished setups go to `/`). `plan/week.ts`: IST dates.
+- `plan/mock-source.ts`, `plan/mock-data.ts`: the design's fixed week, now only a test fixture: `plan.test.ts` and ui's logic tests (`vi.mock('@/plan/source')`) run on it; `planner-source.test.ts` and `store/real-plan.test.ts` cover the real planner. `plan/keys.ts`: pick/skip keys (`"0:sabzi"`, `"0:lunch"`).
+- `plan/view.ts`: everything the screen shows, as pure functions (rows, lunch card, day minutes, strip dots, soak, filters, deltas, totals, and `cookExtras` for the cook's message). `plan/plate.ts`: `thali()`/`mini()` disc maths.
 - `plan/reducer.ts`: the one reducer (view, day, sheet, filter, query, toast, reminders). The plan itself lives in the shared store (see Data and storage). `plan/use-mounted.ts`: gate for storage reads. `plan/trade.ts`: day trades for Today (`canTrade` keeps the planner's day rules and never breaks a leftover dinner). `plan/from-today.ts`: plan the rest of a week from now.
-- `plan/components/`: WeekPlanScreen, DayStrip, DayView, WeekView, MealRow, LunchCard, Thali, MiniPlate, Sheet (shared), SwapSheet, CookSheet, UndoToast, TotalBar, icons.
-- `i18n/plan.ts`: English copy (`pt()`) and the cook's Hindi (`ph()`). `app/plan/page.tsx`, `app/groceries/page.tsx`.
-- `plan/plan.test.ts` (vitest), `scripts/screenshots.mjs`, `vitest.config.mts`.
+- `plan/components/`: WeekPlanScreen, DayStrip, DayView, WeekView, MealRow, LunchCard, ExpandCard, Thali, MiniPlate, Sheet (shared: slide, drag-to-close from the header, Escape, focus trap; the page behind is `inert`), SwapSheet, CookSheet, PlanningLoader, UndoToast, TotalBar, icons.
+- `i18n/plan.ts`: English copy (`pt()`); the cook's message is in `i18n/cook/`. `app/plan/page.tsx`, `app/groceries/page.tsx`.
+- Size and speed: the planner and dataset add ~21 KB gzipped to `/plan`. At 6× CPU slowdown a typical week plans in ~1.2 s and a very tight budget in ~3.7 s, behind the loader on `/plan` (`planning-loader.tsx`, at least 9 s, founder's choice, CSS-only motion so it keeps moving while planning blocks the page); after that the week is read from the store. Home plans without the loader in three rare cases: the preview when there is no plan this week, next week's preview on Sunday, and the store's new week on the first open of a Monday (see "Merge with main (Dec 2026)").
 
-**Behaviour** (what the mock implements; the real planner must keep it)
+**Behaviour**
 - Alternatives: same kind as the slot (with a dal on the plate, a dry sabzi swaps for a dry one; without one, any sabzi), not already in the week, not "never", paneer at most once in the week. Order is best fit (in season first). Each shows the whole week's change, re-totalled; a carried-forward sabzi counts twice.
 - Carry-forward: a dinner that is a plate of the lunch sabzi is the same batch. Swapping the lunch sabzi changes both; the sheet says so before the tap, and the toast says "Changed for lunch and dinner". Swapping only the dinner away from a dry sabzi on a rice lunch toasts "X is now only for lunch…" (not in the design; asked for).
 - Filters: Best fit, Quicker, Lighter, High protein, Cheaper. One that would show nothing is hidden (the active one stays). Search applies on top of the filter.
@@ -40,7 +42,7 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
 - Shuffle keeps the user's picks, carried-forward dinners, the leftovers night and skipped meals.
 - Every change toasts with Undo for 6.5 s, restoring plan, picks, skips and never together.
 - Soak reminder the day before a rajma, kala chana or lobia lunch, unless that lunch is skipped. "Remind me" only toggles its label.
-- Cook sheet: the day in Hindi, skipped meals left out, the "make it for both" line when lunch and dinner share a sabzi, and each switched-on own recipe (ingredients adjusted, steps as written); the button opens `wa.me/?text=` (no cook number yet).
+- Cook sheet: see "The cook's message" below.
 - The swap sheet has a Recipe button ("My recipe" when the household's own is on) that opens the recipe sheet; closing it returns to the swap sheet.
 
 **Where it departs from the reference HTML** (each on purpose)
@@ -48,6 +50,7 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
 - "Never suggest" puts in the best-fit alternative; the reference took the first in catalogue order.
 - Shuffle keeps the leftovers night; the reference could shuffle it away.
 - The subtitle's ✎ goes to `/onboarding?from=plan` (the answers, then back to the plan); the reference linked a budget page that doesn't exist.
+- Every meal, lunch included, is a row that opens into a card on a tap and closes on another (`ExpandCard`, not in the reference; asked for). The ⇆ button swaps in both states; closed lunch has a down arrow instead, since its dal and sabzi are swapped separately. Which are open is not saved.
 - Thali bowls scale out and back in on a swap (`Thali animate`, ~250 ms spring), not in the reference. `LunchCard` is keyed by day, so changing day doesn't bounce every bowl.
 - On a short screen (keyboard up, shell < 600 px), focusing search makes the swap sheet full height and hides its two action buttons. Blur restores them 250 ms late, so a tap on a result lands first.
 - Hit areas: the 41 px day buttons at 360 wide and the 40 px Day/Week toggles get pseudo-element extensions to 44 px+.
@@ -55,7 +58,7 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
 **Gotchas**
 - The plan shell is `leading-[normal]`. The design has no CSS reset, so unstyled line-heights are `normal`, not preflight's 1.5. Without it every card was ~5 px taller.
 - `cacheComponents` keeps a route you navigate away from mounted but hidden. On `/groceries`, `/plan` is still in the DOM (two totals), and that hidden route's effect cleanups run late. That is why `use-visual-viewport.ts` is reference-counted.
-- Storage is read via `useMounted()` + lazy `useReducer` init, not setState in an effect: the lint rule `react-hooks/set-state-in-effect` fails the latter.
+- Storage is read after hydration (`useHousehold()` is null until then) in a lazy `useState`/`useReducer` init, not setState in an effect: the lint rule `react-hooks/set-state-in-effect` fails the latter.
 - A closing sheet keeps its last props (AnimatePresence), so it doesn't flash the post-swap state while sliding out.
 - Focus returns to the tapped dish (`data-focus-key`). If that dish is gone (lunch skipped), it falls back to the meal's row, then to Shuffle.
 - `people()` moved into the `useI18n` hook on main. `view.ts` uses English `t()` for "3 people" because the plan copy is English-only for now.
@@ -72,23 +75,9 @@ Ported from `design/weekplan-reference.html` (the six states are in `design/week
   - the 6.5 s toast; the full intro → onboarding → `/plan` path
 - At 360×640 nothing clips. The title wraps to two lines beside the toggle, and the cook card scrolls inside itself.
 
-**Plugging in the real planner**: implement `PlanSource` over core and point `source.ts` at it. Components and the reducer don't change. Core doesn't have these yet (left unchanged, listed for the planner's owner):
-- no colour, fleck or shape on `Dish` for drawing plates
-- no per-dish sitting cost, and no "re-price an edited week" call for deltas
-- light / protein / in-season / paneer would be derived from weight and ingredients
-- UI kinds vs core's course + texture + meal_slots: rajma, kala chana and lobia are `legume` in core but fill the dal slot here
-- nothing for skipped meals, picks or the never list
-- the leftovers night is a shape with no dish (drawn as a stand-in dish)
-- carry-forward is inferred (a dinner plate of the lunch sabzi), as core does
-- the lunch base comes from a mock rule, not `Dish.bases`
-- sides and minutes are mock constants
-- alternatives don't run `validateDay` (rice cap, cook-time cap, variety cap)
-
 **Open**
 - iOS keyboard handling for the swap search is untested on a real iPhone.
-- `/onboarding` answers don't feed the plan; the household is mocked (the next task, above).
 - Plan copy is English only (TODO(i18n)).
-- The onboarding summary's button still says "Go to home", which now opens the plan.
 
 ## Groceries (`/groceries`)
 
@@ -97,13 +86,13 @@ Ported from `design/groceries-reference.html` (the nine states are in `design/gr
 **Files** (under `src/groceries/`)
 - `build-list.ts`: `buildGroceryList(plan, {members})`, pure. Per day it drops skipped meals and asks core's `cookingFor()` what is cooked (re-based recipes, the 90 g / 250 g batch floors, linear staples, sub-linear oil and masala, a base and the lunch sides per sitting, and a carried-forward sabzi as **one batch for both sittings**). It sums each ingredient over the week with its dishes, days and slots, then rounds up to whole packs. "About 2 kg left for next week" is shown only for monthly-cadence items and is worked out from pack minus need. Sorted by group, then the design's order.
 - `catalog.ts`: shopper names, Hindi, group, icon, pack style per ingredient. `types.ts`: `GroceryItem`, `GroceryList`.
-- `placeholder-data.ts`: **PLACEHOLDER.** Recipes for the 20 plan dishes packages/data lacks (two are in the default week: poori sabzi, guava and orange) and 9 missing ingredients with made-up pack prices (mushrooms only for own recipes). The header lists them all. Replace when the dataset has them.
+- `placeholder-data.ts`: **PLACEHOLDER.** Recipes for the design's dishes that packages/data lacks, so the tests can run on the design's fixed week. The real planner never plans or suggests them, but they are in its catalogue (through `wants/placeholder.ts`) so a plan saved before the real planner still reads, costs and lists. `real-plan.test.ts` checks the list against real weeks: same ingredients, amounts and cost as the plan.
 - `reference-list.ts`: the design's fixed 32 items, 10 basics and prices, for `?list=reference` and the tests.
 - `store/types.ts`: `StoreProvider` {getQuote(items), fillCart(items, {signal, onItem})}; a `StoreQuote` has per-item prices (paise), unavailable ids, fees, delivery minutes, `checked_at`. `store/mock.ts`: Instamart, Blinkit, Zepto mocks on the design's prices (other items: seed price × a per-app factor). `store/config.ts`: which apps, and the switches below.
 - `compare.ts`: totals, cheapest, and every line the screen shows (`screenModel`, `rowModel`, `readyRows`), all pure. `state.ts`: the reducer. Ticks, quantities, basics, sabziwala and the chosen app live in the shared store's week. `share.ts`: Hindi list and wa.me URL. After "bought", bought packs come off the list and fully covered items show "Already have it".
 - `components/`: GroceriesScreen, StorePicker, GroceryGroup, GroceryRow, SabziwalaCard, BasicsCard, ShareListSheet, CartSheet (both on the plan's `Sheet`), GroceryIcon (the reference's SVG icons, shape for shape), Money (counts to a new total over 250 ms).
 - `i18n/groceries.ts`: all copy (`gt()`). `groceries.test.ts`. `scripts/groceries-screenshots.mjs`, `scripts/groceries-swap-check.mjs`.
-- The list follows the shared store, so it changes with swaps made on Today or /plan, and with own recipes switched on.
+- The list follows the shared store, so it changes with swaps made on Today or /plan, and with own recipes switched on. With new onboarding answers it sends the user to /plan, which plans again.
 
 **Switches**: `NEXT_PUBLIC_GROCERY_STORES=swiggy,zepto` (build-time; default all three). Per visit: `?stores=swiggy`, `?sim=slow`, `?sim=fail-blinkit`, `?sim=fail-all`, `?sim=runout` (paneer runs out mid-fill), `?list=reference` (the design's list; doesn't save).
 
@@ -118,21 +107,29 @@ Ported from `design/groceries-reference.html` (the nine states are in `design/gr
 
 **Verification**
 - `npm test`: 26 grocery tests (default week; swap, skip and undo change the list; carried sabzi bought once; leftovers night buys nothing; household scaling; pack rounding and leftover notes; the design's totals ₹3,357 / ₹3,563 / ₹3,325 and after each change; missing never wins; cheapest changes after unticking without auto-switching; sabziwala on/off restores ticks and quantities; fees; empty cart; one/all failing; 1 and 2 apps; row highlights; run-out; share text).
-- `node scripts/groceries-swap-check.mjs`: /plan → /groceries → Back → swap aloo methi for gajar matar → /groceries: methi gone, carrots 500 g → 1 kg, potatoes 2 → 1 kg; Back keeps the swap; a fresh load agrees.
+- `node scripts/groceries-swap-check.mjs`: /plan → /groceries → Back → swap the lunch sabzi → /groceries changes; Back keeps the swap; a fresh load agrees. This and the screenshots script plan a week first (`scripts/seed.mjs`).
 - `node scripts/groceries-screenshots.mjs <dir> [base] [w] [h]` (env `STATES=list,flip`): the nine design states plus `x-*` extras. Mean pixel difference against the PNG at 390×844: 1.1–2.5 for eight states (the top band is the "Sample prices" label), 4.8 for the share sheet (Noto Sans Devanagari is wider than the design's system font; rows line up). At 360×640 nothing clips or overlaps.
 
 **Open**
-- Staples are bought as whole packs in this week's cart (atta 5 kg, oil, rice), against CLAUDE.md decision 5 (a monthly staples run, amortised). It inflates the weekly total against the budget. Needs a product call on how the monthly run shows here.
+- Staples are bought as whole packs in this week's cart (atta 5 kg, rice 5 kg), so the total is above the plan's. The budget line compares only the week's share (`StoreSum.week`: fresh things in full, monthly staples by the amount used) and the bar says "₹X is for this week". Nothing remembers last week's leftover atta: the user has to untick it. How the monthly run (CLAUDE.md decision 5) shows here still needs a product call.
 - All three mocks fill a cart. Per CLAUDE.md only Instamart can be automated; Blinkit and Zepto would get a copyable list or deep link. `canAutomate` is on the provider, but no design exists for that state.
 - Daily milk, morning tea, fruit and eggs (the essentials) aren't in the plan, so the list misses them.
 - `@mealapp/data` + core in the client bundle: ~126 KB minified, ~26 KB gzipped (esbuild of `build-list.ts`). Over CLAUDE.md's ~50 KB line; moving the list to a server route would remove it.
 - Provider shape vs CLAUDE.md's `GroceryProvider` (packages/providers is empty): no `search()` or `deepLink()`; pincode is optional in options, not an argument; `fillCart` with progress and abort instead of `addToCart(items, auth)`; ids are swiggy/blinkit/zepto only.
 - Prices for volatile produce say "Price changes week to week." in the open row only.
-- The plan screen's weekly total (mock per-dish costs, ₹4,244 for the default week) and the groceries total (store prices for the packs, about ₹3,430 for the same week) are different numbers for the same week. Nothing reconciles them yet.
+- The plan's total and the week's share here differ a little: the plan includes the basics (oil, masalas), which start unticked here, and this screen adds app fees and uses the mock stores' prices.
 
-## Next task: household and diet from onboarding
+## Merge with main (Dec 2026)
 
-Out of scope so far (asked to be left for next). `/onboarding` saves members, budget, diet, veg days and slots in `mealapp.onboarding.v1`, but every screen still takes the household from `planSource.getWeekPlan()` (the mock: 3 people, veg, ₹1,800 a head). Wire the onboarding answers into the plan source (members → people and portions, diet and veg days → the pool, slots → which meals exist, budget → totals), then remove `MOCK_HOUSEHOLD`.
+main's real planner, onboarding wiring, dishes and cook languages met ui's shared store, money saved and "Want something specific?". Choices made in the merge:
+- **The week**: ui's "this week, planned from today" is kept (not main's "next Monday"). `/plan` plans behind main's loader when there is no plan or the onboarding answers changed, and keeps the days already gone (`keepPast`: their meals, picks and skips).
+- **One store**: main's `plan/storage.ts` is gone; the plan lives in `mealapp.v2` (now v4, plans carry their household). main's `mealapp.plan.v1` is migrated like ui's v1 and removed after read-back.
+- **Plan layout**: main's rows that open into cards; ui's "just me" lines and notes sit in the opened card and under the lunch card.
+- **Catalogue**: the planner plans and suggests only packages/data dishes. The "Want something specific?" recipes, the no-onion-or-garlic versions and the design week's fixtures are in its catalogue only so a household's own pick (or a plan saved before the merge) reads, costs and lists. Two want recipes (prawn masala, sabudana khichdi) are now in the dataset and the dataset's versions win.
+- **Cook's message**: main's 8 languages. ui's extra lines (a dish for one person, no onion or garlic, a note, the household's own recipe) are in English and Hindi; the other six fall back to English for those lines until translated.
+- **Next week** on Home is a real plan now (the "Placeholder" badge is gone).
+- **Plans without the loader** (rare, synchronous, ~1–2 s on a phone): Home's preview when this week has no plan, next week's preview on Sunday, and the store's new week on the first open of a week. Moving these behind a loader or a worker is the next speed fix.
+- `/groceries` with stale answers sends the user to `/plan` to plan again first.
 
 ## Flow and navigation (`nav/`)
 
@@ -280,16 +277,17 @@ There is no backend: everything lives in this browser, in **one store** shared b
 
 | Key | Where | Owner (file) | Holds |
 |---|---|---|---|
-| `mealapp.v2` | localStorage | `store/app-store.ts`, shape in `store/doc.ts` | `AppDoc` {v: 3, week, never, ratings, recipes, savings, repeats, ways} (the key name stayed when the document went to v3) |
+| `mealapp.v2` | localStorage | `store/app-store.ts`, shape in `store/doc.ts` | `AppDoc` {v: 4, week, never, ratings, recipes, savings, repeats, ways} (the key name stayed when the document went to v3, then v4) |
 | `mealapp.v2.backup` | localStorage | `store/app-store.ts` | the saved text from before an upgrade; removed once the upgraded document has been written and read back correctly |
-| `mealapp.v2.unreadable` | localStorage | `store/app-store.ts` | saved text that couldn't be read, kept rather than overwritten |
+| `mealapp.v2.unreadable` | localStorage | `store/app-store.ts` | saved text that couldn't be read, or whose week's plan no longer checks out, kept rather than overwritten |
 | `mealapp.first-run.v1` | localStorage | `first-run/storage.ts` | `{language, name, age?, completed}` |
-| `mealapp.onboarding.v1` | localStorage | `app/onboarding/draft-store.ts` | onboarding answers (not used by the plan yet) |
+| `mealapp.onboarding.v1` | localStorage | `app/onboarding/draft-store.ts` | onboarding answers (`OnboardingDraft`: goals, members, budget, diet, veg_days, cuisines, slots); each field sanitised on read. The plan's household comes from them |
+| `mealapp.cook-language.v1` | localStorage | `plan/cook-language.ts` | language of the cook's message |
 | `mealapp.sunday.later` | localStorage | `home/components/home-screen.tsx` | the day "Remind me this evening" was tapped on Sunday |
 | `mealapp.dev.clock` | localStorage | `clock/clock.ts` | dev only: `{weekday, minutes}`; ignored in production |
 | `mealapp.nav.parents` | sessionStorage | `nav/nav.ts` | per tab: which page each pushed page was opened from, for the back arrows |
 | `mealapp.recipe.typed.<dish>` | sessionStorage | `recipes/components/recipe-sheet.tsx` | recipe text being typed, until saved |
-| `mealapp.plan.v1`, `mealapp.groceries.v1` | localStorage | `store/doc.ts` (`migrateV1`) | v1; read once, removed after a good migration |
+| `mealapp.plan.v1`, `mealapp.groceries.v1` | localStorage | `store/doc.ts` (`migrateV1`) | v1, from the plan and grocery screens before the one store (the design's week, or on main the real planner's week with its household); read once, removed after a good migration |
 
 **`AppDoc`**
 - `week`: `WeekDoc` for the current IST week: `plan` (`PlanState` or null), grocery `picks` and `store`, `order` {status none / sent / bought, sent (kind main or extra, saving, baseline before, home packs), bought packs, missing, history, home}, `baseline`, `addons` (just me), `way` (the active way of eating and the exact meals it changed), `cooked`, `started`, `out`, `asked`, `rated`, `soaked`, `need`, `tonight`, `setup` (the setup step: `plan` / `groceries` / `done`, or null; kept last so old saves keep their key order; a save without it reads as done with a plan, null without).
@@ -300,10 +298,13 @@ There is no backend: everything lives in this browser, in **one store** shared b
 **How it works**
 - `useAppDoc()` (useSyncExternalStore) everywhere; `appStore.update(fn)` writes and notifies every screen in the tab (Next keeps hidden routes mounted) and other tabs (`storage` event).
 - Undo: `update()` returns a token; `undo(token)` works only while nothing else has changed since (`canUndo`), so an Undo never wipes a later change; it only reverses its own.
-- A new week: if the last plan was last week, a fresh week is planned (never list applied); after a gap the plan is null and Today offers to plan from today. `never`, `ratings` and `recipes` carry over.
+- A new week: if the last plan was last week, a fresh week is planned for the household the onboarding answers describe (the planner leaves the "never" dishes out); after a gap the plan is null and Today offers to plan from today. `never`, `ratings` and `recipes` carry over.
+- New onboarding answers: `/plan` sees the plan's household no longer matches, plans the rest of the week again behind the loader, and keeps the days already gone. `/groceries` sends the user to `/plan` first.
 - Storage missing or throwing: the document lives in memory for the visit and v1 is left alone.
-- **Migration**: on the first v2 load, a saved v1 week becomes THIS week (same choices, this week's dates). v2 is written, read back and validated, and only then are the v1 keys removed; if anything fails, v1 stays and the app carries on.
+- **Migration**: on the first load, a saved v1 week (`mealapp.plan.v1`: the design's week, or main's real plan with its household) becomes THIS week (same choices, this week's dates; a plan without a household gets the onboarding one). The document is written, read back and validated, and only then are the v1 keys removed; if anything fails, v1 stays and the app carries on.
 - **v2 → v3** (Dec 2026): before upgrading, the saved v2 text is copied to `mealapp.v2.backup`. The v3 document is written, read back and checked, and only then is the backup removed. If a backup is there on load (an upgrade was interrupted), it is the source. Each week gets its baseline; savings, repeats and ways start empty. Tested with a document saved by the previous version (`groceries/needs.test.ts`).
+- **v2, v3 → v4** (Dec 2026, the merge with main): plans now carry the household they were planned for. The same backup-then-read-back rule; a plan saved without one is kept whole and gets the household the onboarding answers describe now (so it isn't planned again). Tested with v2 and v3 documents (`groceries/needs.test.ts`) and with main's `mealapp.plan.v1` (`store/real-plan.test.ts`).
+- A week whose saved plan no longer checks out (a dish gone from the dataset) starts again; its saved text goes to `mealapp.v2.unreadable` first.
 - The dev "Restart onboarding" on /plan clears everything, v1 included.
 
 ## First run: non-obvious decisions
@@ -318,4 +319,8 @@ There is no backend: everything lives in this browser, in **one store** shared b
 - iOS keyboard behaviour is untested on a real iPhone (only faked by shrinking the viewport in Chrome). That includes the recipe text boxes: the sheet sits in the `--vvh` shell, so it shrinks above the keyboard, and a focused box scrolls itself into view.
 - Only the greeting and Continue are translated, and no native speaker has checked them. All else is TODO(i18n), including the feature captions and mocks.
 - Two captions overclaim against CLAUDE.md, pending the user's call. Cart: "order from the cheapest" only works for Instamart (Zepto and Blinkit are deep link or list). Spin: "with the groceries you already have" (the spinner isn't pantry-aware).
-- Bundle size isn't measured. The autoplay has no pause control. (Week-plan open items are in its section.)
+- The plan's copy is English only. Soaking for Monday's meals falls on the Sunday before the week, which the screen doesn't show. Milk, fruit and other essentials aren't in the total. "Remind me" only toggles its label. The autoplay has no pause control.
+
+## The cook's message
+
+`cook-message.ts` writes the day as a WhatsApp message in any of the 8 languages; the cook sheet shows exactly that text. Names and phrases are in `src/i18n/cook/<lang>.ts`, one lazy chunk each, so only the picked language is downloaded. English and Hindi dish names come from the dataset; **a new dish, base or side needs a name in the other six** (`cook-message.test.ts` fails otherwise). An ingredient missing from a catalogue is left out of the message on purpose (spices, oil). Amounts are core's batches (`cookDay` in `planner-source.ts`), so they match the groceries, batch floors included. The language is remembered in `mealapp.cook-language.v1`; the default is the app's language, or Hindi when the app is in English. Translations are machine-written and need a native speaker's review. The household's own additions (`cookExtras` in `plan/view.ts`: a dish for one person, no onion or garlic, a note, its own recipe scaled to the household) are written in English and Hindi only (`extra` in `i18n/cook/hi.ts`); other languages use the English lines.

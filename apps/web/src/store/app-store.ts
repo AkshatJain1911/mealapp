@@ -1,6 +1,6 @@
 /**
  * The one store for Today, Week and Groceries: a single localStorage entry (`mealapp.v2`; the
- * document inside is version 3 since money saved and new-item tracking).
+ * document inside is version 4 since plans carry their household).
  *
  * - Every screen reads it with useAppDoc() and writes with update(). A write notifies every screen
  *   in this tab at once (Next keeps left routes mounted but hidden) and other tabs via `storage`.
@@ -8,19 +8,22 @@
  *   memory for this visit, and v1 data is left untouched.
  * - First run of v2: the v1 keys are migrated, v2 is written, read back and checked, and only then
  *   are the v1 keys removed. If anything fails, v1 stays and the app carries on.
- * - Upgrading a v2 document: the saved text is first copied to `mealapp.v2.backup`, the v3 document
- *   is written, read back and checked, and only then is the copy removed. If the check fails the
- *   copy stays (and the next load tries again from it, since v3 parsing also accepts v2).
+ * - Upgrading an older document (v2, v3): the saved text is first copied to `mealapp.v2.backup`, the
+ *   v4 document is written, read back and checked, and only then is the copy removed. If the check
+ *   fails the copy stays (and the next load tries again from it, since v4 parsing accepts v2 and v3).
+ * - A saved week whose plan no longer checks out starts again; its saved text is kept in
+ *   `mealapp.v2.unreadable` rather than dropped.
  * - normalise runs on every load and every update: it keeps derived state (the grocery baseline) in step.
  * - Undo: update() returns a token. undo(token) only works while nothing else has changed since
  *   (canUndo); after any other change the Undo button goes away instead of wiping that change.
  */
 import { currentMoment } from '@/clock/clock';
 import { withBaseline } from '@/groceries/week-need';
+import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
 // Registers standing.apply: repeats and ways of eating "from now on" go onto each new week.
 import '@/wants/apply';
-import { BACKUP_KEY, DOC_KEY, UNREADABLE_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, migrateV1, parseDoc, rollover, type AppDoc, type FreshFor } from './doc';
+import { BACKUP_KEY, DOC_KEY, DOC_VERSION, UNREADABLE_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, migrateV1, parseDoc, rollover, type AppDoc, type FreshFor } from './doc';
 
 export interface UndoToken {
   before: AppDoc;
@@ -83,15 +86,27 @@ export function createAppStore(deps: StoreDeps): AppStore {
     }
     const source = backup ?? saved;
     const parsed = parseDoc(source, weekOf, deps.freshFor);
-    const isV2 = versionOf(source) === 2;
-    if (parsed.kind === 'ok' && !isV2) {
+    const v = versionOf(source);
+    const isOld = v !== DOC_VERSION && typeof v === 'number';
+    if (parsed.kind === 'rolled' && parsed.replaced && source !== null) {
+      // The week's plan no longer reads: keep its text rather than drop it.
+      try {
+        if (s.getItem(UNREADABLE_KEY) === null) s.setItem(UNREADABLE_KEY, source);
+      } catch {
+        // Can't keep it: carry on in memory and leave the saved text where it is.
+        doc = norm(parsed.doc);
+        json = JSON.stringify(doc);
+        return doc;
+      }
+    }
+    if (parsed.kind === 'ok' && !isOld) {
       const d = norm(parsed.doc);
       json = JSON.stringify(parsed.doc);
       if (d !== parsed.doc) write(d);
       return d;
     }
     if (parsed.kind === 'ok' || parsed.kind === 'rolled' || parsed.kind === 'upgraded') {
-      if (isV2 && backup === null) {
+      if (isOld && backup === null) {
         try {
           s.setItem(BACKUP_KEY, source!);
         } catch {
@@ -103,7 +118,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
       }
       const d = norm(parsed.doc);
       write(d);
-      if (isV2) {
+      if (isOld) {
         // Remove the copy only once the new document reads back whole and valid.
         try {
           const back = s.getItem(DOC_KEY);
@@ -248,6 +263,6 @@ function browserStorage(): Storage | null {
 export const appStore: AppStore = createAppStore({
   storage: browserStorage,
   weekOf: () => currentMoment().monday,
-  freshFor: (weekOf) => planSource.getWeekPlan(weekOf).state,
+  freshFor: Object.assign((weekOf: string, never?: Record<string, true>) => planSource.makePlan(currentHousehold(), weekOf, never), { household: currentHousehold }),
   normalise: withBaseline,
 });

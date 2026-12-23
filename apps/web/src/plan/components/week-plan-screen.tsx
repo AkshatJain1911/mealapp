@@ -1,6 +1,7 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
+import type { Household } from '@mealapp/core';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,21 +29,21 @@ import type { MyRecipe } from '@/recipes/types';
 import { planFromToday } from '../from-today';
 import { TOAST_MS, initialUi, reducer, type Action, type UiState } from '../reducer';
 import { planSource } from '../source';
+import { sameHousehold } from '../household';
 import type { PlanState, SwapSlot } from '../types';
-import { useMounted } from '../use-mounted';
+import { useHousehold } from '../use-household';
 import { subtitle, totals, type BuyNeeds } from '../view';
 import { BuySheet } from './buy-sheet';
 import { CookSheet } from './cook-sheet';
 import { DayStrip } from './day-strip';
 import { DayView } from './day-view';
 import { PencilIcon } from './icons';
+import { LOADER_MS, PlanningLoader } from './planning-loader';
 import { SwapSheet } from './swap-sheet';
 import { TotalBar } from './total-bar';
 import { UndoToast } from './undo-toast';
 import { WeekView } from './week-view';
 
-const { household } = planSource.getWeekPlan();
-const freshFor = (weekOf: string) => planSource.getWeekPlan(weekOf).state;
 /** Below this visible height (an on-screen keyboard is up), searching makes the swap sheet compact. */
 const SHORT_PX = 600;
 
@@ -57,30 +58,33 @@ export function WeekPlanScreen() {
 }
 
 function Screen() {
-  const mounted = useMounted();
+  const household = useHousehold();
   useVisualViewportVars();
   return (
     <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
-      {/* Storage is read on the first client render, so a saved plan never flashes the default one. */}
-      {mounted && <Plan />}
+      {/* null while hydrating (storage is read on the first client render, so a saved plan never flashes another). */}
+      {household && <Plan household={household} />}
     </div>
   );
 }
 
 /**
  * The plan comes from the shared store (Today, Week and Groceries all read and write it). With no plan
- * this week (a first-time user, or back after a break), it is planned from today.
+ * this week (a first-time user, or back after a break), it is planned from today, behind the loader.
+ * New onboarding answers (the pencil) are a new household: the rest of the week is planned again for
+ * them, and the days already gone stay as they were.
  *
  * Two versions (nav/flow.ts): during setup, "{name}'s week" with the total and "See groceries" and no
  * back arrow; after setup, opened from home, "Your week" with a back arrow and no total. Every change
  * is saved as it is made, in both.
  */
-function Plan() {
+function Plan({ household }: { household: Household }) {
   const doc = useAppDoc();
   const moment = useMoment();
   const router = useRouter();
   const plan = doc ? planOf(doc) : null;
   const setup = doc ? inSetup(doc) : true;
+  const needsPlan = !!doc && !!moment && (!plan || !sameHousehold(plan.household, household));
 
   // On each visit (Next keeps this route mounted, and re-runs effects when it is shown again).
   useEffect(() => {
@@ -93,17 +97,41 @@ function Plan() {
     else markStep('plan');
   }, [setup, router]);
 
+  // The loader gets a first paint before planning blocks the page, and stays LOADER_MS in all.
   useEffect(() => {
-    if (!moment) return;
-    appStore.update((d) => {
-      if (d.week.plan) return d;
-      const fresh = freshPlan(moment.monday, freshFor, d.never);
-      return standing.apply(withPlan(d, planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight)));
-    });
-  }, [plan === null, moment]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!plan || !moment) return null;
+    if (!needsPlan || !moment) return;
+    const start = Date.now();
+    let timer = window.setTimeout(() => {
+      const d = appStore.getDoc();
+      const fresh = freshPlan(moment.monday, (weekOf, never) => planSource.makePlan(household, weekOf, never), d.never);
+      const made = keepPast(planFromToday(fresh, moment.weekday, moment.minutes, d.week.tonight), planOf(d), moment.weekday);
+      timer = window.setTimeout(() => {
+        appStore.update((cur) => {
+          const p = cur.week.plan;
+          if (p && sameHousehold(p.household, household)) return cur; // planned meanwhile (another tab)
+          return standing.apply(withPlan(cur, made));
+        });
+      }, Math.max(0, LOADER_MS - (Date.now() - start)));
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [needsPlan, moment?.monday, household]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!doc || !moment) return null;
+  if (needsPlan || !plan) return <PlanningLoader />;
   const today = plan.week.days.findIndex((d) => d.date === moment.iso);
   return <PlanBody doc={doc!} plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
+}
+
+/** A week planned again mid-week (new answers): the days already gone keep what they had. */
+function keepPast(made: PlanState, old: PlanState | null, today: number): PlanState {
+  if (!old || old.week.week_of !== made.week.week_of) return made;
+  const past = (k: string) => Number(k.split(':')[0]) < today;
+  const kept = <T,>(r: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(r).filter(([k]) => past(k)));
+  return {
+    ...made,
+    week: { ...made.week, days: made.week.days.map((d, i) => (i < today ? old.week.days[i]! : d)) },
+    picks: { ...kept(old.picks), ...made.picks },
+    skipped: { ...kept(old.skipped), ...made.skipped },
+  };
 }
 
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -111,6 +139,7 @@ const packs = (items: readonly GroceryItem[]) => Object.fromEntries(items.map((i
 
 function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: PlanState; today: number; recipes: Readonly<Record<string, MyRecipe>>; setup: boolean }) {
   const router = useRouter();
+  const household = plan.household;
   const [ui, setUi] = useState<UiState>(() => ({ ...initialUi(plan), day: dayFromUrl() ?? today }));
   const uiRef = useRef(ui);
   // The Undo of the toast on screen: valid only while nothing else has changed since (appStore.canUndo).
@@ -153,6 +182,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
     const day = dayFromUrl();
     if (day !== null && day !== uiRef.current.day) queueMicrotask(() => dispatch({ type: 'goDay', day }));
   }, [dispatch]);
+
   const [name] = useState(() => loadProfile().name.trim());
   const [short, setShort] = useState(false);
   const shell = useRef<HTMLDivElement>(null);
@@ -240,7 +270,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
   };
 
   const sheetOpen = s.sheet !== null || buyOpen;
-  const { total, under } = totals(s.plan, household);
+  const { total, under, over } = totals(s.plan, household);
   const anim = s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b';
   const isDay = s.view === 'day';
   const close = () => dispatch({ type: 'closeSheet' });
@@ -331,7 +361,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
             <b>{pt('news.updated')}</b> {news}
           </div>
         )}
-        {showTotal && <TotalBar total={total} under={under} href={setup ? undefined : '/groceries'} />}
+        {showTotal && <TotalBar total={total} under={under} over={over} href={setup ? undefined : '/groceries'} />}
         {!showTotal && bar && (
           <div role="status" className="wp-a box-border shrink-0 rounded-t-[30px] bg-[#14140F] pt-4 pr-4 pl-5 text-[#EFEDE7]" style={{ paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
             <div className="flex items-center justify-between gap-3">
@@ -389,7 +419,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
           />
         )}
         {buyOpen && <BuySheet key="buy" items={toBuy} spare={spare} onSend={sendNew} onClose={() => setBuyOpen(false)} />}
-        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} household={household} recipes={recipes} addons={doc.week.addons} onClose={close} />}
+        {s.sheet?.type === 'cook' && <CookSheet key="cook" plan={s.plan} day={s.sheet.day} recipes={recipes} addons={doc.week.addons} onClose={close} />}
       </AnimatePresence>
     </div>
   );

@@ -9,8 +9,8 @@ import { BackArrow } from '@/nav/back-arrow';
 import { PLAN_SETUP, inSetup } from '@/nav/flow';
 import { finishSetup, goBack, markStep, setFlash, tagSetupUrl } from '@/nav/nav';
 import { emptyPlanFor } from '@/plan/from-today';
-import { planSource } from '@/plan/source';
-import { useMounted } from '@/plan/use-mounted';
+import { sameHousehold } from '@/plan/household';
+import { useHousehold } from '@/plan/use-household';
 import { appStore } from '@/store/app-store';
 import { planOf, type AppDoc } from '@/store/doc';
 import { sendOrder } from '@/home/order';
@@ -32,7 +32,6 @@ import { Money } from './money';
 import { ShareListSheet } from './share-list-sheet';
 import { StorePicker } from './store-picker';
 
-const { household } = planSource.getWeekPlan();
 const TOAST_MS = 4000;
 /** The design's tint for "New for your changes". */
 const NEW_TINT = '#E3F1DA';
@@ -48,11 +47,20 @@ export function GroceriesScreen() {
 }
 
 function Shell() {
-  const mounted = useMounted();
+  const household = useHousehold();
+  const doc = useAppDoc();
+  const router = useRouter();
+  // New onboarding answers make a new plan, and /plan makes it.
+  const plan = doc?.week.plan ?? null;
+  const stale = household !== null && plan !== null && !sameHousehold(plan.household, household);
+  useEffect(() => {
+    if (stale) router.replace('/plan');
+  }, [stale, router]);
   useVisualViewportVars();
   return (
     <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
-      {mounted && <Groceries />}
+      {/* null while hydrating: storage is read on the first client render. */}
+      {household && !stale && <Groceries />}
     </div>
   );
 }
@@ -103,6 +111,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   }, [cmp]);
   const freshIds = useMemo(() => new Set(fresh.map((i) => i.id)), [fresh]);
   const changed = cmp?.mode === 'before' && cmp.removed.length ? gt('changed', { items: namesText(cmp.removed) }) : '';
+  const household = plan.household;
   const sig = sigOf(list);
   const providers = useMemo(() => createProviders(cfg, [...list.items, ...list.basics].map((i) => i.id)), [cfg, list]);
   const stores: StoreRef[] = useMemo(() => providers.map((p) => ({ id: p.id, name: p.name })), [providers]);
@@ -338,7 +347,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
                 {model.better.text}
               </button>
             )}
-            {model.calm && <div className="mt-[2px] text-[13px] font-medium text-[#2C5233]">{model.calm}</div>}
+            {model.share && <div className="mt-px text-[13px] font-medium text-[#5A5A50]">{model.share}</div>}
+            {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-[#2C5233]`}>{model.calm}</div>}
           </div>
           <button
             ref={orderBtn}

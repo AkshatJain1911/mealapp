@@ -11,26 +11,26 @@ import { LanguageContext, useI18n } from '@/i18n/use-i18n';
 import { goBack, startSetup } from '@/nav/nav';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
-import { Summary } from './summary';
 import { TopBar } from './ui';
-
-type Screen = OnboardingStepId | 'done';
 
 const TOTAL = ONBOARDING_ORDER.length;
 
-/** The requested screen if the answers so far allow it, else the first unanswered question. */
-function screenFor(requested: string | null, d: OnboardingDraft): Screen {
+/**
+ * The requested question if the answers so far allow it, else the first unanswered one. With everything
+ * answered (the pencil on the plan), the questions start over with the answers filled in.
+ */
+function screenFor(requested: string | null, d: OnboardingDraft): OnboardingStepId {
   const step = ONBOARDING_ORDER.find((s) => s === requested);
-  return step && canVisitStep(d, step) ? step : (nextOnboardingStep(d) ?? 'done');
+  return step && canVisitStep(d, step) ? step : (nextOnboardingStep(d) ?? ONBOARDING_ORDER[0]!);
 }
 
 /**
  * Each step is a history entry, so Android's back button walks back through the questions. Opened
- * from the plan (?from=plan, to change an answer) it stays one entry: Back returns to the plan.
+ * from the plan (?from=plan, the pencil, to change an answer) it stays one entry: Back returns to the plan.
  */
 const fromPlan = () => new URLSearchParams(window.location.search).get('from') === 'plan';
-const go = (screen: Screen, how: 'pushState' | 'replaceState' = 'pushState', editing = false) =>
-  window.history[fromPlan() ? 'replaceState' : how](null, '', `?step=${screen}${editing ? '&edit=1' : ''}${fromPlan() ? '&from=plan' : ''}`);
+const go = (screen: OnboardingStepId, how: 'pushState' | 'replaceState' = 'pushState') =>
+  window.history[fromPlan() ? 'replaceState' : how](null, '', `?step=${screen}${fromPlan() ? '&from=plan' : ''}`);
 
 export function OnboardingShell({ children }: { children?: React.ReactNode }) {
   const { lang } = useI18n();
@@ -52,7 +52,7 @@ function Questions() {
   const draft = useDraft();
   const screen = draft && screenFor(params.get('step'), draft);
   const main = useRef<HTMLDivElement>(null);
-  const shown = useRef<Screen | null>(null);
+  const shown = useRef<OnboardingStepId | null>(null);
 
   // On a new question, start at the top and move focus to its title.
   useEffect(() => {
@@ -65,28 +65,22 @@ function Questions() {
 
   if (!draft || !screen) return <OnboardingShell><TopBar step={1} total={TOTAL} /></OnboardingShell>;
 
-  if (screen === 'done') {
-    return (
-      <OnboardingShell>
-        <div ref={main}>
-          <TopBar total={TOTAL} onBack={() => (fromPlan() ? goBack(router, '/plan') : go('slots', 'replaceState'))} />
-          {/* First time: the week's setup starts at the plan. From the plan: back to it. */}
-          <Summary draft={draft} onEdit={(step) => go(step, 'pushState', true)} onContinue={() => (fromPlan() ? goBack(router, '/plan') : startSetup(router))} />
-        </div>
-      </OnboardingShell>
-    );
-  }
-
-  const editing = params.get('edit') === '1' && nextOnboardingStep(draft) === null;
+  const setUp = nextOnboardingStep(draft) === null;
+  const next = stepAfter(screen);
   const answer = (d: OnboardingDraft) => {
+    // Keeps this question on screen while the plan opens: with every answer in, a bare URL means the first one.
+    if (!next) go(screen, 'replaceState');
     saveDraft(d);
-    go((editing ? null : stepAfter(screen)) ?? 'done');
+    if (next) go(next);
+    // From the plan: back to it, which plans the rest of the week for the new answers. First time: the week's setup starts at the plan.
+    else if (fromPlan()) goBack(router, '/plan');
+    else startSetup(router);
   };
-  const previous = editing ? 'done' : stepBefore(screen);
-  // Only these two have a sensible answer without the user. Goals can also be cleared later.
+  const previous = stepBefore(screen);
+  // Only these two have a sensible answer without the user. When changing answers, Skip leaves the goals as they are.
   const skipped: OnboardingDraft | undefined =
-    screen === 'goals' ? { ...draft, goals: [] }
-    : screen === 'budget' && !editing ? { ...draft, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE }
+    screen === 'goals' ? { ...draft, goals: (setUp && draft.goals) || [] }
+    : screen === 'budget' && !setUp ? { ...draft, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE }
     : undefined;
   const Step = STEPS[screen];
 
@@ -95,12 +89,12 @@ function Questions() {
       <div ref={main} key={screen} className="flex flex-1 flex-col">
         <TopBar
           step={ONBOARDING_ORDER.indexOf(screen) + 1} total={TOTAL}
-          // Before the first question is the intro's name screen.
-          onBack={() => (previous ? go(previous, 'replaceState') : router.replace('/?at=name'))}
+          // Before the first question is the intro's name screen, or the plan when changing answers.
+          onBack={() => (previous ? go(previous, 'replaceState') : fromPlan() ? goBack(router, '/plan') : router.replace(setUp ? '/plan' : '/?at=name'))}
           onSkip={skipped && (() => answer(skipped))}
         />
         <div className="step-in flex flex-1 flex-col">
-          <Step draft={draft} onAnswer={answer} submitLabel={t(editing ? 'nav.save' : screen === 'slots' ? 'nav.finish' : 'nav.continue')} />
+          <Step draft={draft} onAnswer={answer} submitLabel={t(next ? 'nav.continue' : 'nav.finish')} />
         </div>
       </div>
     </OnboardingShell>

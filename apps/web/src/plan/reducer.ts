@@ -62,9 +62,9 @@ export type Action =
   | { type: 'dismissToast'; id: number }
   | { type: 'remind'; day: number };
 
-export function initialUi(plan: PlanState): UiState {
+export function initialUi(plan: PlanState, day = 0): UiState {
   return {
-    plan, view: 'day', day: 0, sheet: null, returnFocus: null, filter: 'all', query: '', toast: null, toastSeq: 0, reminded: {}, tick: 0,
+    plan, view: 'day', day, sheet: null, returnFocus: null, filter: 'all', query: '', toast: null, toastSeq: 0, reminded: {}, tick: 0,
   };
 }
 
@@ -128,7 +128,7 @@ export function reducer(s: UiState, a: Action): UiState {
     }
     case 'skip': {
       if (s.sheet?.type !== 'swap') return s;
-      return change(s, src.skipMeal(s.plan, s.sheet.day, mealOf(s.sheet.slot)));
+      return change(s, src.skipMeal(s.plan, s.sheet.day, mealOf(s.sheet.slot, src.dayDishes(s.plan, s.sheet.day).main)));
     }
     case 'never': {
       if (s.sheet?.type !== 'swap') return s;

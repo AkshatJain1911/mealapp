@@ -5,11 +5,11 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { plannedState } from './seed.mjs';
 
 const out = process.argv[2] ?? 'screenshots';
 const base = process.argv[3] ?? 'http://localhost:3001';
 const size = { width: Number(process.argv[4] ?? 390), height: Number(process.argv[5] ?? 844) };
-const profile = JSON.stringify({ language: 'en', name: 'Akshat', completed: true });
 
 const row = (p, name) => p.getByRole('checkbox', { name: new RegExp(`^${name}\\b`) });
 const untick = async (p, ...names) => {
@@ -77,14 +77,10 @@ const only = process.env.STATES?.split(',');
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
+  const storageState = await plannedState(browser, base);
   for (const [name, s] of Object.entries(states)) {
     if (only && !only.includes(name)) continue;
-    const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
-    await ctx.addInitScript((pr) => {
-      if (!localStorage.getItem('mealapp.first-run.v1')) localStorage.setItem('mealapp.first-run.v1', pr);
-        // Monday 8:00 (dev clock), so /plan opens on Monday with the whole week planned, as in the design.
-        if (!localStorage.getItem('mealapp.dev.clock')) localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 0, minutes: 480 }));
-    }, profile);
+    const ctx = await browser.newContext({ viewport: size, deviceScaleFactor: 1, hasTouch: true, isMobile: true, storageState });
     const page = await ctx.newPage();
     if (s.clock) await page.clock.install();
     await page.goto(`${base}${s.url}`, { waitUntil: 'networkidle' });

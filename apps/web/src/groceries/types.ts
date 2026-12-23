@@ -27,8 +27,8 @@ export interface GroceryItem {
   note: string;
   /** The dataset's estimated price for one pack, in paise. Mock stores price from it; real ones won't. */
   seed_pack_paise: number | null;
-  /** The ingredient is a placeholder (not in packages/data yet). */
-  placeholder: boolean;
+  /** How much of the suggested amount this week uses: 1 for fresh things, less for staples that last the month. */
+  week_share: number;
   /** Meals that use it, as `${day}:${slot}` (a carried-forward sabzi lists lunch and dinner). */
   meals: string[];
   /** Every dish, base and side that needs it, by day and meal. */
@@ -49,6 +49,4 @@ export interface GroceryList {
   items: GroceryItem[];
   /** Oil, salt, masalas, tea, sugar that the week uses. Unticked until tapped. */
   basics: GroceryItem[];
-  /** Placeholder recipes and ingredients this week's list relied on. */
-  placeholders: { dishes: string[]; ingredients: string[] };
 }

@@ -157,7 +157,7 @@ export type Task =
   | { type: 'missing'; id: string; slot: MainSlot }
   | { type: 'missed'; canMove: boolean; item: string }
   | { type: 'need'; ids: string[]; slot: MainSlot; bought: boolean }
-  | { type: 'soak'; what: string }
+  | { type: 'soak'; what: string; meals: string }
   | { type: 'order'; count: number }
   | { type: 'extra'; count: number };
 
@@ -166,7 +166,7 @@ export interface TaskFacts {
   missing: { id: string; slot: MainSlot } | null;
   missed: { canMove: boolean; item: string } | null;
   need: { ids: string[]; slot: MainSlot; bought: boolean } | null;
-  soak: string | null;
+  soak: { what: string; meals: string } | null;
   /** Items still to buy this week. */
   toOrder: number;
 }
@@ -181,7 +181,7 @@ export function pickTask(f: TaskFacts): Task | null {
   if (f.missing) return { type: 'missing', ...f.missing };
   if (f.missed) return { type: 'missed', ...f.missed };
   if (f.need && f.need.ids.length > 0) return { type: 'need', ...f.need };
-  if (f.soak) return { type: 'soak', what: f.soak };
+  if (f.soak) return { type: 'soak', ...f.soak };
   if (f.status === 'none' && f.toOrder > 0) return { type: 'order', count: f.toOrder };
   if (f.status === 'bought' && f.toOrder > 0) return { type: 'extra', count: f.toOrder };
   return null;
@@ -214,7 +214,7 @@ export function missedFact(p: PlanState, day: number, minutes: number, iso: stri
   return perishable ? { canMove, item: ingredientName(perishable) } : null;
 }
 
-export function soakFact(p: PlanState, day: number, iso: string, m: Pick<Marks, 'soaked'>): string | null {
+export function soakFact(p: PlanState, day: number, iso: string, m: Pick<Marks, 'soaked'>): { what: string; meals: string } | null {
   return m.soaked[iso] ? null : soakFor(p, day);
 }
 

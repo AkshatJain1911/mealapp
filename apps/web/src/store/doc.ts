@@ -3,13 +3,16 @@
  * new week and migrated from older saves (v1 keys, and v2 documents in the same key). Pure: no
  * window, no React. The runtime is app-store.ts.
  *
+ * Versions: v2 (one store), v3 (money saved, new items), v4 (plans carry the household they were
+ * planned for, since the real planner). An older document is read into v4 with nothing lost.
+ *
  * Two parts:
  *  - `week`: this week only (the plan, grocery ticks, order status, what was cooked…). Reset when the
  *    week changes.
  *  - everything else (the "never" list, ratings, my recipes, money saved, repeats, ways of eating) is
  *    kept across weeks.
  */
-import type { Meal } from '@mealapp/core';
+import type { Household, Meal } from '@mealapp/core';
 import { NO_PICKS, type Picks } from '@/groceries/compare';
 import type { StoreId } from '@/groceries/store/types';
 import { planSource as src } from '@/plan/source';
@@ -23,7 +26,7 @@ export const BACKUP_KEY = 'mealapp.v2.backup';
 export const UNREADABLE_KEY = 'mealapp.v2.unreadable';
 export const V1_PLAN_KEY = 'mealapp.plan.v1';
 export const V1_GROCERIES_KEY = 'mealapp.groceries.v1';
-/** v1 only ever saved the design's mock week. */
+/** The week of a v1 plan that doesn't say (the design's mock week). The real planner's v1 plans say. */
 const V1_WEEK_OF = '2026-12-28';
 
 export type Rating = 'love' | 'ok' | 'never';
@@ -207,10 +210,10 @@ export interface WeekDoc {
   way: ActiveWay | null;
 }
 
-export const DOC_VERSION = 3;
+export const DOC_VERSION = 4;
 
 export interface AppDoc {
-  v: 3;
+  v: 4;
   week: WeekDoc;
   never: Record<string, true>;
   /** By dish id. "Loved it" is kept for the planner to use later. */
@@ -232,7 +235,7 @@ export function emptyWeek(weekOf: string, setup: SetupStep | null = null): WeekD
 }
 
 /** A first-time household: setup starts at the plan. */
-export const emptyDoc = (weekOf: string): AppDoc => ({ v: 3, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {}, savings: [], repeats: [], ways: [] });
+export const emptyDoc = (weekOf: string): AppDoc => ({ v: 4, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {}, savings: [], repeats: [], ways: [] });
 
 const SETUP_STEPS: readonly (SetupStep | null)[] = ['plan', 'groceries', 'done', null];
 
@@ -255,7 +258,13 @@ export function withPlan(doc: AppDoc, plan: PlanState | null): AppDoc {
   return { ...doc, never: plan ? { ...plan.never } : doc.never, week: { ...doc.week, plan } };
 }
 
-export type FreshFor = (weekOf: string) => PlanState;
+/**
+ * A new plan for the week starting `weekOf`, for the household as onboarding describes it now.
+ * `household`, when given, says who that is without planning a week (planning is slow on a phone).
+ */
+export type FreshFor = ((weekOf: string, never?: Record<string, true>) => PlanState) & { household?: () => Household };
+
+const householdFor = (freshFor: FreshFor, weekOf: string) => () => freshFor.household?.() ?? freshFor(weekOf).household;
 
 // ─── Checks ──────────────────────────────────────────────────────────────────────────────────
 
@@ -267,13 +276,14 @@ const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x)
 const RATINGS: readonly string[] = ['love', 'ok', 'never'];
 const isRatings = (v: unknown): v is Record<string, Rating> => obj(v) && Object.values(v).every((x) => RATINGS.includes(x as string));
 
-/** A plan is used only if it is for this week and every dish in it still exists. */
-export function validPlan(raw: unknown, fresh: PlanState): raw is PlanState {
+/** A plan is used only if it is for this week, says who it is for, and every dish in it still exists. */
+export function validPlan(raw: unknown, weekOf: string): raw is PlanState {
   if (!obj(raw)) return false;
   const r = raw as Partial<PlanState>;
-  if (!r.week || r.week.week_of !== fresh.week.week_of || !Array.isArray(r.week.days) || r.week.days.length !== fresh.week.days.length) return false;
+  if (!r.week || r.week.week_of !== weekOf || !Array.isArray(r.week.days) || r.week.days.length !== 7 || !obj(r.household)) return false;
   if (!isFlags(r.picks) || !isFlags(r.skipped) || !isFlags(r.never) || typeof r.spins !== 'number') return false;
   const state = r as PlanState;
+  if (!src.isUsable(state)) return false;
   return state.week.days.every((d, i) => {
     if (!obj(d) || typeof d.date !== 'string' || !obj(d.meals)) return false;
     const dd = src.dayDishes(state, i);
@@ -333,11 +343,19 @@ function validNeed(v: unknown): v is Need | null {
   return typeof n.key === 'string' && typeof n.dish_id === 'string' && isStrings(n.ids) && typeof n.cost_paise === 'number';
 }
 
-function validWeek(v: unknown, weekOf: string, freshFor: FreshFor): v is WeekDoc {
+/**
+ * A plan saved before plans carried their household (v2 and v3, and v1) was planned for the design's
+ * household; it is kept, now said to be for this one, so the week and everything done in it stay.
+ */
+export function withHousehold<T>(raw: T, household: () => Household): T {
+  return obj(raw) && !obj(raw.household) ? { ...raw, household: household() } : raw;
+}
+
+function validWeek(v: unknown, weekOf: string): v is WeekDoc {
   if (!obj(v)) return false;
   const w = v as Partial<WeekDoc>;
   if (w.week_of !== weekOf) return false;
-  if (w.plan !== null && !validPlan(w.plan, freshFor(weekOf))) return false;
+  if (w.plan !== null && !validPlan(w.plan, weekOf)) return false;
   const tonight = w.tonight;
   return validPicks(w.picks) && (w.store === null || typeof w.store === 'string') && validOrder(w.order) &&
     isFlags(w.cooked) && isFlags(w.started) && isFlags(w.out) && isFlags(w.asked) && isRatings(w.rated) && isFlags(w.soaked) &&
@@ -423,9 +441,12 @@ function upgradeWeek(w: WeekDoc): WeekDoc {
 
 export type ParseResult =
   | { kind: 'ok'; doc: AppDoc }
-  /** Valid, but saved in an earlier week: rolled over to this one. */
-  | { kind: 'rolled'; doc: AppDoc }
-  /** A v2 document, read into v3 with nothing lost. The store keeps a copy of the old one until v3 reads back. */
+  /**
+   * Valid, but saved in an earlier week: rolled over to this one. `replaced`: saved this week, but its
+   * plan no longer checks out (a dish gone), so the week started again; the store keeps the old text.
+   */
+  | { kind: 'rolled'; doc: AppDoc; replaced?: true }
+  /** An older document (v2, v3), read into v4 with nothing lost. The store keeps a copy of the old one until v4 reads back. */
   | { kind: 'upgraded'; doc: AppDoc }
   | { kind: 'bad' };
 
@@ -441,26 +462,31 @@ export function parseDoc(json: string | null, weekOf: string, freshFor: FreshFor
   } catch {
     return { kind: 'bad' };
   }
-  if (!obj(raw) || (raw.v !== 2 && raw.v !== 3) || !isFlags(raw.never) || !isRatings(raw.ratings) || !obj(raw.week)) return { kind: 'bad' };
-  const old = raw.v === 2;
+  if (!obj(raw) || (raw.v !== 2 && raw.v !== 3 && raw.v !== 4) || !isFlags(raw.never) || !isRatings(raw.ratings) || !obj(raw.week)) return { kind: 'bad' };
+  const old = raw.v !== DOC_VERSION;
   // Same key order as emptyDoc, so a document read back serialises exactly as it was written.
   const make = (week: WeekDoc): AppDoc => ({
-    v: 3, week, never: raw.never as Record<string, true>, ratings: raw.ratings as Record<string, Rating>, recipes: cleanRecipes(raw.recipes),
+    v: 4, week, never: raw.never as Record<string, true>, ratings: raw.ratings as Record<string, Rating>, recipes: cleanRecipes(raw.recipes),
     savings: cleanSavings(raw.savings), repeats: cleanRepeats(raw.repeats), ways: cleanWays(raw.ways),
   });
-  const week = raw.week as Partial<WeekDoc>;
+  const saved = raw.week as Partial<WeekDoc>;
+  // Only an older document's plan can lack a household; planning one to borrow it from happens only then.
+  const week: Partial<WeekDoc> = old && saved.plan ? { ...saved, plan: withHousehold(saved.plan, householdFor(freshFor, weekOf)) } : saved;
   if (week.week_of !== weekOf) {
     const prevWeek = typeof week.week_of === 'string' ? week.week_of : '';
     return { kind: 'rolled', doc: rollover(make(emptyWeek(prevWeek)), weekOf, freshFor, prevWeek, week.plan != null) };
   }
   // A week that no longer checks out gets a fresh plan. It had a saved plan, so setup counts as done.
-  if (!validWeek(week, weekOf, freshFor)) return { kind: 'rolled', doc: make({ ...emptyWeek(weekOf, 'done'), plan: freshPlan(weekOf, freshFor, raw.never as Record<string, true>) }) };
+  if (!validWeek(week, weekOf)) return { kind: 'rolled', replaced: true, doc: make({ ...emptyWeek(weekOf, 'done'), plan: freshPlan(weekOf, freshFor, raw.never as Record<string, true>) }) };
   return { kind: old ? 'upgraded' : 'ok', doc: make(upgradeWeek(week as WeekDoc)) };
 }
 
-/** A fresh week's plan, with this household's "never" dishes swapped for their best-fit alternative. */
+/**
+ * A fresh week's plan without this household's "never" dishes. The planner leaves them out; any it
+ * still had to use (nothing else fitted) is swapped for its best-fit alternative.
+ */
 export function freshPlan(weekOf: string, freshFor: FreshFor, never: Record<string, true>): PlanState {
-  let p: PlanState = { ...freshFor(weekOf), never };
+  let p: PlanState = { ...freshFor(weekOf, never), never };
   p.week.days.forEach((_, day) => {
     for (const slot of ['breakfast', 'dal', 'sabzi', 'snack', 'dinner'] as const) {
       const cur = src.currentDish(p, day, slot);
@@ -505,7 +531,8 @@ export function rebaseWeek(plan: PlanState, weekOf: string): PlanState {
 }
 
 /**
- * v1 → v2. The v1 plan (always dated 28 Dec 2026, the mock week) becomes THIS week, with its swaps,
+ * v1 → v4. The v1 plan (the design's mock week dated 28 Dec 2026, or the real planner's week before the
+ * one store) becomes THIS week, with its swaps,
  * skips, picks and "never" list. Grocery ticks come along if they were saved for that same plan.
  * A v1 plan that no longer checks out (a dish removed) falls back to a fresh week, as v1 itself did.
  */
@@ -521,13 +548,14 @@ export function migrateV1(planJson: string | null, groceriesJson: string | null,
     }
     const r = obj(raw) ? (raw as Partial<PlanState>) : null;
     if (r && obj(r.week) && typeof r.week.week_of === 'string') v1WeekOf = r.week.week_of;
-    const rebased = r && obj(r.week) && Array.isArray(r.week.days) ? rebaseWeek(r as PlanState, weekOf) : null;
-    const fresh = freshFor(weekOf);
-    if (rebased && validPlan(rebased, fresh)) {
+    // Saved by the plan screen before the one store: the design week (no household), or a real plan (with one).
+    const rebased = r && obj(r.week) && Array.isArray(r.week.days) ? withHousehold(rebaseWeek(r as PlanState, weekOf), householdFor(freshFor, weekOf)) : null;
+    if (rebased && validPlan(rebased, weekOf)) {
       doc.never = { ...rebased.never };
       doc.week.plan = rebased;
     } else {
-      doc.week.plan = fresh;
+      doc.week.plan = freshPlan(weekOf, freshFor, r && isFlags(r.never) ? r.never : {});
+      doc.never = { ...doc.week.plan.never };
     }
     // A household that had saved a plan has finished setup.
     doc.week.setup = 'done';

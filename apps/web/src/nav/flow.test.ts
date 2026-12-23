@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { mockPlanSource as src } from '@/plan/mock-source';
+import { describe, expect, it, vi } from 'vitest';
 import { emptyDoc, withPlan, type AppDoc, type SetupStep } from '@/store/doc';
 import { entryHref, inSetup, isStale, setupStep } from './flow';
+import { mockInitialState } from '@/plan/mock-data';
+
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
 
 const WEEK = '2026-12-28';
 const doc = (setup: SetupStep | null, plan = true): AppDoc => {
-  const d = plan ? withPlan(emptyDoc(WEEK), src.getWeekPlan(WEEK).state) : emptyDoc(WEEK);
+  const d = plan ? withPlan(emptyDoc(WEEK), mockInitialState(WEEK)) : emptyDoc(WEEK);
   return { ...d, week: { ...d.week, setup } };
 };
 const url = (path: string) => new URL(path, 'http://localhost:3001');

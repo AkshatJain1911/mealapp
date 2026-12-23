@@ -3,11 +3,11 @@
  * time hasn't passed (MEAL_TIMES). Used when there is no plan this week: a first-time user, or someone
  * back after a break. "Just help me with tonight" can put its pick in as today's dinner.
  */
-import type { Day, MealSlot } from '@mealapp/core';
+import { addDays, type Day, type MealSlot } from '@mealapp/core';
 import { MEAL_TIMES } from '@/clock/meal-times';
 import { pickKey } from './keys';
+import { currentHousehold } from './household';
 import { dinnerMeal } from './mock-data';
-import { planSource } from './source';
 import type { PlanState } from './types';
 
 export function passedSlots(minutes: number): Set<MealSlot> {
@@ -41,6 +41,6 @@ export const isUnplanned = (p: PlanState, day: number): boolean => Object.keys(p
 
 /** A week with nothing planned: for the grocery list when there is no plan yet. */
 export function emptyPlanFor(weekOf: string): PlanState {
-  const fresh = planSource.getWeekPlan(weekOf).state;
-  return { ...fresh, week: { ...fresh.week, days: fresh.week.days.map((d) => ({ ...d, meals: {} })) } };
+  const days: Day[] = Array.from({ length: 7 }, (_, i) => ({ date: addDays(weekOf, i), meals: {} }));
+  return { household: currentHousehold(), week: { week_of: weekOf, days }, picks: {}, skipped: {}, never: {}, spins: 0 };
 }

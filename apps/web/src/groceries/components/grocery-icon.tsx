@@ -66,6 +66,12 @@ export const ICONS = {
   peanut: packet('#C98A4C', '#8A5426', '#F29B6C'),
   chana: packet('#B98B52', '#7A4A2E', '#F6C453'),
   noodle: packet('#EFCB63', '#D0A02E', '#E4553A'),
+  // Not in the reference: its list is a veg household's.
+  okra: [p('M10 38C14 26 24 14 36 11 35 23 25 35 10 38z', '#74A552'), l('M14 35C19 26 26 18 34 14', '#A9CF8E', 1.8), l('M36 11l4-4', '#5F9444', 4)],
+  brinjal: [e(21, 29, 11, 14, '#6B3F82', 35), e(17, 28, 2.5, 6, '#9468AC', 35), p('M25 17l9-6 5 7-6 7z', '#5F9444'), l('M35 13l5-6', '#5F9444', 3.4)],
+  egg: [e(17, 27, 9, 12, '#F3E3CC', -8), e(32, 28, 9, 12, '#FFFBF2', 8), e(29, 23, 2, 4, '#FFFFFF', 20)],
+  chicken: [e(20, 21, 13, 11, '#EFA98C', 35), e(16, 17, 4, 3, '#F8CDB9', 35), l('M29 30l8 8', '#FFFBF2', 5), c(39, 37, 3.4, '#FFFBF2'), c(36, 40, 3.4, '#FFFBF2')],
+  fish: [e(21, 25, 14, 8.5, '#8FB4CF'), p('M32 25l10-8v16z', '#6F98B6'), c(13, 23, 1.6, '#14140F'), l('M20 19c3 4 3 8 0 12M26 20c2 3 2 7 0 10', '#C5D9F2', 1.6)],
   basic: packet('#D9A05A', '#A9702E', '#FAD2BC'),
 } satisfies Record<string, Shape[]>;
 

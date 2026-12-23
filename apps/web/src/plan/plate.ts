@@ -3,6 +3,7 @@
  * in design/weekplan-reference.html, on a 100-unit grid scaled to the plate's size in px.
  */
 import type { PlanBase, PlanDish } from './types';
+import { BASE_VISUALS } from './visuals';
 
 export interface Disc {
   /** Stable while the food stays the same, so a swapped bowl can scale out and the new one in. */
@@ -82,4 +83,37 @@ export function miniDiscs(dish: PlanDish, size: number, carry = false): Disc[] {
     case 'bowl':
       return [disc('bowl', size, 50, 50, 34, f, 3.4)];
   }
+}
+
+/** Sides by the name they are shown with, and the colour of their bowl. */
+const SIDE_BOWLS: readonly (readonly [name: string, color: string])[] = [
+  ['sambar', '#D07A32'], ['coconut chutney', '#FBF7EA'], ['hari chutney', '#6FA24A'], ['dahi', '#FFFFFF'], ['papad', '#E9CF9F'], ['salad', '#A9CF8E'],
+];
+const SIDE_AT: readonly (readonly (readonly [x: number, y: number])[])[] = [[], [[78, 58]], [[78, 41], [75, 68]], [[74, 29], [82, 52], [73, 75]]];
+
+/** One dish on the large plate: with its rice or bread when it has one, and a small bowl for each side. */
+export function mealDiscs(dish: PlanDish, base: PlanBase | null, size: number): Disc[] {
+  if (dish.shape === 'three') return miniDiscs(dish, size);
+  const named = dish.side?.name ?? '';
+  // A breakfast's bread (puri with aloo tamatar) comes only as a name.
+  const bread = Object.entries(BASE_VISUALS).find(([, [name]]) => named.startsWith(name));
+  const under = base ?? (bread ? { id: bread[0], color: bread[1][1], fleck: bread[1][2], rice: bread[0].includes('rice') } : null);
+  const sides = SIDE_BOWLS.filter(([name]) => named.includes(name)).slice(0, 3);
+  const bowls = SIDE_AT[sides.length]!.map(([x, y], k) => disc(`side:${sides[k]![0]}`, size, x, y, 9.5, sides[k]![1], 2.4));
+  const f = food(dish.color, dish.fleck);
+  const key = `dish:${dish.id}`;
+  if (under) {
+    const x = sides.length ? 34 : 38;
+    const g = food(under.color, under.fleck);
+    return [
+      disc(`base:${under.id}:1`, size, x, 64, 21, g, 0),
+      ...(under.rice ? [] : [disc(`base:${under.id}:2`, size, x + 7, 67, 21, g, 1)]),
+      disc(key, size, sides.length ? 46 : 60, 31, 18, f, 2.6),
+      ...bowls,
+    ];
+  }
+  const x = sides.length ? 40 : 50;
+  if (dish.shape === 'bread') return [disc(`${key}:1`, size, x - 4, 46, 26, f, 0), disc(`${key}:2`, size, x + 4, 54, 26, f, 1.2), ...bowls];
+  if (dish.shape === 'flat') return [disc(key, size, x, 50, sides.length ? 29 : 34, f, 0), ...bowls];
+  return [disc(key, size, x, 50, sides.length ? 27 : 31, f, 2.6), ...bowls];
 }

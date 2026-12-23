@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockPlanSource as src } from '@/plan/mock-source';
 import { mockInitialState } from '@/plan/mock-data';
 import { planFromToday } from '@/plan/from-today';
 import { createAppStore, type AppStore } from './app-store';
 import { DOC_KEY, V1_GROCERIES_KEY, V1_PLAN_KEY, emptyDoc, freshPlan, planOf, withPlan, type AppDoc } from './doc';
+
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
 
 /** localStorage stand-in. `failWrite` throws on setItem of that key; `corrupt` returns junk when it is read. */
 class FakeStorage implements Storage {
@@ -23,7 +26,7 @@ class FakeStorage implements Storage {
   removeItem(k: string) { this.map.delete(k); }
 }
 
-const freshFor = (weekOf: string) => src.getWeekPlan(weekOf).state;
+const freshFor = (weekOf: string) => mockInitialState(weekOf);
 const THIS_MONDAY = '2026-12-21';
 const storeOn = (s: Storage | null, weekOf = THIS_MONDAY): AppStore => createAppStore({ storage: () => s, weekOf: () => weekOf, freshFor });
 

@@ -14,6 +14,7 @@ export const PORTION = {
   paneer_g: 40,
   egg_pieces: 1,                // 55 g
   meat_g: 100,
+  mutton_g: 80,
   fish_g: 100,
   veg_g: { leafy: 150, gourd: 200, root: 100, regular: 115 } satisfies Record<VegDensity, number>,
 } as const;
@@ -52,8 +53,12 @@ function ing(cat: Catalogue, id: string): Ingredient {
   return i;
 }
 
+/** Less dal than this per serving is tempering (the chana dal in a poriyal), not what the dish is made of. */
+const PRIMARY_PULSE_MIN_G = 5;
+
 export function primaryGroup(dish: Dish, cat: Catalogue): FoodGroup | null {
-  const groups = new Set(dish.ingredients.map((x) => ing(cat, x.ingredient_id).food_group));
+  const main = dish.ingredients.filter((x) => ing(cat, x.ingredient_id).food_group !== 'pulse' || x.qty_per_serving >= PRIMARY_PULSE_MIN_G);
+  const groups = new Set(main.map((x) => ing(cat, x.ingredient_id).food_group));
   return PRIMARY_PRIORITY.find((g) => groups.has(g)) ?? null;
 }
 
@@ -63,7 +68,7 @@ function edibleTarget(i: Ingredient): number {
     case 'pulse': return PORTION.pulse_g;
     case 'paneer': return PORTION.paneer_g;
     case 'egg': return PORTION.egg_pieces;
-    case 'meat': return PORTION.meat_g;
+    case 'meat': return i.id === 'mutton' ? PORTION.mutton_g : PORTION.meat_g;
     case 'fish': return PORTION.fish_g;
     case 'vegetable': return PORTION.veg_g[i.veg_density ?? 'regular'];
     default: throw new Error(`'${i.id}' is not a primary ingredient`);

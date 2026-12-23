@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { confirmOrder, sendOrder } from '@/home/order';
-import { mockPlanSource as src } from '@/plan/mock-source';
 import { mockInitialState } from '@/plan/mock-data';
 import { createAppStore } from '@/store/app-store';
 import { emptyDoc, rollover, withPlan, type AppDoc } from '@/store/doc';
@@ -8,10 +7,13 @@ import { withBaseline } from '@/groceries/week-need';
 import { ORDERING_PRICE } from './config';
 import { dinnerCost, dinnerKey, dinnerSaving, earnDinner, orderingPrice, summary, unearnDinner } from './model';
 
+// The design's fixed week, through the mock source: these tests are about the app's own logic.
+vi.mock('@/plan/source', async () => ({ planSource: (await import('@/plan/mock-source')).mockPlanSource }));
+
 const WEEK = '2026-12-21';
 const NEXT = '2026-12-28';
 const AT = '2026-12-21T20:00:00Z';
-const freshFor = (w: string) => src.getWeekPlan(w).state;
+const freshFor = (w: string) => mockInitialState(w);
 const planned = (): AppDoc => withBaseline(withPlan(emptyDoc(WEEK), mockInitialState(WEEK)));
 
 describe('what ordering dinner in would cost (PLACEHOLDER table)', () => {
