@@ -12,7 +12,7 @@
 - `first-run/thali.tsx`: the small logo in the header, whose bowls fill as progress.
 - `first-run/welcome/`: the welcome and language screen. `plate-photo.tsx` is the thali photo, one element from the logo screen through to Continue; `welcome-screen.tsx` is the question and the language tiles over it. A new language needs `welcome.title` in its file.
 - `first-run/screens.tsx`: Name and age. (The Home placeholder is gone; "Restart onboarding" is a dev-only button at the bottom of the plan's day view; it clears the profile, the onboarding draft and the plan.)
-- `first-run/features/`: carousel (`features-screen.tsx`), HTML mocks of Cart, Spin and Savings (`mocks.tsx`), `phone-frame.tsx`.
+- `first-run/features/`: carousel (`features-screen.tsx`) and its three animated scenes: `cart-scene.tsx` (three stores' bills collide, the cheapest steps forward), `spin-scene.tsx` (the thali as a wheel, filling the week), `savings-scene.tsx` (takeaway boxes against home plates and the budget line). `count.tsx` is the rolling amount. Words are `scene.*` in `i18n/first-run/`.
 - `first-run/ui.tsx`: Screen, Heading, PrimaryButton, Choice (radio in label), BackButton.
 - `first-run/storage.ts`: localStorage key `mealapp.first-run.v1` {language, name, age?, completed}; in-memory fallback when storage throws. `completed` → returning users get a ~0.3 s splash, then Today.
 - `first-run/use-visual-viewport.ts`: fixed shell sized to the visual viewport (`--vvh`, `--vv-top`) so the iOS keyboard can't cover the input or Continue. Reference-counted: Next keeps a left route mounted but hidden (`cacheComponents`), and its cleanup could otherwise unlock the next route.
@@ -317,20 +317,21 @@ There is no backend: everything lives in this browser, in **one store** shared b
 ## First run: non-obvious decisions
 - Framer Motion (v15) breaks CLAUDE.md's 50 KB rule; the user asked for it. It's loaded via `LazyMotion` + `domMax` (needed for `layoutId`), `m.*` only (`strict`).
 - **Photo**: `thali.webp` (100 KB) comes from Unsplash, photo `1727404679933-99daa2a7573a`, free Unsplash licence (no credit required, commercial use allowed). It was cropped square around the plate, its blacks lifted to the page colour (`#0b0b0a`) and its rim faded to transparent. Change that page colour and the photo needs redoing.
-- **The dark look** (user's choice, Dec 2026: photo-led, near-black, glass tiles, one coriander-green accent; drawn food was rejected as cartoonish) covers the intro only so far; `/onboarding` and later screens are still light. `.night` in `globals.css` re-points the colour tokens, so utilities like `text-ink` and `bg-card` follow, and sets Manrope for Latin (Indian scripts fall through to Noto). `.day` restores the light tokens (the phone mocks, which show the light screens). `.glass` is the tile; `bg-coriander` is only for the main action; what is chosen is white.
+- **The dark look** (user's choice, Dec 2026: photo-led, near-black, glass tiles, one coriander-green accent; drawn food was rejected as cartoonish) covers the intro only so far; `/onboarding` and later screens are still light. `.night` in `globals.css` re-points the colour tokens, so utilities like `text-ink` and `bg-card` follow, and sets Manrope for Latin (Indian scripts fall through to Noto). `.glass` is the tile; `bg-coriander` is only for the main action; what is chosen is white.
+- The intro shell uses `overflow-clip`, not `hidden`: a hidden box can still be scrolled sideways by focus, which shifted the whole page.
 - The welcome screen has no header; the plate is behind the whole intro and fades out after Continue.
 - Until it is touched, the welcome headline goes once round the eight languages, turning the plate each time (once per visit; none under reduced motion). Only the headline changes: the chosen language, Continue and the screen-reader text don't. Swiping the plate picks the next language.
 - Already set up? In development, `/?intro` (or “Play the welcome screen again” in home's dev sheet) replays the intro and keeps everything saved.
 - The Tamil headline is set smaller so it stays on two lines at 320 px.
 - `Choice` sets `tabIndex={-1}` on its label, or `whileTap` makes the label a second tab stop.
-- Feature mocks are HTML, not screenshots: sharp, no image weight. Savings compares against ordering in, never groceries (decision 4), labelled "Example" (3 people, 7 dinners, ₹300 vs ₹80 a plate).
-- The carousel autoplays once (4 s a slide) and stops on touch, key or focus. The heading's own mount focus is excluded, or autoplay never starts.
+- Feature scenes are drawn at 350×420 and scaled to fit; each plays once when shown and holds its last frame (`still` = that frame, for reduced motion). Prices are examples and say so; no store wins every item. Heights in the savings scene are to scale. Savings compares against ordering in, never groceries (decision 4), labelled "Example" (3 people, 7 dinners, ₹300 vs ₹80 a plate).
+- The carousel autoplays once (each slide stays until its scene has ended; the bar under it shows how long) and stops on touch, key or focus. The heading's own mount focus is excluded, or autoplay never starts.
 - Colour tokens were moved a few RGB units to the spec values; `/onboarding` uses the same tokens.
 
 ## Unfinished or untested
 - iOS keyboard behaviour is untested on a real iPhone (only faked by shrinking the viewport in Chrome). That includes the recipe text boxes: the sheet sits in the `--vvh` shell, so it shrinks above the keyboard, and a focused box scrolls itself into view.
-- Only the greeting and Continue are translated, and no native speaker has checked them. All else is TODO(i18n), including the feature captions and mocks.
-- Two captions overclaim against CLAUDE.md, pending the user's call. Cart: "order from the cheapest" only works for Instamart (Zepto and Blinkit are deep link or list). Spin: "with the groceries you already have" (the spinner isn't pantry-aware).
+- The intro is translated into all eight languages by machine; no native speaker has checked it.
+- One caption overclaims against CLAUDE.md, pending the user's call. Cart: "order from the cheapest" only works for Instamart (Zepto and Blinkit are deep link or list).
 - The plan's copy is English only. Soaking for Monday's meals falls on the Sunday before the week, which the screen doesn't show. Milk, fruit and other essentials aren't in the total. "Remind me" only toggles its label. The autoplay has no pause control.
 
 ## The cook's message

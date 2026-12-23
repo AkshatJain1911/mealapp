@@ -68,8 +68,7 @@
 @layer components {
   /*
    * The dark look (intro first; other screens follow). Re-points the colour tokens, so every utility
-   * inside follows. `.day` puts the light ones back, for the pictures of light screens. The page colour
-   * is baked into the plate photo's background: change both together.
+   * inside follows. The page colour is baked into the plate photo's background: change both together.
    */
   .night {
     --color-paper: #0b0b0a;
@@ -81,15 +80,6 @@
     background: var(--color-paper);
     font-family: var(--font-manrope), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil), var(--font-noto-telugu),
       var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
-  }
-
-  .day {
-    --color-paper: #efede7;
-    --color-card: #ffffff;
-    --color-ink: #14140f;
-    --color-muted: #5a5a50;
-    color-scheme: light;
-    color: var(--color-ink);
   }
 
   /* Glass: a sheen from the top left and a lit top edge. */

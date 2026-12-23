@@ -22,7 +22,7 @@ export function Screen({ children, footer, as = 'section', onSubmit, delay = 0, 
       exit={{ opacity: 0, x: -18, transition: { duration: 0.16, ease: 'easeIn' } }}
       {...(as === 'form' ? { noValidate: true, onSubmit: (e: React.FormEvent) => { e.preventDefault(); onSubmit?.(); } } : {})}
     >
-      <div className={scroll ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6' : 'flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-3 pb-2'}>{children}</div>
+      <div className={scroll ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6' : 'flex min-h-0 flex-1 flex-col px-5 pt-3 pb-2'}>{children}</div>
       <div className="px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>
     </Tag>
   );

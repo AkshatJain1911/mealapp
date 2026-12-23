@@ -155,7 +155,7 @@ function Flow() {
 
   return (
     <div lang={lang} className={`night ${introFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
-      <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden">
+      <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-clip">
         <PlatePhoto stage={onSplash ? 'splash' : phase === 'language' ? 'welcome' : 'gone'} turn={turn} quick={quick} />
           {!onSplash && phase !== 'language' && (
             <header className="relative z-30 flex h-[68px] shrink-0 items-center justify-between px-5">
