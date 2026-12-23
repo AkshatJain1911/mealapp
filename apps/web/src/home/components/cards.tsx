@@ -134,14 +134,15 @@ export function RateCard({ dish, plate, rated, onRate }: { dish: string; plate: 
     { r: 'never', label: ht('rate.never'), dark: false },
   ];
   return (
-    <div className="rounded-[34px] bg-[#B8E0A8] pt-[26px] pr-5 pb-5 pl-[22px]">
+    // v4: yellow, so it doesn't read as the green money-saved card above it.
+    <div className="rounded-[34px] bg-[#F6E2A0] pt-[26px] pr-5 pb-5 pl-[22px]">
       <div className="flex items-center justify-between gap-[14px]">
         <h2 aria-live="polite" className="m-0 text-[30px] leading-[1.08] font-extrabold tracking-[-1.2px]">
           {rated ? ht('rate.done') : ht('rate.ask', { dish })}
         </h2>
         <Plate of={plate} size={84} />
       </div>
-      <p className="mt-[10px] mb-0 text-[15px] leading-[1.45] text-[#2B4030]">
+      <p className="mt-[10px] mb-0 text-[15px] leading-[1.45] text-[#4A421F]">
         {ht(rated === 'love' ? 'rate.text.love' : rated === 'ok' ? 'rate.text.ok' : rated === 'never' ? 'rate.text.never' : 'rate.text.ask')}
       </p>
       {!rated && (

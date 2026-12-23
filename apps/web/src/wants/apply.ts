@@ -155,6 +155,8 @@ function mealText(m: Meal): string {
   const b = baseName(baseOf(m));
   return cap([names.join(' and '), ...(b ? [low(b)] : []), ...(noOg ? ['no onion or garlic'] : [])].join(', '));
 }
+/** "Kadhi pakora, plus grilled paneer": the family's dish and one person's extra (design v4). */
+const plus = (dishId: string, addon: string) => `${nameOf(dishId)}, plus ${low(nameOf(addon))}`;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
@@ -223,13 +225,13 @@ export function wayRows(doc: AppDoc, wayKey: WayKey, who: Who, now: Now, vratDay
       let bad = false;
       for (const id of dishIdsOf(m)) {
         const e = way.me[id];
-        if (e && 'addon' in e && (!check || dishFits(check, e.addon))) rows.push({ ...base, id: `${base.id}:${id}`, kind: 'addon', toText: nameOf(e.addon), toDish: src.dish(e.addon) ?? null, addon: e.addon });
+        if (e && 'addon' in e && (!check || dishFits(check, e.addon))) rows.push({ ...base, id: `${base.id}:${id}`, kind: 'addon', toText: plus(id, e.addon), toDish: src.dish(e.addon) ?? null, addon: e.addon });
         else if (e && 'note' in e) rows.push({ ...base, id: `${base.id}:${id}`, kind: 'note', toText: e.note, toDish: src.dish(id) ?? null });
         else if (check && !dishFits(check, id)) bad = true;
       }
       const b = baseOf(m);
       if (check && b && !baseFits(check, b)) {
-        if (way.riceForRoti) rows.push({ ...base, id: `${base.id}:base`, kind: 'addon', toText: nameOf('rice-portion'), toDish: src.dish('rice-portion') ?? null, addon: 'rice-portion' });
+        if (way.riceForRoti) rows.push({ ...base, id: `${base.id}:base`, kind: 'addon', toText: plus(dishIdsOf(m)[0] ?? '', 'rice-portion'), toDish: src.dish('rice-portion') ?? null, addon: 'rice-portion' });
         else bad = true;
       }
       if (bad) rows.push({ ...base, id: `${base.id}:choice`, kind: 'choice', toText: base.fromText, toDish: base.fromDish });

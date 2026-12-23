@@ -230,7 +230,8 @@ const scenarios = {
     await page.getByRole('button', { name: 'Back to home' }).waitFor();
     check(path(page).startsWith('/plan') && !path(page).includes('setup'), `Your week URL ${path(page)}`);
     check(await visible(page.getByRole('heading', { name: 'Your week' })), 'title "Your week"');
-    check(!(await visible(page.getByRole('link', { name: /See groceries/ }))), 'no total or See groceries');
+    // v4: until the order is bought, Your week keeps the total and "See groceries" (weekplan-reference-v4: setup = !bought).
+    check(await visible(page.getByRole('link', { name: /See groceries/ })), 'total and See groceries until the order is bought (v4)');
     // Swap tomorrow's (Thursday's) lunch.
     await page.getByRole('button', { name: 'Thursday', exact: true }).click();
     await settle(page, 400);

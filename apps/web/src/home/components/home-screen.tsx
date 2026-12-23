@@ -615,7 +615,9 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     ? restTiles(stored, today, sunday ? null : night ? 'dinner' : cardSlot, sunday ? 'breakfast' : night ? 'night' : cardSlot ?? 'night', week)
       .map((t) => ({ key: t.slot, label: t.label, name: t.name, plate: plateOfView(t.view), faded: t.faded }))
     : [];
-  const doors = stored ? doorsText(stored, today, night, toBuy.length, needIds.length, order.status === 'bought') : null;
+  // "New items" only when every one comes from a change to the week; an item the app was missing isn't new.
+  const allNew = order.status === 'bought' && toBuy.every((i) => !order.missing.some((m) => m === i.id));
+  const doors = stored ? doorsText(stored, today, night, toBuy.length, needIds.length, allNew) : null;
 
   // ─── Want something specific? ───
   const wantOn: OnRow[] = [];

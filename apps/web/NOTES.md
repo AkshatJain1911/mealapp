@@ -213,6 +213,65 @@ One saved recipe per dish (`recipes/`). The Recipe button on Today's meal card a
 - Switching a recipe on after ordering doesn't raise "items needed" (saving does).
 - One recipe per dish: a thali's dal and sabzi are separate recipes, picked with the switch at the top.
 
+## Week changes and groceries (Dec 2026, stage 1)
+
+Ported from `design/weekplan-reference-v4.html` and `groceries-reference-v4.html`.
+
+- **Needed vs bought** (`groceries/needs.ts`, `week-need.ts`): one comparison for every screen. Before the main order it compares the plan with its **baseline** (what the plan needed when it first appeared, or when the main order went out): items added and taken out. After the main order, what's covered is what was bought, plus items ticked off as "have it" at the order (`home` packs), plus items in an order still waiting for an answer. **Spare** is bought minus needed, only up to the baseline, never counting a sent-but-unconfirmed order. Spare splits into what spoils and what keeps.
+- **Groceries**: a "New for your changes" group (#E3F1DA) on top after the main order; "You changed your week, so we took out X." before it.
+- **/plan**: a strip after a swap ("Added carrots and more potatoes."), and the black bar ("N new items to buy", "Order ₹X", fees included) once the main order is bought. It opens "For your new meals" (`plan/components/buy-sheet.tsx`): tick or untick, the cheapest app for these items, "Order N items on X", then "Open X to pay". The sheet stays on /plan and a toast confirms, as in v4.
+- **Orders** (`home/order.ts`): the main order and later ("extra") orders, each with its own history. A sent order is covered only until answered. "Not yet" puts its items back on to-buy. If a later order is cancelled or gets "Not yet", the main order stays bought. Its app saving counts only once it's confirmed.
+- **Home**: still one task card. Today's needs first; "N new items to buy" only after that.
+
+**Choices made without asking** (the safest option each time):
+- The black bar shows only once the main order is **bought**. While it waits for an answer, nothing on /plan offers a second order, so it can't overwrite the first.
+- Items unticked at the main order ("I have it") are recorded as at home, so they don't come back as new.
+- Items the app was missing from the main order are still to buy. Home's Groceries card says "N new items to get" only when every one comes from a change to the week, otherwise "N items to get".
+- The swap sheet's "Buy ₹X" uses seed estimates, not a live quote.
+
+## Money saved (stage 2)
+
+- `savings/config.ts` holds PLACEHOLDER ordering-in prices per dinner for a tier-1 city: ₹200 / ₹360 / ₹500 / ₹640 for 1–4 people, then +₹130 per extra person. They are low on purpose (decision 4). Every household counts as tier-1 until onboarding asks for a city.
+- A cooked dinner saves the ordering price minus the dinner's groceries. That cost uses seed prices per unit, including just-me portions. Only dinners count, and only when cooked (cooking mode's Done, the rating, or "Add ₹X" after dinner time). "We ate out" takes the saving back. A leftovers night never counts.
+- The cheapest app saves the difference against the next app. It counts once the main order is confirmed, and only for the main order. Later orders from the sheet carry no app saving.
+- Each saving is stored once, by key (`week|day:dinner`, `week|order:id`), so it can't be counted twice. Totals survive new weeks.
+- Home's green card counts up over 600 ms, or not at all with reduced motion. With no saving yet, it says what a first home dinner would save, never ₹0. The sheet's chart shows only the weeks since the first saving.
+
+## Want something specific? (stage 3)
+
+Ported from the `ask` page of `design/home-reference-v4.html`. Route `/want`, with a back arrow to home. `/want?food=fish` and `/want?way=protein` open a result directly; Home's chips use them.
+
+**Files**: `wants/placeholder.ts` (every new dish, price, diet swap and care note: PLACEHOLDER), `wants/apply.ts` (pure logic), `wants/view.ts` (screen text), `wants/components/` (WantScreen, WantCard), `i18n/want.ts`.
+
+- **Typing** is matched locally against English, Hindi and Hinglish words (`WORDS`). There is no AI call. A miss says "We don’t have anything for “X” yet…".
+- **A dish for everyone**: at lunch it replaces the sabzi and the **dal stays**. If lunch had only a dal, the dish goes next to it (a thali). At dinner it is the dinner, on its base. It is **never carried into dinner**: a dinner that ate the lunch sabzi keeps that sabzi, now cooked fresh, and it stays on the grocery list. So a veg household's fish touches only the meal it picked. Tested.
+- **Just me**: one adult portion with no batch floor, stored as an add-on (`week.addons`). It shows on Home's meal card, /plan, the grocery list ("fish curry for you") and the cook's message. One just-me pick per meal; a second replaces the first.
+- **Every Friday** is Friday dinner, this week if still to come, then each new week until turned off. Turning it off leaves this week's meal (Undo, or a swap, changes it).
+- **Ways of eating**: for everyone, each remaining meal it changes, whole (before → after), with the extra cost. Rows can be unticked. For one person, add-ons, plus notes that buy nothing ("Your dal tadka, made without onion or garlic", sent to the cook in Hindi).
+- **Rules that must hold** (no onion or garlic, no gluten, vrat) check **every** remaining meal. A meal that breaks the rule with no replacement is listed under "Needs your choice", linking to that day on /plan. It is never left in silently. Home's purple card shows "N meals need your choice" while the way is on. A dish whose recipe isn't known fails the check.
+- **Turn off** restores only the meals still exactly as the way left them, so the user's own swaps stay. The way's add-ons go.
+- **From now on** (and "Every {day}" for vrat) is kept in `ways` and put on each new week (`standing.apply`), along with the repeats.
+- The care notes, including the diabetes and gluten notes, are word for word from the request. Nothing about calories, weight or body goals.
+
+**Choices made without asking** (the safest option each time):
+- Vrat asks which day the household fasts. No day is preselected, and Apply waits for it (CLAUDE.md: fasting days are never hard-coded).
+- Gluten flags hing (often cut with wheat flour, as the care note says). So dal tadka, khichdi and kadhi land in "Needs your choice" for a gluten household rather than being called safe.
+- For no onion or garlic, kanda poha and uttapam have no version without them, so they need a choice.
+- The veg note shows only for a `veg` household. An `egg` household adding fish gets no note.
+- Just-me "lighter" and "diabetes-friendly" notes change the cook's message but not the groceries.
+- A paneer pick can go past the weekly paneer cap (one sitting). It's the user's explicit choice.
+- A standalone dish (paneer pulao, vrat meals) is offered for dinner only.
+- "When?" lists the next open meal, then the rest of this week's dinners, then Every Friday. Lunches after today aren't listed, to keep the sheet short.
+- A way with nothing to change this week can still be turned on, when it has choices or is "From now on". It then says it starts with next week's plan.
+- Only one way of eating is on at a time. Choosing another turns the first off.
+- A dish's "About ₹X extra to buy" is priced at its first possible meal, from seed estimates per unit.
+- The vrat rule is a whitelist of ingredients (`VRAT_OK`). "Rules differ from home to home" is shown with it.
+
+**Still to build**
+- **Allergies** belong in onboarding as a household setting (nuts, dairy, gluten, shellfish…) that filters every plan. They are not part of "Want something specific?". Not built.
+- Hindi for the just-me notes in the cook's message: the note itself is English (TODO(i18n)).
+- The cooking mode doesn't show a just-me dish's steps; the cook's message and the meal card name it.
+
 ## Data and storage
 
 There is no backend: everything lives in this browser, in **one store** shared by Today, Week and Groceries (`store/`).
@@ -221,7 +280,9 @@ There is no backend: everything lives in this browser, in **one store** shared b
 
 | Key | Where | Owner (file) | Holds |
 |---|---|---|---|
-| `mealapp.v2` | localStorage | `store/app-store.ts`, shape in `store/doc.ts` | `AppDoc` {v: 2, week, never, ratings, recipes} |
+| `mealapp.v2` | localStorage | `store/app-store.ts`, shape in `store/doc.ts` | `AppDoc` {v: 3, week, never, ratings, recipes, savings, repeats, ways} (the key name stayed when the document went to v3) |
+| `mealapp.v2.backup` | localStorage | `store/app-store.ts` | the saved text from before an upgrade; removed once the upgraded document has been written and read back correctly |
+| `mealapp.v2.unreadable` | localStorage | `store/app-store.ts` | saved text that couldn't be read, kept rather than overwritten |
 | `mealapp.first-run.v1` | localStorage | `first-run/storage.ts` | `{language, name, age?, completed}` |
 | `mealapp.onboarding.v1` | localStorage | `app/onboarding/draft-store.ts` | onboarding answers (not used by the plan yet) |
 | `mealapp.sunday.later` | localStorage | `home/components/home-screen.tsx` | the day "Remind me this evening" was tapped on Sunday |
@@ -231,9 +292,10 @@ There is no backend: everything lives in this browser, in **one store** shared b
 | `mealapp.plan.v1`, `mealapp.groceries.v1` | localStorage | `store/doc.ts` (`migrateV1`) | v1; read once, removed after a good migration |
 
 **`AppDoc`**
-- `week`: `WeekDoc` for the current IST week: `plan` (`PlanState` or null), grocery `picks` and `store`, `order` {status none / sent / bought, sent, bought packs, missing}, `cooked`, `started`, `out`, `asked`, `rated`, `soaked`, `need`, `tonight`, `setup` (the setup step: `plan` / `groceries` / `done`, or null; kept last so old saves keep their key order; a save without it reads as done with a plan, null without).
+- `week`: `WeekDoc` for the current IST week: `plan` (`PlanState` or null), grocery `picks` and `store`, `order` {status none / sent / bought, sent (kind main or extra, saving, baseline before, home packs), bought packs, missing, history, home}, `baseline`, `addons` (just me), `way` (the active way of eating and the exact meals it changed), `cooked`, `started`, `out`, `asked`, `rated`, `soaked`, `need`, `tonight`, `setup` (the setup step: `plan` / `groceries` / `done`, or null; kept last so old saves keep their key order; a save without it reads as done with a plan, null without).
 - `never`: dishes never to suggest (the same list /plan uses). `ratings`: "Loved it" / "It was okay", kept for the planner.
 - `recipes`: one `MyRecipe` per dish id {serves 1–12, ingredients, steps, on, saved_at}.
+- `savings`: one entry per saving, keyed so it counts once. `repeats`: "Every Friday" picks. `ways`: a way of eating kept "from now on".
 
 **How it works**
 - `useAppDoc()` (useSyncExternalStore) everywhere; `appStore.update(fn)` writes and notifies every screen in the tab (Next keeps hidden routes mounted) and other tabs (`storage` event).
@@ -241,6 +303,7 @@ There is no backend: everything lives in this browser, in **one store** shared b
 - A new week: if the last plan was last week, a fresh week is planned (never list applied); after a gap the plan is null and Today offers to plan from today. `never`, `ratings` and `recipes` carry over.
 - Storage missing or throwing: the document lives in memory for the visit and v1 is left alone.
 - **Migration**: on the first v2 load, a saved v1 week becomes THIS week (same choices, this week's dates). v2 is written, read back and validated, and only then are the v1 keys removed; if anything fails, v1 stays and the app carries on.
+- **v2 → v3** (Dec 2026): before upgrading, the saved v2 text is copied to `mealapp.v2.backup`. The v3 document is written, read back and checked, and only then is the backup removed. If a backup is there on load (an upgrade was interrupted), it is the source. Each week gets its baseline; savings, repeats and ways start empty. Tested with a document saved by the previous version (`groceries/needs.test.ts`).
 - The dev "Restart onboarding" on /plan clears everything, v1 included.
 
 ## First run: non-obvious decisions

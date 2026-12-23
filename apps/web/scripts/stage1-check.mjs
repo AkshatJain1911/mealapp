@@ -78,7 +78,8 @@ try {
   check(await page.getByRole('navigation', { name: 'Main' }).count() === 0, 'no bottom bar');
   check(await page.getByRole('heading', { name: 'Your week' }).isVisible(), 'a migrated plan counts as finished setup: "Your week"');
   check(await page.getByRole('button', { name: 'Back to home' }).isVisible(), 'back arrow to home');
-  check(await page.getByRole('link', { name: /See groceries/ }).count() === 0, 'no total bar after setup');
+  // v4: nothing is bought yet, so the total bar with "See groceries" stays (weekplan-reference-v4: setup = !bought).
+  check(await page.getByRole('link', { name: /See groceries/ }).count() === 1, 'total bar until the order is bought (v4)');
 
   // ─── Week fits at 390×844 ───
   await page.getByRole('button', { name: 'Week', exact: true }).click();
@@ -99,7 +100,8 @@ try {
   const toast = page.getByRole('status').filter({ hasText: 'Changed for lunch and dinner' });
   check(await toast.isVisible(), 'toast after swap');
   const toastBottom = await toast.locator('div').first().evaluate((el) => el.getBoundingClientRect().bottom);
-  check(Math.abs(toastBottom - (844 - 24)) <= 1, `toast sits 24 px above the bottom, where the bar was (${toastBottom})`);
+  // Above the total bar (96 px) and the "Groceries updated" strip when it shows: 106 or 166 px from the bottom.
+  check([106, 166].some((b) => Math.abs(toastBottom - (844 - b)) <= 1), `toast sits just above the total bar (${toastBottom})`);
   await page.screenshot({ path: join(out, 'plan-toast.png') });
 
   await page.getByRole('button', { name: 'Back to home' }).click();
