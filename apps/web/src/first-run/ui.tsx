@@ -2,7 +2,6 @@
 
 import { m } from 'framer-motion';
 import type { ReactNode, Ref } from 'react';
-import { displayFont } from './display-font';
 
 /** A screen: scrolling content above, the primary action pinned to the bottom (and above the keyboard). */
 export function Screen({ children, footer, as = 'section', onSubmit, delay = 0, scroll = true }: {
@@ -31,7 +30,7 @@ export function Screen({ children, footer, as = 'section', onSubmit, delay = 0, 
 
 export function Heading({ children, ref, className = '' }: { children: ReactNode; ref?: Ref<HTMLHeadingElement>; className?: string }) {
   return (
-    <h1 ref={ref} tabIndex={-1} className={`font-extrabold tracking-[-0.035em] text-ink focus:outline-none ${displayFont} ${className}`}>
+    <h1 ref={ref} tabIndex={-1} className={`font-semibold tracking-[-0.045em] text-ink focus:outline-none ${className}`}>
       {children}
     </h1>
   );
@@ -49,7 +48,7 @@ export function PrimaryButton({ children, disabled, type = 'button', onClick }: 
       disabled={disabled}
       onClick={onClick}
       whileTap={disabled ? undefined : { scale: 0.98 }}
-      className={`grid h-[60px] w-full place-items-center rounded-[22px] text-[18px] font-bold ${disabled ? 'glass text-ink/50' : 'brass'}`}
+      className={`grid h-[60px] w-full place-items-center rounded-full text-[17px] font-bold ${disabled ? 'glass text-ink/50' : 'bg-coriander text-coriander-ink'}`}
     >
       {children}
     </m.button>
@@ -85,7 +84,7 @@ export function BackButton({ label, onClick }: { label: string; onClick: () => v
       onClick={onClick}
       whileTap={{ scale: 0.94 }}
       aria-label={label}
-      className="grid size-11 place-items-center rounded-[16px] glass text-ink"
+      className="grid size-11 place-items-center rounded-full glass text-ink"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />

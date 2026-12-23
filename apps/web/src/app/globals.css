@@ -20,15 +20,13 @@
   --color-coral: #f58a6c;
   --color-coral-ink: #451507;
   /* Dark look. */
-  --color-saffron: #ffb740;
-  --color-on-brass: #2c0d14;
+  --color-coriander: #cdf56a;
+  --color-coriander-ink: #12180a;
 }
 
 /* Inter first; each Noto face only downloads when its script is on the page (unicode-range). */
 @theme inline {
   --font-sans: var(--font-inter), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil),
-    var(--font-noto-telugu), var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-inter), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil),
     var(--font-noto-telugu), var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
 }
 
@@ -70,16 +68,19 @@
 @layer components {
   /*
    * The dark look (intro first; other screens follow). Re-points the colour tokens, so every utility
-   * inside follows. `.day` puts the light ones back, for the pictures of light screens.
+   * inside follows. `.day` puts the light ones back, for the pictures of light screens. The page colour
+   * is baked into the plate photo's background: change both together.
    */
   .night {
-    --color-paper: #1a0710;
-    --color-card: rgb(255 236 214 / 0.1);
-    --color-ink: #fff1dc;
-    --color-muted: #d9b9ae;
+    --color-paper: #0b0b0a;
+    --color-card: rgb(255 255 255 / 0.1);
+    --color-ink: #fbfaf5;
+    --color-muted: #b9b8b1;
     color-scheme: dark;
     color: var(--color-ink);
     background: var(--color-paper);
+    font-family: var(--font-manrope), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil), var(--font-noto-telugu),
+      var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
   }
 
   .day {
@@ -91,29 +92,12 @@
     color: var(--color-ink);
   }
 
-  /* Glass: a dark tint so cream text stays readable over the plate, a sheen, and a lit top edge. */
+  /* Glass: a sheen from the top left and a lit top edge. */
   .glass {
-    background: linear-gradient(155deg, rgb(255 240 224 / 0.24), rgb(255 240 224 / 0.05) 48%, rgb(255 240 224 / 0.12)), rgb(46 13 25 / 0.5);
+    background: linear-gradient(150deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06) 50%, rgb(255 255 255 / 0.12));
     box-shadow:
-      inset 0 1px 0 rgb(255 246 232 / 0.42),
-      inset 0 0 0 1px rgb(255 240 224 / 0.14),
-      0 12px 26px -14px rgb(0 0 0 / 0.7);
-  }
-
-  /* Real blur, only for the tiles that lie over the plate. */
-  .glass-blur {
-    -webkit-backdrop-filter: blur(14px) saturate(1.5);
-    backdrop-filter: blur(14px) saturate(1.5);
-  }
-
-  /* Polished brass, for the one main action and for what is chosen. */
-  .brass {
-    background: linear-gradient(170deg, #ffe3a0, #ffbe4d 42%, #e8932a);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.75),
-      inset 0 -1px 0 rgb(120 60 0 / 0.35),
-      0 12px 30px -10px rgb(255 160 40 / 0.5);
-    color: var(--color-on-brass);
+      inset 0 1px 0 rgb(255 255 255 / 0.32),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1);
   }
 
   .night button:focus-visible {
@@ -172,9 +156,9 @@
       animation: step-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
-    /* The loose spices around the welcome plate; each sets its own duration. */
-    .welcome-drift {
-      animation: welcome-drift 7s ease-in-out infinite alternate;
+    /* The welcome plate never quite stops turning. */
+    .plate-turn {
+      animation: plate-turn 180s linear infinite;
     }
   }
 }
@@ -186,12 +170,9 @@
   }
 }
 
-@keyframes welcome-drift {
-  from {
-    transform: translateY(-4%) rotate(-5deg);
-  }
+@keyframes plate-turn {
   to {
-    transform: translateY(5%) rotate(6deg);
+    transform: rotate(360deg);
   }
 }
 

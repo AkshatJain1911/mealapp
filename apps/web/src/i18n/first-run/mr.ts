@@ -7,7 +7,6 @@ export const mr: FirstRunCatalogue = {
   continue: 'पुढे चला',
   'splash.skip': 'परिचय वगळा',
   'welcome.title': 'आज काय बनवायचं?',
-  'welcome.plate': 'पिठलं, भाकरी, ठेचा',
   'language.subtitle': 'तुम्ही ज्या भाषेत जेवणाचा विचार करता ती निवडा.',
   'name.title': 'तुमचं नाव काय?',
   'name.label': 'तुमचं नाव',

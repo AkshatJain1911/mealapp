@@ -29,7 +29,7 @@ export function NameScreen({ lang, name, age, onName, onAge, onContinue }: {
       footer={<PrimaryButton type="submit" disabled={!valid}><span lang={lang}>{ft(lang, 'continue')}</span></PrimaryButton>}
     >
       <Heading ref={heading} className="mt-3 text-[clamp(1.75rem,8.2vw,2rem)] leading-[1.08]">{ft(lang, 'name.title')}</Heading>
-      <div className="mt-6 glass rounded-[26px] px-5 pt-4 pb-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-saffron">
+      <div className="mt-6 glass rounded-[26px] px-5 pt-4 pb-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-coriander">
         <label htmlFor="first-run-name" className="block text-[13px] font-semibold text-muted">{ft(lang, 'name.label')}</label>
         <input
           id="first-run-name"
@@ -43,7 +43,7 @@ export function NameScreen({ lang, name, age, onName, onAge, onContinue }: {
           autoCorrect="off"
           spellCheck={false}
           enterKeyHint="done"
-          className="mt-1 w-full rounded-none border-b-2 border-ink/40 bg-transparent pb-1.5 text-[30px] font-extrabold tracking-[-0.02em] text-ink caret-saffron outline-none focus:border-saffron"
+          className="mt-1 w-full rounded-none border-b-2 border-ink/40 bg-transparent pb-1.5 text-[30px] font-semibold tracking-[-0.02em] text-ink caret-coriander outline-none focus:border-coriander"
         />
       </div>
       <fieldset className="mt-2.5 glass rounded-[26px] px-5 pt-4 pb-5">
@@ -60,7 +60,7 @@ export function NameScreen({ lang, name, age, onName, onAge, onContinue }: {
                 value={a}
                 checked={on}
                 onSelect={() => onAge(on ? undefined : a)}
-                className={`grid h-11 place-items-center rounded-[15px] text-[14px] font-bold ${on ? 'brass' : 'bg-card text-ink'}`}
+                className={`grid h-11 place-items-center rounded-[15px] text-[14px] font-bold ${on ? 'bg-ink text-paper' : 'bg-card text-ink'}`}
               >
                 {a.replace('-', '–')}
               </Choice>

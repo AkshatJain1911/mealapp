@@ -7,7 +7,6 @@ export const hi: FirstRunCatalogue = {
   continue: 'आगे बढ़ें',
   'splash.skip': 'इंट्रो छोड़ें',
   'welcome.title': 'आज क्या बनेगा?',
-  'welcome.plate': 'राजमा, चावल, फुलका',
   'language.subtitle': 'वह भाषा चुनें जिसमें आप खाने के बारे में सोचते हैं।',
   'name.title': 'आपका नाम क्या है?',
   'name.label': 'आपका नाम',

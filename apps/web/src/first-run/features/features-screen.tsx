@@ -92,7 +92,7 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
               {i === 0 ? (
                 <Heading ref={heading} className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1]">{ft(lang, s.title)}</Heading>
               ) : (
-                <p className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1] font-extrabold tracking-[-0.035em] font-display">{ft(lang, s.title)}</p>
+                <p className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1] font-semibold tracking-[-0.045em]">{ft(lang, s.title)}</p>
               )}
               <p className="mx-auto mt-2 max-w-[22rem] text-[14px] leading-snug text-muted">{ft(lang, s.body)}</p>
             </m.div>

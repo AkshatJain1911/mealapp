@@ -1,22 +1,21 @@
 'use client';
 
-import { AnimatePresence, LayoutGroup, LazyMotion, MotionConfig, domMax, m, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isSetupDone } from '@/app/onboarding/draft-store';
 import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
-import { ft, type LanguageCode } from '@/i18n/first-run';
-import { displayFontVar } from './display-font';
+import { ft } from '@/i18n/first-run';
 import { FeaturesScreen } from './features/features-screen';
 import { DEV } from '@/clock/clock';
-import { Glow } from './glow';
+import { introFontVar } from './intro-font';
 import { NameScreen } from './screens';
 import { EMPTY_PROFILE, loadProfile, saveProfile, type AgeRange, type FirstRunProfile } from './storage';
 import { Thali, type BowlFill } from './thali';
 import { BackButton } from './ui';
 import { useVisualViewportVars } from './use-visual-viewport';
-import { PLATES } from './welcome/plates';
+import { PlatePhoto } from './welcome/plate-photo';
 import { WelcomeScreen } from './welcome/welcome-screen';
 
 type Phase = 'boot' | 'splash' | 'language' | 'features' | 'name' | 'home';
@@ -24,13 +23,10 @@ type Phase = 'boot' | 'splash' | 'language' | 'features' | 'name' | 'home';
 // Splash timeline (ms). The full build runs once; returning users get the assembled logo, briefly.
 const SPLASH_FULL_MS = 2800;
 const SPLASH_QUICK_MS = 300;
-const WORDMARK_AT = 1.25;
-const TAGLINE_AT = 1.5;
-const MOVE = { duration: 0.7, ease: [0.65, 0, 0.3, 1] } as const; // splash logo → header, one continuous move
-const SPLASH_LOGO = 156;
+const WORDMARK_AT = 0.5;
+const TAGLINE_AT = 0.75;
 const HEADER_LOGO = 42;
 
-const ALL: BowlFill = [true, true, true];
 const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 
 /**
@@ -69,11 +65,12 @@ const replaying = () => DEV && new URLSearchParams(window.location.search).has('
 
 function Flow() {
   const router = useRouter();
-  const reduce = useReducedMotion() ?? false;
   const [phase, setPhase] = useState<Phase>('boot');
   const [quick, setQuick] = useState(false);
   const [profile, setProfile] = useState<FirstRunProfile>(EMPTY_PROFILE);
   const [filled, setFilled] = useState(0);
+  const [turn, setTurn] = useState(0);
+  const turnPlate = useCallback((by: 1 | -1) => setTurn((n) => n + by), []);
   const timers = useRef<number[]>([]);
   useVisualViewportVars();
 
@@ -121,14 +118,12 @@ function Flow() {
   // Browser chrome follows the screen: dark for the intro, light again on leaving it.
   useEffect(() => {
     const chrome = (c: string) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
-    chrome(phase === 'home' ? '#efede7' : '#1a0710');
+    chrome(phase === 'home' ? '#efede7' : '#0b0b0a');
     return () => chrome('#efede7');
   }, [phase]);
 
   const update = (patch: Partial<FirstRunProfile>) => setProfile((p) => ({ ...p, ...patch }));
   const lang = profile.language;
-  // The language whose meal the welcome screen is showing: its colour lights the page.
-  const [shown, setShown] = useState<LanguageCode>(lang);
   const onSplash = phase === 'boot' || phase === 'splash';
 
   const continueFromLanguage = () => {
@@ -154,27 +149,28 @@ function Flow() {
     }
   };
 
+  // Returning users see the name in place at once.
+  const rise = (at: number) =>
+    quick ? { initial: false as const } : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { delay: at, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] as const } };
+
   return (
-    <div lang={lang} className={`night ${displayFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div lang={lang} className={`night ${introFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden">
-        <Glow color={PLATES[phase === 'language' ? shown : lang].glow} />
-        <LayoutGroup>
-          {/* The welcome screen fills the page and has the plate itself; it shrinks into the header after. */}
+        <PlatePhoto stage={onSplash ? 'splash' : phase === 'language' ? 'welcome' : 'gone'} turn={turn} quick={quick} />
           {!onSplash && phase !== 'language' && (
             <header className="relative z-30 flex h-[68px] shrink-0 items-center justify-between px-5">
               <m.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }}>
                 <BackButton label={ft(lang, 'back')} onClick={() => setPhase(phase === 'name' ? 'features' : 'language')} />
               </m.div>
               <m.div
-                layoutId={reduce ? undefined : 'thali'}
-                transition={MOVE}
-                initial={reduce ? { opacity: 0 } : false}
-                animate={{ opacity: 1 }}
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
                 className="size-[42px]"
                 role="img"
                 aria-label={ft(lang, 'progress.label', { n: filled })}
               >
-                <Thali size={HEADER_LOGO} filled={fillOf(filled)} initialFilled={ALL} />
+                <Thali size={HEADER_LOGO} filled={fillOf(filled)} />
               </m.div>
             </header>
           )}
@@ -182,7 +178,7 @@ function Flow() {
           <AnimatePresence>
             {phase === 'language' && (
               <m.div key="language" className="absolute inset-0 z-10" exit={{ opacity: 0, transition: { duration: 0.22 } }}>
-                <WelcomeScreen lang={lang} onPick={(language) => update({ language })} onShow={setShown} onContinue={continueFromLanguage} move={MOVE} />
+                <WelcomeScreen lang={lang} onPick={(language) => update({ language })} onTurn={turnPlate} onContinue={continueFromLanguage} />
               </m.div>
             )}
           </AnimatePresence>
@@ -207,60 +203,25 @@ function Flow() {
             </AnimatePresence>
           </main>
 
-          {/* The wordmark, on the same dark page: it fades while the logo grows into the plate. */}
+          {/* The name over the thali photo, which then grows into the welcome screen. */}
           <AnimatePresence>
             {onSplash && (
               <m.div
                 key="splash"
-                className="absolute inset-0 z-20 flex flex-col items-center justify-center"
-                // Quick, or the plate growing underneath shows through it as a ghost.
-                exit={{ opacity: 0, transition: { duration: quick ? 0.35 : 0.14 } }}
+                className="absolute inset-0 z-20 flex flex-col items-center justify-end pb-[14vh]"
+                exit={{ opacity: 0, transition: { duration: 0.3 } }}
                 onClick={leaveSplash}
               >
-                <SplashStack quick={quick} visible={phase === 'splash'}>
-                  <div style={{ width: SPLASH_LOGO, height: SPLASH_LOGO }} />
-                </SplashStack>
-                <button type="button" onClick={leaveSplash} className="sr-only focus:not-sr-only focus:absolute focus:bottom-6 focus:rounded-full focus:bg-card focus:px-5 focus:py-3 focus:text-[14px] focus:font-semibold">
+                <m.p {...rise(WORDMARK_AT)} className="text-[54px] leading-none font-semibold tracking-[-0.06em]">{t('app.name')}</m.p>
+                {/* TODO(i18n): the tagline is Hinglish in every language for now. */}
+                <m.p {...rise(TAGLINE_AT)} className="mt-3 text-[15px] font-medium text-muted">{ft('en', 'splash.tagline')}</m.p>
+                <button type="button" onClick={leaveSplash} className="sr-only focus:not-sr-only focus:absolute focus:bottom-6 focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-[14px] focus:font-semibold focus:text-paper">
                   {ft(lang, 'splash.skip')}
                 </button>
               </m.div>
             )}
           </AnimatePresence>
-
-          {/* The splash logo, in its own layer, so its hand-off to the header is a shared layout move. */}
-          {phase === 'splash' && (
-            <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center">
-              <SplashStack quick={quick} visible={false}>
-                <m.div layoutId={reduce ? undefined : 'thali'} transition={MOVE} style={{ width: SPLASH_LOGO, height: SPLASH_LOGO }}>
-                  <Thali size={SPLASH_LOGO} filled={ALL} assemble={!quick} label={t('app.name')} />
-                </m.div>
-              </SplashStack>
-            </div>
-          )}
-        </LayoutGroup>
       </div>
-    </div>
-  );
-}
-
-/**
- * The splash column: logo slot, wordmark, tagline. Drawn twice with identical layout: once on the page
- * (text visible, empty logo slot) and once on top (logo only, text invisible), so the logo lines up.
- */
-function SplashStack({ quick, visible, children }: { quick: boolean; visible: boolean; children: React.ReactNode }) {
-  const rise = (at: number) =>
-    quick ? { initial: false as const } : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { delay: at, duration: 0.45, ease: [0.2, 0.8, 0.2, 1] as const } };
-  return (
-    <div className="flex flex-col items-center">
-      {children}
-      {/* Only the text is hidden in the logo layer's copy; `invisible` on the wrapper would hide the logo too. */}
-      <m.p {...rise(WORDMARK_AT)} aria-hidden={visible ? undefined : true} className={`mt-7 text-[50px] leading-none font-extrabold font-display tracking-[-0.045em] text-ink ${visible ? '' : 'invisible'}`}>
-        {t('app.name')}
-      </m.p>
-      <m.p {...rise(TAGLINE_AT)} aria-hidden={visible ? undefined : true} className={`mt-3 text-[15px] font-medium text-saffron ${visible ? '' : 'invisible'}`}>
-        {/* TODO(i18n): the tagline is Hinglish in every language for now. */}
-        {ft('en', 'splash.tagline')}
-      </m.p>
     </div>
   );
 }

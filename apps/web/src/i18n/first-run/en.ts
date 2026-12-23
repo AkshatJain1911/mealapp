@@ -5,7 +5,6 @@ export const en = {
   'splash.tagline': 'Aaj kya banega? Sorted.',
   'splash.skip': 'Skip intro',
   'welcome.title': 'What’s cooking today?',
-  'welcome.plate': 'A bit of everything',
   'language.subtitle': 'Pick the language you think about food in.',
   'name.title': 'What’s your name?',
   'name.label': 'Your name',
