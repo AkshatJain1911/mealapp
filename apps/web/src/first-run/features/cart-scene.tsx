@@ -2,152 +2,166 @@
 
 import { m } from 'framer-motion';
 import Image from 'next/image';
-import { formatPaise } from '@/i18n';
 import { ft, type LanguageCode } from '@/i18n/first-run';
-import { BasketFront } from '@/groceries/components/basket';
 import { GROCERY_PHOTOS } from '@/groceries/grocery-photos';
 import palakPaneer from '@/photos/palak-paneer.webp';
 import { Count } from './count';
 
+/** The scene is 350 wide (features-screen.tsx). The dish on top, the cart under it, the order at the bottom. */
+const PLATE = 148;
+const DISH = { x: 175, y: PLATE / 2 };
+const CART = { x: 47, y: 204, w: 256, h: 146 };
+const ITEM = 38;
+
 /**
- * What tonight's dish needs, at example prices in rupees. Three are chosen, one after the other; the
- * onions are at home already, so they stay out. `lie`: where it lands in the basket.
+ * What palak paneer needs. `x`, `y`: its place in the cart, in the cart's own coordinates (centre of
+ * the photo); `out`: how far to the side it bursts from the plate. The bottom row falls first.
  */
 const NEEDS = [
-  { id: 'spinach', name: 'scene.item.palak', price: 30, pick: 2.5, lie: { x: 98, r: -9 } },
-  { id: 'paneer', name: 'scene.item.paneer', price: 96, pick: 3.2, lie: { x: 175, r: 5 } },
-  { id: 'tomato', name: 'scene.item.tomato', price: 28, pick: 3.9, lie: { x: 252, r: -5 } },
-  { id: 'onion', name: 'scene.item.onion', price: null, pick: null, lie: null },
+  { id: 'spinach', x: 84, y: 79, r: -8, out: -120 },
+  { id: 'tomato', x: 121, y: 78, r: 6, out: -40 },
+  { id: 'onion', x: 158, y: 80, r: -5, out: 50 },
+  { id: 'paneer', x: 194, y: 77, r: 9, out: 126 },
+  { id: 'garlic', x: 71, y: 41, r: 7, out: -96 },
+  { id: 'green-chilli', x: 106, y: 34, r: -10, out: -66 },
+  { id: 'spinach', x: 141, y: 38, r: 5, out: 16 },
+  { id: 'paneer', x: 176, y: 32, r: -7, out: 84 },
+  { id: 'ginger', x: 210, y: 40, r: 8, out: 112 },
 ] as const;
-const PICKED = NEEDS.filter((n) => n.price !== null);
-const TOTAL = PICKED.reduce((sum, n) => sum + n.price, 0);
+const COUNT = new Set(NEEDS.map((n) => n.id)).size;
+/** An example, in rupees. */
+const TOTAL = 286;
 
-/** Seconds: the ingredients come out of the dish, the order button lights up, a tap presses it. */
-const OUT = 1.1;
-const READY = 4.75;
-const TAP = 5.6;
+/** Seconds: the finger taps the dish, the ingredients fall, the order button lights up and is tapped. */
+const TAP = 1.35;
+const FALL = TAP + 0.3;
+const GAP = 0.13;
+const DROP = 0.85;
+const FULL = FALL + GAP * (NEEDS.length - 1) + DROP;
+const BUY = FULL + 1.05;
 
-const CARD_H = 96;
-const PLATE = { x: 51, y: 48 };
-const TILE = 62;
-const TILE_Y = 118;
-const RIM_TOP = 276;
-const tileX = (i: number) => 43.75 + i * 87.5;
-
-const Photo = ({ id }: { id: string }) => (
-  // eslint-disable-next-line @next/next/no-img-element -- already the size it is shown at
-  <img src={GROCERY_PHOTOS[id]!.src} alt="" width={TILE} height={TILE} draggable={false} className="block" style={{ width: TILE, height: TILE, borderRadius: 22, boxShadow: '0 0 0 2px var(--color-paper)' }} />
-);
-
-/** A meal is planned, what it needs comes out of it, you choose, and Instamart brings it. */
+/** Tap a dish; what it needs falls into the cart; buy it on Instamart. */
 export function CartScene({ lang, still }: { lang: LanguageCode; still: boolean }) {
   return (
     <>
-      {/* 1. The planned meal. */}
-      <m.div
-        className="absolute inset-x-0 top-0 flex items-center gap-[14px] rounded-[32px] bg-[#222220] pr-4 pl-[10px] text-left"
-        style={{ height: CARD_H }}
-        initial={still ? false : { y: -36, opacity: 0, scale: 0.94 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        transition={{ delay: 0.15, type: 'spring', stiffness: 260, damping: 20 }}
-      >
-        <m.div className="size-[82px] shrink-0" initial={false} animate={still ? {} : { scale: [1, 0.9, 1.08, 1] }} transition={{ delay: OUT - 0.15, duration: 0.5 }}>
-          <Image src={palakPaneer} alt="" sizes="96px" className="size-full" draggable={false} loading="eager" />
+      {/* The dish. */}
+      <m.div className="absolute top-0" style={{ left: DISH.x - PLATE / 2, width: PLATE, height: PLATE }} initial={still ? false : { scale: 0.5, opacity: 0, rotate: -40 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ delay: 0.1, type: 'spring', stiffness: 170, damping: 17 }}>
+        {!still && [0, 0.16].map((d) => (
+          <m.span key={d} className="absolute inset-0 rounded-full border-2 border-coriander" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: [0, 0.8, 0], scale: [0.95, 1.05, 1.45] }} transition={{ delay: TAP + 0.12 + d, duration: 0.7, times: [0, 0.15, 1], ease: 'easeOut' }} />
+        ))}
+        <m.div className="size-full" initial={false} animate={still ? {} : { scale: [1, 0.88, 1.07, 1] }} transition={{ delay: TAP, duration: 0.5, times: [0, 0.35, 0.7, 1] }}>
+          <Image src={palakPaneer} alt="" sizes="200px" className="size-full drop-shadow-[0_14px_22px_rgb(0_0_0/0.6)]" draggable={false} loading="eager" />
         </m.div>
-        <div lang={lang} className="min-w-0 flex-1">
-          <div className="text-[13px] font-medium text-muted">{ft(lang, 'scene.tonight')}</div>
-          <div className="mt-[2px] text-[22px] leading-[1.15] font-bold tracking-[-0.03em]">{ft(lang, 'scene.dish.4')}</div>
-        </div>
+      </m.div>
+      <m.div lang={lang} className="absolute inset-x-0 top-[156px] text-center text-[20px] leading-[24px] font-bold tracking-[-0.03em]" initial={still ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.3 }}>
+        {ft(lang, 'scene.dish.4')}
       </m.div>
 
-      {/* 2. What it needs, out of the plate. */}
-      {NEEDS.map((n, i) => {
-        const x = tileX(i);
-        return (
-          <div key={n.id} className="absolute w-[84px] text-center" style={{ left: x - 42, top: TILE_Y }}>
-            <m.div
-              className="relative mx-auto"
-              style={{ width: TILE, height: TILE }}
-              initial={still ? false : { x: PLATE.x - x, y: PLATE.y - TILE_Y - TILE / 2, scale: 0.2, opacity: 0 }}
-              animate={{ x: 0, y: 0, scale: 1, opacity: 1 }}
-              transition={{ delay: OUT + i * 0.11, type: 'spring', stiffness: 210, damping: 19, opacity: { delay: OUT + i * 0.11, duration: 0.1 } }}
-            >
-              <m.div initial={still ? false : { opacity: 1 }} animate={{ opacity: n.pick === null ? 0.35 : 1 }} transition={{ delay: READY - 0.5, duration: 0.3 }}>
-                <Photo id={n.id} />
+      {/* The cart rolls in, and dips as things land in it. */}
+      <m.div className="absolute" style={{ left: CART.x, top: CART.y, width: CART.w, height: CART.h }} initial={still ? false : { x: -330 }} animate={{ x: 0 }} transition={{ delay: 0.35, duration: 0.85, ease: [0.2, 0.8, 0.3, 1] }}>
+        <m.div className="size-full" initial={false} animate={still ? {} : { y: [0, 0, 4, 1, 4, 1, 4, 0] }} transition={{ delay: FALL + DROP - 0.1, duration: GAP * NEEDS.length + 0.25, ease: 'easeInOut' }}>
+          <CartBack />
+          {NEEDS.map((n, i) => {
+            const from = { x: DISH.x - CART.x, y: DISH.y - CART.y };
+            return (
+              <m.div
+                key={i}
+                className="absolute"
+                style={{ left: -ITEM / 2, top: -ITEM / 2 }}
+                initial={still ? false : { x: from.x, y: from.y, scale: 0.2, opacity: 0 }}
+                // Out of the plate and up, then down into the cart, with a small bounce.
+                animate={{ x: [from.x, from.x + n.out, n.x, n.x, n.x], y: [from.y, from.y - 34, n.y, n.y - 7, n.y], scale: [0.2, 1.15, 1, 1, 1], rotate: [0, n.out / 3, n.r, n.r, n.r], opacity: 1 }}
+                transition={{ delay: FALL + i * GAP, duration: DROP, times: [0, 0.36, 0.8, 0.9, 1], ease: ['easeOut', 'easeIn', 'easeOut', 'easeIn'], opacity: { delay: FALL + i * GAP, duration: 0.05 } }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- already the size it is shown at */}
+                <img src={GROCERY_PHOTOS[n.id]!.src} alt="" width={ITEM} height={ITEM} draggable={false} className="block rounded-[13px] shadow-[0_0_0_1.5px_var(--color-paper)]" style={{ width: ITEM, height: ITEM }} />
               </m.div>
-              {n.pick !== null && (
-                <m.span className="absolute -right-[7px] -bottom-[5px] grid size-[26px] place-items-center rounded-full bg-ink ring-[3px] ring-paper" initial={still ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ delay: n.pick, type: 'spring', stiffness: 520, damping: 20 }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                    <path d="M4 12.5 9.5 18 20 6.5" stroke="var(--color-paper)" strokeWidth="3.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </m.span>
-              )}
-              {n.pick !== null && !still && <Touch at={n.pick - 0.28} />}
-            </m.div>
-            <m.div initial={still ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: OUT + 0.45 + i * 0.11, duration: 0.25 }}>
-              <div lang={lang} className={`mt-[9px] truncate leading-[17px] font-bold ${lang === 'ta' ? 'text-[11px]' : 'text-[13px]'}`}>{ft(lang, n.name)}</div>
-              <div lang={lang} className="truncate text-[12px] leading-[16px] text-muted tabular-nums">{n.price === null ? ft(lang, 'scene.have') : formatPaise(n.price * 100)}</div>
-            </m.div>
-          </div>
-        );
-      })}
+            );
+          })}
+          <CartFront still={still} />
+          <m.span className="absolute top-[14px] -right-[10px] grid h-[30px] min-w-[30px] place-items-center rounded-full bg-coriander px-2 text-[15px] font-extrabold tabular-nums text-coriander-ink ring-4 ring-paper" initial={still ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ delay: FULL, type: 'spring', stiffness: 480, damping: 18 }}>
+            {COUNT}
+          </m.span>
+        </m.div>
+      </m.div>
 
-      {/* 3. The chosen ones, thrown in the basket. */}
-      {PICKED.map((n) => {
-        const i = NEEDS.indexOf(n);
-        const from = { x: tileX(i) - TILE / 2, y: TILE_Y };
-        const to = { x: n.lie.x - TILE / 2, y: RIM_TOP - 42 };
-        return (
-          <m.div
-            key={n.id}
-            className="absolute top-0 left-0"
-            initial={still ? false : { x: from.x, y: from.y, opacity: 0 }}
-            animate={{ x: [from.x, (from.x + to.x) / 2, to.x], y: [from.y, from.y - 46, to.y], rotate: [0, -14, n.lie.r], scale: [1, 1.12, 1], opacity: 1 }}
-            transition={{ delay: n.pick + 0.08, duration: 0.6, times: [0, 0.38, 1], ease: ['easeOut', 'easeIn'], opacity: { delay: n.pick + 0.08, duration: 0.01 } }}
-          >
-            <Photo id={n.id} />
-          </m.div>
-        );
-      })}
-
-      {/* 4. Bought on Instamart. */}
-      <div className="absolute inset-x-0 bottom-0" style={{ top: RIM_TOP }}>
-        <BasketFront
-          label={
-            <m.span lang={lang} initial={still ? false : { opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: READY - 0.2, duration: 0.25 }}>
-              {ft(lang, 'scene.items', { n: PICKED.length })}
-            </m.span>
-          }
-        />
-        <div className="absolute inset-x-0 top-[50px] flex items-center justify-between gap-2 rounded-[34px] bg-bar py-[8px] pr-[8px] pl-[20px] text-left">
-          <div className="min-w-0">
-            <div className="text-[22px] leading-[1.15] font-extrabold tracking-[-0.03em]"><Count to={TOTAL} delay={PICKED[0]!.pick + 0.6} duration={PICKED[2]!.pick - PICKED[0]!.pick + 0.2} still={still} /></div>
-            <div lang={lang} className="mt-[2px] text-[12px] leading-[14px] text-muted">{ft(lang, 'scene.example')}</div>
-          </div>
-          <m.div
-            lang={lang}
-            className="relative grid h-[54px] shrink-0 place-items-center rounded-full bg-[#FF6A2B] px-[18px] text-[15px] font-extrabold tracking-[-0.02em] whitespace-nowrap text-[#14140F]"
-            initial={still ? false : { scale: 0.7, opacity: 0 }}
-            animate={still ? { scale: 1, opacity: 1 } : { scale: [0.7, 1.05, 1, 1, 0.93, 1], opacity: [0, 1, 1, 1, 1, 1] }}
-            transition={{ delay: READY, duration: TAP - READY + 0.4, times: [0, 0.2, 0.3, 0.64, 0.76, 1] }}
-          >
-            {ft(lang, 'scene.buy')}
-            {!still && <Touch at={TAP - 0.12} />}
-          </m.div>
+      {/* Bought on Instamart. */}
+      <m.div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 rounded-[32px] bg-bar py-[7px] pr-[7px] pl-[20px] text-left" initial={still ? false : { opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.35 }}>
+        <div className="min-w-0">
+          <div className="text-[21px] leading-[1.15] font-extrabold tracking-[-0.03em]"><Count to={TOTAL} delay={FALL + DROP * 0.8} duration={GAP * NEEDS.length} still={still} /></div>
+          <div lang={lang} className="mt-px text-[12px] leading-[14px] text-muted">{ft(lang, 'scene.example')}</div>
         </div>
-      </div>
+        <m.div
+          lang={lang}
+          className="relative grid h-[50px] shrink-0 place-items-center rounded-full bg-[#FF6A2B] px-[18px] text-[15px] font-extrabold tracking-[-0.02em] whitespace-nowrap text-[#14140F]"
+          initial={still ? false : { opacity: 0.3 }}
+          animate={still ? { opacity: 1 } : { opacity: [0.3, 1, 1, 1, 1], scale: [1, 1.05, 1, 0.93, 1] }}
+          transition={{ delay: FULL + 0.1, duration: BUY - FULL + 0.3, times: [0, 0.2, 0.62, 0.78, 1] }}
+        >
+          {ft(lang, 'scene.buy')}
+          {!still && <Touch at={BUY - 0.25} />}
+        </m.div>
+      </m.div>
+
+      {!still && (
+        <div className="absolute" style={{ left: DISH.x + 18, top: DISH.y + 22 }}>
+          <Touch at={TAP - 0.28} big />
+        </div>
+      )}
     </>
   );
 }
 
 /** A fingertip pressing and letting go, so it reads as something you do. */
-function Touch({ at }: { at: number }) {
+function Touch({ at, big }: { at: number; big?: boolean }) {
+  const size = big ? 58 : 42;
   return (
     <m.span
-      className="absolute top-1/2 left-1/2 -mt-[22px] -ml-[22px] size-[44px] rounded-full border-2 border-white bg-white/45"
-      initial={{ opacity: 0, scale: 1.5 }}
-      animate={{ opacity: [0, 1, 1, 0], scale: [1.5, 0.85, 0.85, 1.5] }}
-      transition={{ delay: at, duration: 0.55, times: [0, 0.35, 0.55, 1] }}
+      className="absolute top-1/2 left-1/2 rounded-full border-2 border-white bg-white/45 shadow-[0_4px_14px_rgb(0_0_0/0.4)]"
+      style={{ width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2 }}
+      initial={{ opacity: 0, scale: 1.6 }}
+      animate={{ opacity: [0, 1, 1, 0], scale: [1.6, 0.85, 0.85, 1.5] }}
+      transition={{ delay: at, duration: 0.7, times: [0, 0.4, 0.6, 1] }}
     />
+  );
+}
+
+const STEEL = '#D8D7CF';
+const svg = { viewBox: `0 0 ${CART.w} ${CART.h}`, width: CART.w, height: CART.h, fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round', className: 'absolute inset-0 overflow-visible' } as const;
+
+/** The far side of the cart, behind the food. */
+function CartBack() {
+  return (
+    <svg {...svg} aria-hidden="true">
+      <path d="M50 30H234L213 104H68Z" fill="#1C1C19" />
+      <path d="M58 42H228M80 32 90 102M112 32 118 102M144 32V102M176 32 170 102M208 32 198 102" stroke={STEEL} strokeOpacity="0.22" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** The near side: handle, rim, wires, the frame under it and the wheels. */
+function CartFront({ still }: { still: boolean }) {
+  return (
+    <svg {...svg} aria-hidden="true">
+      <ellipse cx="142" cy="145" rx="92" ry="4" fill="#000" fillOpacity="0.55" />
+      {/* Frame: from the handle, down the back, along the floor. */}
+      <path d="M22 10H30Q36 10 38 16L66 104 58 118Q55 124 62 124H212" stroke={STEEL} strokeWidth="5" />
+      <path d="M206 104 212 124" stroke={STEEL} strokeWidth="4" />
+      {/* Wires. */}
+      <path d="M53 47H229M58 66H223M63 85H218" stroke={STEEL} strokeOpacity="0.8" strokeWidth="1.8" />
+      <path d="M66 30 79 104M89 30 98 104M112 30 117 104M135 30 136 104M158 30 155 104M181 30 174 104M204 30 193 104" stroke={STEEL} strokeOpacity="0.8" strokeWidth="1.8" />
+      <path d="M234 30 213 104H66" stroke={STEEL} strokeWidth="4.5" />
+      {/* Rim and grip, in the app's green. */}
+      <path d="M43 30H236" stroke="#CDF56A" strokeWidth="8" />
+      <path d="M6 10H26" stroke="#CDF56A" strokeWidth="11" />
+      {[78, 198].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy="133" r="11" fill="#14140F" stroke={STEEL} strokeWidth="4" />
+          <m.g initial={still ? false : { rotate: -620 }} animate={{ rotate: 0 }} transition={{ delay: 0.35, duration: 0.85, ease: [0.2, 0.8, 0.3, 1] }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+            <path d={`M${x - 6} 133H${x + 6}M${x} 127V139`} stroke={STEEL} strokeWidth="2" />
+          </m.g>
+        </g>
+      ))}
+    </svg>
   );
 }
