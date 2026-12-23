@@ -109,10 +109,6 @@ export interface CardModel {
   total: number | null;
   tag: string;
   cheap: boolean;
-  bg: string;
-  fg: string;
-  tagBg: string;
-  tagFg: string;
   pad: string;
 }
 
@@ -236,12 +232,8 @@ export function screenModel(args: {
     else if (x.missing.length > bestSum.missing.length) tag = gt('tag.missing', { n: x.missing.length });
     else if (x.total === bestSum.total) tag = gt('tag.same');
     else tag = gt('tag.more', { amount: rs(x.total - bestSum.total) });
-    const error = st === 'error';
     return {
       id: t.id, name: t.name, on, status: st, total: x ? x.total : null, tag, cheap,
-      bg: on ? '#14140F' : '#FFFFFF', fg: on ? '#EFEDE7' : '#14140F',
-      tagBg: cheap ? '#B8E0A8' : 'transparent',
-      tagFg: cheap ? '#14140F' : error ? (on ? '#F5A48A' : '#9C3A1C') : on ? '#BDBBB0' : '#5A5A50',
       pad: cheap ? '2px 8px' : '2px 0',
     };
   });

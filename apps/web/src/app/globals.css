@@ -109,6 +109,7 @@
     --color-bubble: #1d3b2a;
     --color-on-ink: #5a5a50;
     --color-ink-button: #14140f;
+    --tile: rgb(255 255 255 / 0.1);
     color-scheme: dark;
     color: var(--color-ink);
     background: var(--color-paper);
@@ -125,6 +126,7 @@
     --color-soft: #3f3f36;
     --color-note: #f6e2a0;
     --color-note-ink: #14140f;
+    --tile: #efede7;
     color: var(--color-ink);
   }
 
@@ -397,6 +399,23 @@
     animation: gr-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }
 
+  /* The store cards stay put while the list slides under them. */
+  .store-bar {
+    background: linear-gradient(var(--color-paper) 88%, transparent);
+  }
+
+  /* An item dropping into the cart as the store confirms it. */
+  .cart-item {
+    opacity: 0.18;
+    transform: scale(0.82);
+    transition: opacity 180ms, transform 320ms cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+
+  .cart-item-in {
+    opacity: 1;
+    transform: none;
+  }
+
   /* Ticks, greying and card changes. */
   .gr-t {
     transition: background-color 180ms, color 180ms, opacity 180ms, border-color 180ms;
@@ -421,6 +440,7 @@
     }
 
     .gr-t,
+    .cart-item,
     .gr-bar {
       transition: none;
     }

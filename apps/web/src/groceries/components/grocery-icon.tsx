@@ -106,7 +106,7 @@ export function GroceryIcon({ icon, size, radius, tint, className, style }: {
       viewBox="0 0 48 48"
       aria-hidden="true"
       className={`block shrink-0 ${className ?? ''}`}
-      style={{ borderRadius: radius, background: tint, ...style }}
+      style={{ borderRadius: radius, background: `var(--tile, ${tint})`, ...style }}
     >
       {ICONS[icon].map(draw)}
     </svg>
