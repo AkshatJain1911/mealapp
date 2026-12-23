@@ -77,7 +77,7 @@ export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
               {LANGUAGES.map((l) => (
                 <label
                   key={l.code}
-                  className="relative grid h-11 cursor-pointer place-items-center rounded-full bg-card text-[14px] font-bold text-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                  className="relative grid h-11 cursor-pointer place-items-center rounded-full bg-card text-[14px] font-bold text-ink has-checked:bg-cta has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                 >
                   <input
                     type="radio"

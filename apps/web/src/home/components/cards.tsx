@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { ht } from '@/i18n/home';
 import { notePush } from '@/nav/nav';
 import { GROCERY_PHOTOS } from '@/groceries/grocery-photos';
-import { glowOf, type PlateOf } from '../plate';
+import type { PlateOf } from '../plate';
 import { Plate } from './plate';
 
 /** A task button: a link (opened on top of home, with a back arrow to it) or an action. */
@@ -26,22 +26,22 @@ export interface TaskModel {
 
 const pillBtn = 'flex h-[46px] items-center rounded-[23px] border-0 text-[15px] font-bold no-underline';
 
-function TaskBtn({ b, yes }: { b: TaskButton; yes: boolean }) {
-  const cls = `${pillBtn} ${yes ? 'bg-ink px-5 text-paper' : 'bg-card px-[18px] text-ink'}`;
+function TaskBtn({ b, yes, quiet }: { b: TaskButton; yes: boolean; /** On a white card. */ quiet: boolean }) {
+  const cls = `${pillBtn} ${yes ? 'bg-cta px-5 text-paper' : `px-[18px] text-ink ${quiet ? 'bg-paper' : 'bg-card'}`}`;
   const href = b.href;
   if (href) return <Link href={href} className={cls} onClick={() => { notePush(href); b.onClick?.(); }}>{b.label}</Link>;
   return <button type="button" onClick={b.onClick} className={cls}>{b.label}</button>;
 }
 
-/** The one thing to do. White, not green: green is kept for the meal's own button. */
+/** The one thing to do. On green, unless it sits right under the savings card, which is green too. */
 export function TaskCard({ task }: { task: TaskModel }) {
   return (
-    <div className="glass rounded-[28px] py-4 pr-4 pl-5">
+    <div className={`${task.first ? 'bg-card' : 'forest'} rounded-[28px] py-4 pr-4 pl-5`}>
       <div className="text-[17px] leading-[1.25] font-bold tracking-[-0.3px]">{task.title}</div>
       <div className="mt-[3px] text-[14px] leading-[1.4] text-muted">{task.sub}</div>
       <div className="mt-[13px] flex flex-wrap gap-2">
-        <TaskBtn b={task.yes} yes />
-        <TaskBtn b={task.no} yes={false} />
+        <TaskBtn b={task.yes} yes quiet={task.first} />
+        <TaskBtn b={task.no} yes={false} quiet={task.first} />
       </div>
     </div>
   );
@@ -66,7 +66,7 @@ const Steam = () => (
   </span>
 );
 
-/** The next meal: a big plate lit by its own food, its name and what it comes with, then Start cooking or something else. */
+/** The next meal: a big plate, its name and what it comes with, then Start cooking or something else. */
 export function MealCard({ when, name, meta, plate, mine, onRecipe, onCook, onMood }: {
   when: string;
   name: string;
@@ -78,16 +78,11 @@ export function MealCard({ when, name, meta, plate, mine, onRecipe, onCook, onMo
   onCook: () => void;
   onMood: (() => void) | null;
 }) {
-  const small = 'glass flex h-[50px] flex-1 basis-0 items-center justify-center gap-[7px] rounded-[25px] border-0 px-2 text-[15px] font-bold text-ink';
+  const small = 'bg-card flex h-[50px] flex-1 basis-0 items-center justify-center gap-[7px] rounded-[25px] border-0 px-2 text-[15px] font-bold text-ink';
   return (
     <section className="relative px-1 pt-3 pb-3 text-center">
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-4 -top-10 h-[430px] opacity-45"
-        style={{ background: `radial-gradient(closest-side, ${glowOf(plate)}, transparent)` }}
-      />
       <div key={name} className="plate-in relative mx-auto flex size-[264px] items-center justify-center max-[374px]:size-[204px]">
-        <span className="block shrink-0 rounded-full shadow-[0_26px_50px_rgb(0_0_0/0.55)] max-[374px]:scale-[0.77]"><Plate of={plate} size={264} ring /></span>
+        <span className="block shrink-0 rounded-full shadow-[0_24px_40px_-6px_rgb(9_24_18/0.42)] max-[374px]:scale-[0.77]"><Plate of={plate} size={264} ring /></span>
         <Steam />
       </div>
       <div className="relative mt-5 text-[14px] font-semibold text-muted">{when}</div>
@@ -114,11 +109,11 @@ export function MealCard({ when, name, meta, plate, mine, onRecipe, onCook, onMo
 /** A meal eaten out: what happens to its food, and a way back. */
 export function OutCard({ text, onBack }: { text: string; onBack: (() => void) | null }) {
   return (
-    <div className="glass rounded-[34px] px-[22px] pt-[26px] pb-5">
+    <div className="bg-card rounded-[34px] px-[22px] pt-[26px] pb-5">
       <h2 className="m-0 text-[30px] leading-[1.08] font-extrabold tracking-[-1.2px]">{ht('out.title')}</h2>
       <p className="mt-2 mb-0 text-[15px] leading-[1.45] text-muted">{text}</p>
       {onBack && (
-        <button type="button" onClick={onBack} className="mt-[18px] h-[52px] rounded-[26px] border-0 bg-ink px-6 text-[15px] font-bold text-paper">
+        <button type="button" onClick={onBack} className="mt-[18px] h-[52px] rounded-[26px] border-0 bg-cta px-6 text-[15px] font-bold text-paper">
           {ht('out.back')}
         </button>
       )}
@@ -136,7 +131,7 @@ export function RateCard({ dish, plate, rated, onRate }: { dish: string; plate: 
     { r: 'never', label: ht('rate.never'), main: false },
   ];
   return (
-    <div className="glass rounded-[34px] pt-[26px] pr-5 pb-5 pl-[22px]">
+    <div className="bg-card rounded-[34px] pt-[26px] pr-5 pb-5 pl-[22px]">
       <div className="flex items-center justify-between gap-[14px]">
         <h2 aria-live="polite" className="m-0 text-[30px] leading-[1.08] font-extrabold tracking-[-1.2px]">
           {rated ? ht('rate.done') : ht('rate.ask', { dish })}
@@ -153,7 +148,7 @@ export function RateCard({ dish, plate, rated, onRate }: { dish: string; plate: 
               key={o.r}
               type="button"
               onClick={() => onRate(o.r)}
-              className={`h-14 rounded-[28px] border-0 px-1 text-[15px] font-bold ${o.main ? 'bg-cta text-cta-ink' : 'bg-card text-ink'}`}
+              className={`h-14 rounded-[28px] border-0 px-1 text-[15px] font-bold ${o.main ? 'bg-cta text-cta-ink' : 'bg-paper text-ink'}`}
             >
               {o.label}
             </button>
@@ -181,13 +176,13 @@ export function WeekCard({ title, text, rows, go, alt, children }: {
 }) {
   const goCls = 'mt-4 flex h-[58px] w-full items-center justify-center rounded-[29px] border-0 bg-cta text-[16px] font-bold text-cta-ink no-underline';
   return (
-    <div className="glass rounded-[34px] pt-[26px] pr-5 pb-5 pl-[22px]">
+    <div className="bg-card rounded-[34px] pt-[26px] pr-5 pb-5 pl-[22px]">
       <h2 className="m-0 text-[31px] leading-[1.08] font-extrabold tracking-[-1.2px]">{title}</h2>
       <p className="mt-2 mb-0 text-[15px] leading-[1.45] text-muted">{text}</p>
       {children}
       <div className="mt-[18px] flex flex-col gap-[5px]">
         {rows.map((d) => (
-          <div key={d.day} className="flex min-h-[52px] items-center gap-3 rounded-[26px] bg-card py-[5px] pr-[14px] pl-[6px]">
+          <div key={d.day} className="flex min-h-[52px] items-center gap-3 rounded-[26px] bg-paper py-[5px] pr-[14px] pl-[6px]">
             <Plate of={d.plate} size={42} />
             <span className="w-9 shrink-0 text-[14px] font-bold">{d.day}</span>
             <span className="text-[14px] text-soft">{d.food}</span>
@@ -219,7 +214,7 @@ export function Tiles({ tiles }: { tiles: TileModel[] }) {
   return (
     <div className={`grid gap-[7px] ${tiles.length === 4 ? 'grid-cols-2' : 'grid-cols-3'}`}>
       {tiles.map((r) => (
-        <div key={r.key} className="glass rounded-[24px] px-3 max-[359px]:px-2 pt-[13px] pb-[14px]" style={{ opacity: r.faded ? 0.55 : 1 }}>
+        <div key={r.key} className="bg-card rounded-[24px] px-3 max-[359px]:px-2 pt-[13px] pb-[14px]" style={{ opacity: r.faded ? 0.55 : 1 }}>
           <Plate of={r.plate} size={60} />
           <div className="mt-[9px] text-[12px] font-semibold text-muted">{r.label}</div>
           <div className="mt-px text-[14px] leading-[1.25] font-bold tracking-[-0.2px] wrap-anywhere max-[359px]:text-[12px]">{r.name}</div>
@@ -235,7 +230,7 @@ const DoorArrow = () => (
   </svg>
 );
 
-const doorCls = 'glass box-border flex min-h-[132px] flex-col justify-between gap-[10px] rounded-[26px] px-4 py-[15px] text-ink no-underline';
+const doorCls = 'bg-card box-border flex min-h-[132px] flex-col justify-between gap-[10px] rounded-[26px] px-4 py-[15px] text-ink no-underline';
 
 /** The way to Your week and Groceries, at the bottom of home, each with what's next there: its plate, and what to buy. */
 export function Doors({ week, shop, plate, items }: { week: string; shop: string; plate: PlateOf; items: readonly string[] }) {
@@ -257,7 +252,7 @@ export function Doors({ week, shop, plate, items }: { week: string; shop: string
         <span aria-hidden="true" className="flex">
           {photos.map((id, i) => (
             // eslint-disable-next-line @next/next/no-img-element -- already the size it is shown at
-            <img key={id} src={GROCERY_PHOTOS[id]!.src} alt="" width={44} height={44} loading="lazy" decoding="async" draggable={false} className={`size-11 rounded-full border-2 border-paper ${i ? '-ml-4' : ''} ${i === 2 ? 'max-[359px]:hidden' : ''}`} />
+            <img key={id} src={GROCERY_PHOTOS[id]!.src} alt="" width={44} height={44} loading="lazy" decoding="async" draggable={false} className={`size-11 rounded-full border-2 border-card ${i ? '-ml-4' : ''} ${i === 2 ? 'max-[359px]:hidden' : ''}`} />
           ))}
         </span>,
         ht('doors.shop'),

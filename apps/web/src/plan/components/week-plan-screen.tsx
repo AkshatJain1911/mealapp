@@ -17,7 +17,6 @@ import thali from '@/first-run/welcome/thali.webp';
 import { BackArrow } from '@/nav/back-arrow';
 import { ONBOARDING_FROM_PLAN, inSetup } from '@/nav/flow';
 import { goBack, markStep, notePush, openGroceriesStep, tagSetupUrl, takeResumeGroceries } from '@/nav/nav';
-import { useNightPage } from '@/nav/use-night-page';
 import { addedText, namesText } from '@/groceries/needs';
 import type { GroceryItem } from '@/groceries/types';
 import type { Offer } from '@/groceries/use-offer';
@@ -65,9 +64,8 @@ export function WeekPlanScreen() {
 function Screen() {
   const household = useHousehold();
   useVisualViewportVars();
-  useNightPage();
   return (
-    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`page fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {/* null while hydrating (storage is read on the first client render, so a saved plan never flashes another). */}
       {household && <Plan household={household} />}
     </div>
@@ -245,7 +243,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
   const news = beforeOrder && cmp && (cmp.added.length || cmp.removed.length)
     ? [cmp.added.length ? pt('news.added', { items: addedText(cmp.added) }) : '', cmp.removed.length ? pt('news.removed', { items: namesText(cmp.removed) }) : ''].filter(Boolean).join(' ')
     : '';
-  // After buying: the black bar, collecting every change until it is ordered (gone again if undone).
+  // After buying: the bar at the bottom, collecting every change until it is ordered (gone again if undone).
   // Not while an order waits for its answer: Home asks about that first.
   const toBuy = useMemo(() => (order.status === 'bought' && cmp ? cmp.toBuy : []), [order.status, cmp]);
   const spare = order.status === 'bought' && cmp ? cmp.spare : [];
@@ -296,7 +294,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
   return (
     <div ref={shell} className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink">
       {/* The intro's thali, turning a little with every day. */}
-      <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-50">
+      <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px]">
         <div className="size-full transition-transform duration-1000 ease-[cubic-bezier(0.3,1.3,0.4,1)] motion-reduce:transition-none" style={{ transform: `rotate(${s.day * 52}deg)` }}>
           <Image src={thali} alt="" sizes="400px" className="size-full" draggable={false} loading="eager" />
         </div>
@@ -325,7 +323,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
                     aria-pressed={on}
                     onClick={() => dispatch({ type: v === 'day' ? 'showDay' : 'showWeek' })}
                     className="relative h-10 rounded-[20px] border-0 px-4 text-[14px] font-bold before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
-                    style={{ background: on ? 'var(--color-ink)' : 'transparent', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}
+                    style={{ background: on ? 'var(--color-cta)' : 'transparent', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}
                   >
                     {pt(v === 'day' ? 'view.day' : 'view.week')}
                   </button>
@@ -387,7 +385,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
                 ref={barBtn}
                 type="button"
                 onClick={() => setBuyOpen(true)}
-                className="h-14 shrink-0 rounded-[28px] border-0 bg-go px-[22px] text-[16px] font-bold text-dark"
+                className="h-14 shrink-0 rounded-[28px] border-0 bg-cta px-[22px] text-[16px] font-bold text-cta-ink"
               >
                 {toBuy.length && offer ? pt('bar.order', { amount: formatPaise(offer.total) }) : pt('bar.see')}
               </button>

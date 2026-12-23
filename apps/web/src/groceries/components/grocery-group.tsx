@@ -34,7 +34,7 @@ export function GroceryGroup({ id, rows, open, local, handlers, onLocal, onSendV
       <div className="flex min-h-11 items-center justify-between gap-[10px]">
         <h2 className="m-0 text-[20px] font-extrabold tracking-[-0.6px]">{gt(`group.${id}` as GroceryKey)}</h2>
         {veg && !local && (
-          <button type="button" onClick={onLocal} className="h-11 rounded-[22px] border-0 glass px-4 text-[13px] font-bold text-ink">
+          <button type="button" onClick={onLocal} className="h-11 rounded-[22px] border-0 bg-card px-4 text-[13px] font-bold text-ink">
             {gt('local.button')}
           </button>
         )}

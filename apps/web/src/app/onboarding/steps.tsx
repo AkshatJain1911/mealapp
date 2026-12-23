@@ -84,17 +84,17 @@ function MembersStep({ draft, onAnswer, submitLabel }: StepProps) {
 
   return (
     <StepForm title={t('members.title')} body={t('members.body')} valid={members.length > 0} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, members })}>
-      <div className="glass rounded-[1.75rem] p-5">
+      <div className="bg-card rounded-[1.75rem] p-5">
       <div className="flex items-center">
         <div className="flex-1" aria-live="polite">
           <p key={members.length} className="tick-in w-fit text-[4rem] font-semibold leading-none tracking-[-0.06em] tabular-nums">{members.length}</p>
           <p className="mt-1.5 text-[0.9375rem] text-muted">{t(members.length === 1 ? 'members.unit.one' : 'members.unit.other')}</p>
         </div>
         <div className="flex gap-2.5">
-          <button type="button" disabled={members.length <= 1} onClick={() => setMembers((m) => m.slice(0, -1))} aria-label={t('members.remove')} className="grid size-13 place-items-center rounded-full bg-ink/15 active:scale-90 disabled:opacity-35">
+          <button type="button" disabled={members.length <= 1} onClick={() => setMembers((m) => m.slice(0, -1))} aria-label={t('members.remove')} className="grid size-13 place-items-center rounded-full bg-tile active:scale-90 disabled:opacity-35">
             <Icon name="minus" />
           </button>
-          <button type="button" disabled={members.length >= MAX_PEOPLE} onClick={() => setMembers((m) => [...m, 'medium'])} aria-label={t('members.add')} className="grid size-13 place-items-center rounded-full bg-ink text-paper transition-transform active:scale-90 disabled:opacity-35">
+          <button type="button" disabled={members.length >= MAX_PEOPLE} onClick={() => setMembers((m) => [...m, 'medium'])} aria-label={t('members.add')} className="grid size-13 place-items-center rounded-full bg-cta text-paper transition-transform active:scale-90 disabled:opacity-35">
             <Icon name="plus" />
           </button>
         </div>
@@ -116,13 +116,13 @@ function MembersStep({ draft, onAnswer, submitLabel }: StepProps) {
           <p className="mt-1 text-sm leading-normal text-muted">{t('members.portions.hint')}</p>
           <div className="mt-4 space-y-2.5">
             {members.map((size, i) => (
-              <fieldset key={i} className="glass rounded-3xl py-2.5 pl-5 pr-2.5">
+              <fieldset key={i} className="bg-card rounded-3xl py-2.5 pl-5 pr-2.5">
                 <legend className="sr-only">{t('members.person', { n: i + 1 })}</legend>
                 <div className="flex items-center justify-between gap-2">
                   <span aria-hidden className="whitespace-nowrap text-[0.9375rem] font-semibold">{t('members.person', { n: i + 1 })}</span>
-                  <div className="grid w-50 shrink-0 grid-cols-3 rounded-2xl bg-paper/50">
+                  <div className="grid w-50 shrink-0 grid-cols-3 rounded-2xl bg-paper">
                     {SIZES.map((s) => (
-                      <label key={s} className="relative grid h-11 cursor-pointer place-items-center rounded-2xl text-[0.8125rem] font-semibold text-muted has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
+                      <label key={s} className="relative grid h-11 cursor-pointer place-items-center rounded-2xl text-[0.8125rem] font-semibold text-muted has-checked:bg-cta has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
                         <input type="radio" name={`portion-${i}`} checked={size === s} onChange={() => setPortion(i, s)} className="absolute inset-0 cursor-pointer opacity-0" />
                         {t(`members.${s}`)}
                       </label>
@@ -156,7 +156,7 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
 
   return (
     <StepForm title={t('budget.title')} body={t('budget.body')} submitLabel={submitLabel} onSubmit={() => onAnswer({ ...draft, budget_per_person_weekly_paise: paise })}>
-      <div className="glass rounded-[1.75rem] p-5">
+      <div className="bg-card rounded-[1.75rem] p-5">
         <Label>{t('budget.per_person')}</Label>
         <p className="mt-2 text-[4rem] font-semibold leading-none tracking-[-0.06em] tabular-nums">{formatPaise(paise)}</p>
         <input
@@ -174,23 +174,23 @@ function BudgetStep({ draft, onAnswer, submitLabel }: StepProps) {
         <legend className="sr-only">{t('budget.presets')}</legend>
         <div className="grid grid-cols-3 gap-2.5">
           {PRESETS.map((p) => (
-            <button key={p} type="button" aria-pressed={p === paise} onClick={() => setPaise(p)} className="glass h-12 rounded-2xl text-[0.9375rem] font-bold tabular-nums transition-colors aria-pressed:bg-ink aria-pressed:text-paper">
+            <button key={p} type="button" aria-pressed={p === paise} onClick={() => setPaise(p)} className="bg-card h-12 rounded-2xl text-[0.9375rem] font-bold tabular-nums transition-colors aria-pressed:bg-cta aria-pressed:text-paper">
               {formatPaise(p)}
             </button>
           ))}
         </div>
       </fieldset>
-      <div className="glass mt-2.5 flex items-center justify-between gap-3 rounded-[1.75rem] px-5 py-3.5">
+      <div className="bg-card mt-2.5 flex items-center justify-between gap-3 rounded-[1.75rem] px-5 py-3.5">
         <Label>{t('budget.household', { people: people(size) })}</Label>
         <p className="text-[1.625rem] font-semibold leading-tight tracking-[-0.045em] tabular-nums">{formatPaise(paise * size)}</p>
       </div>
       {/* The same money spent on delivery (decision 4: always against ordering in). */}
-      <div className="glass mt-2.5 rounded-[1.75rem] px-5 py-4">
+      <div className="bg-card mt-2.5 rounded-[1.75rem] px-5 py-4">
         <p className="text-[1.0625rem] font-bold leading-snug tracking-[-0.02em]">{t('budget.delivery', { n: delivered })}</p>
         <div aria-hidden className="mt-3 flex gap-1">
           {Array.from({ length: Math.round(BUDGET.max / DELIVERED_MEAL_PAISE) }, (_, i) => (
-            <span key={i} className="relative h-6 flex-1 rounded-b-md rounded-t-xs bg-ink/12">
-              <span className={`absolute inset-0 rounded-b-md rounded-t-xs border-t-4 border-[#FFB394] bg-linear-to-b from-[#FF7B4D] to-[#C4330F] transition duration-300 ease-[cubic-bezier(0.3,1.5,0.5,1)] motion-reduce:transition-none ${i < delivered ? '' : '-translate-y-2 scale-75 opacity-0'}`} />
+            <span key={i} className="relative h-6 flex-1 rounded-b-md rounded-t-xs bg-tile">
+              <span className={`absolute inset-0 rounded-b-md rounded-t-xs border-t-4 border-[#E6DCC6] bg-linear-to-b from-[#D8CBB0] to-[#B8A985] transition duration-300 ease-[cubic-bezier(0.3,1.5,0.5,1)] motion-reduce:transition-none ${i < delivered ? '' : '-translate-y-2 scale-75 opacity-0'}`} />
             </span>
           ))}
         </div>
@@ -217,10 +217,10 @@ function DayPicker({ diet, days, onChange, reveal }: { diet: 'egg' | 'nonveg'; d
       <legend className="px-2 pt-1 text-[0.9375rem] font-semibold">{t(`diet.days.${diet}`)}</legend>
       <div className="mt-3 grid grid-cols-7 rounded-[1.25rem] bg-paper/8 p-[3px]">
         {ALL_WEEKDAYS.map((d) => (
-          <label key={d} className="relative flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-[1.0625rem] transition-colors has-checked:bg-coral has-checked:text-coral-ink motion-reduce:transition-none has-focus-visible:outline-2 has-focus-visible:outline-paper">
+          <label key={d} className="relative flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-[1.0625rem] transition-colors has-checked:bg-paper has-checked:text-ink motion-reduce:transition-none has-focus-visible:outline-2 has-focus-visible:outline-paper">
             <input type="checkbox" aria-label={t(`day.${d}`)} checked={days.includes(d)} onChange={() => onChange(toggle(days, d, ALL_WEEKDAYS))} className="absolute inset-0 cursor-pointer opacity-0" />
             <span aria-hidden className="whitespace-nowrap text-xs font-semibold leading-5 [&:is(:lang(ta),:lang(te),:lang(kn))]:text-[0.6875rem]">{t(`day.${d}.short`)}</span>
-            {/* A cross as well as coral: about 1 in 12 men can't tell red from green. */}
+            {/* A cross as well as the fill, so the day reads as crossed out. */}
             <span aria-hidden className="grid size-3 place-items-center">
               {days.includes(d) ? <Icon name="cross" className="size-3.5" /> : <span className="size-1.5 rounded-full bg-paper/30" />}
             </span>

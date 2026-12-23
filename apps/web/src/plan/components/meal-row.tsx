@@ -23,7 +23,7 @@ export function MealRow({ row, open, onToggle, onPress }: {
         type="button"
         data-focus-key={row.focusKey}
         onClick={() => onPress(row, row.focusKey)}
-        className="box-border flex w-full items-center gap-[14px] glass rounded-[28px] border-0 py-3 pr-[14px] pl-3 text-left text-ink"
+        className="box-border flex w-full items-center gap-[14px] bg-card rounded-[28px] border-0 py-3 pr-[14px] pl-3 text-left text-ink"
       >
         <RowBody row={row} />
         <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-paper"><SwapIcon /></span>

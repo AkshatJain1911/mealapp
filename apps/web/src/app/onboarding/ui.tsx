@@ -35,13 +35,13 @@ export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: 
     <header>
       <div className="grid h-11 grid-cols-[1fr_auto_1fr] items-center">
         {onBack ? (
-          <button type="button" onClick={onBack} aria-label={t('nav.back')} className="grid size-11 place-items-center glass rounded-full active:opacity-70">
+          <button type="button" onClick={onBack} aria-label={t('nav.back')} className="grid size-11 place-items-center bg-card rounded-full active:opacity-70">
             <Icon name="back" className="size-5" />
           </button>
         ) : <span />}
         {step ? <Label>{t('nav.step', { n: step, total })}</Label> : <span />}
         {onSkip && (
-          <button type="button" onClick={onSkip} className="-mr-3 h-11 justify-self-end px-3 text-[0.9375rem] font-medium text-muted">
+          <button type="button" onClick={onSkip} className="glass h-10 justify-self-end rounded-full px-4 text-[0.875rem] font-semibold">
             {t('nav.skip')}
           </button>
         )}
@@ -50,7 +50,7 @@ export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: 
         <div className="mt-5 flex gap-1.5" aria-hidden>
           {Array.from({ length: total }, (_, i) => (
             <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-track">
-              {i < step && <span className={`block h-full rounded-full bg-ink ${i === step - 1 ? 'bar-in' : ''}`} />}
+              {i < step && <span className={`block h-full rounded-full bg-cta ${i === step - 1 ? 'bar-in' : ''}`} />}
             </span>
           ))}
         </div>
@@ -61,14 +61,14 @@ export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: 
 
 export function PrimaryButton({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
   return (
-    <button type="submit" disabled={disabled} className="flex h-[3.625rem] w-full items-center justify-center gap-3 rounded-full bg-coriander text-base font-bold text-coriander-ink transition-transform active:scale-[0.98] disabled:bg-track disabled:text-muted">
+    <button type="submit" disabled={disabled} className="flex h-[3.625rem] w-full items-center justify-center gap-3 rounded-full bg-cta text-base font-bold text-cta-ink transition-transform active:scale-[0.98] disabled:bg-track disabled:text-muted">
       {children}
       <Icon name="forward" className="size-5" />
     </button>
   );
 }
 
-const cardLook = 'glass transition-colors duration-200 has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white';
+const cardLook = 'bg-card transition-colors duration-200 has-checked:bg-cta has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink';
 
 function Tick({ round, checked }: { round: boolean; checked: boolean }) {
   return (

@@ -17,7 +17,7 @@ export function DayStrip({ plan, current, onGo }: { plan: PlanState; current: nu
             aria-label={info.full}
             aria-pressed={on}
             onClick={() => onGo(n)}
-            className={`relative flex h-[92px] flex-col items-center rounded-[22px] border-0 px-0 pt-2 transition-colors duration-200 before:absolute before:inset-y-0 before:-inset-x-[3px] before:content-[''] motion-reduce:transition-none ${on ? 'daylight bg-white' : 'bg-transparent text-ink'}`}
+            className={`relative flex h-[92px] flex-col items-center rounded-[22px] border-0 px-0 pt-2 transition-colors duration-200 before:absolute before:inset-y-0 before:-inset-x-[3px] before:content-[''] motion-reduce:transition-none ${on ? 'forest' : 'bg-transparent text-ink'}`}
           >
             <span className="text-[12px] font-semibold text-muted">{info.short}</span>
             <span className="text-[18px] leading-[1.2] font-extrabold tracking-[-0.4px]">{info.date}</span>

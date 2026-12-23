@@ -4,7 +4,7 @@
  * real list is built from the plan (build-list.ts).
  */
 import type { IconId } from './components/grocery-icon';
-import { tintOf, type Section } from './catalog';
+import type { Section } from './catalog';
 import type { GroceryItem, GroceryList } from './types';
 
 /** Rupees at Instamart, Blinkit, Zepto; null = not sold there. */
@@ -61,7 +61,7 @@ const B: readonly Row[] = [
 ];
 
 const item = (r: Row): GroceryItem => ({
-  id: `ref:${r[0]}`, name: r[1], name_hi: r[2], section: r[3], icon: r[9], tint: tintOf(r[3]), unit: 'g',
+  id: `ref:${r[0]}`, name: r[1], name_hi: r[2], section: r[3], icon: r[9], unit: 'g',
   need: 1, pack_size: 1, packs: 1, pack_label: r[4], pack_label_hi: r[5], uses: r[7], note: r[8],
   seed_pack_paise: null, week_share: 1, meals: [],
 });

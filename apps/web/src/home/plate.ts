@@ -14,9 +14,3 @@ export function discsOf(p: PlateOf, size: number): Disc[] {
   if (p.kind === 'dish') return size >= LARGE ? mealDiscs(p.dish, p.base ?? null, size) : miniDiscs(p.dish, size, p.carry);
   return [];
 }
-
-/** The colour the food throws on the screen behind a large plate. */
-export function glowOf(p: PlateOf): string {
-  if (p.kind === 'thali') return (p.dishes.sabzi ?? p.dishes.dal)?.color ?? '#D07A32';
-  return p.kind === 'dish' ? p.dish.color : '#D07A32';
-}

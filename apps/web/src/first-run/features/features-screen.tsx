@@ -131,9 +131,9 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
               aria-current={i === index ? 'true' : undefined}
               className="grid h-11 w-12 place-items-center rounded-full"
             >
-              <span className={`block h-[5px] w-9 overflow-hidden rounded-full ${i < index || (i === index && !(auto && s.ms)) ? 'bg-ink' : 'bg-ink/20'}`}>
+              <span className={`block h-[5px] w-9 overflow-hidden rounded-full ${i < index || (i === index && !(auto && s.ms)) ? 'bg-cta' : 'bg-ink/20'}`}>
                 {/* Autoplay shows how long is left. */}
-                {i === index && auto && s.ms > 0 && <m.span className="block h-full rounded-full bg-ink" style={{ originX: 0 }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: s.ms / 1000, ease: 'linear' }} />}
+                {i === index && auto && s.ms > 0 && <m.span className="block h-full rounded-full bg-cta" style={{ originX: 0 }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: s.ms / 1000, ease: 'linear' }} />}
               </span>
             </button>
           ))}

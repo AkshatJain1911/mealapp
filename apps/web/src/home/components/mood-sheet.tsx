@@ -51,7 +51,7 @@ export function MoodSheet({ title, mood, onMood, groups, onEatOut, onClose }: {
                   type="button"
                   aria-pressed={on}
                   onClick={() => onMood(m)}
-                  className={`h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold ${on ? 'bg-ink text-paper' : 'bg-card text-ink'}`}
+                  className={`h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold ${on ? 'bg-cta text-paper' : 'bg-card text-ink'}`}
                 >
                   {ht(`mood.${m}`)}
                 </button>
@@ -76,7 +76,7 @@ export function MoodSheet({ title, mood, onMood, groups, onEatOut, onClose }: {
                         <span className="block text-[17px] leading-[1.25] font-bold tracking-[-0.4px]">{o.name}</span>
                         <span className="mt-[2px] block text-[13px] text-muted">{o.meta}</span>
                       </span>
-                      {o.right && <span className="shrink-0 text-[14px] font-bold text-good">{o.right}</span>}
+                      {o.right && <span className="shrink-0 text-[14px] font-bold text-cta">{o.right}</span>}
                     </button>
                   ))}
                 </div>

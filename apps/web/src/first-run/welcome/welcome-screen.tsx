@@ -66,7 +66,7 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
       <div className="relative px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {/* The plate sinks into the page here, so the words stay readable over any part of it. */}
         <m.div
-          className="pointer-events-none absolute inset-x-0 -top-28 bottom-0 bg-[linear-gradient(transparent,rgb(11_11_10/0.82)_7.5rem,var(--color-paper)_11rem)]"
+          className="pointer-events-none absolute inset-x-0 -top-28 bottom-0 bg-[linear-gradient(transparent,color-mix(in_srgb,var(--color-paper)_82%,transparent)_7.5rem,var(--color-paper)_11rem)]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
@@ -106,9 +106,9 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
                     value={l.code}
                     checked={on}
                     onSelect={() => pick(l.code)}
-                    className={`glass relative grid min-h-[56px] flex-1 place-items-center rounded-[18px] ${on ? 'text-paper' : 'text-ink'}`}
+                    className={`bg-card relative grid min-h-[56px] flex-1 place-items-center rounded-[18px] ${on ? 'text-paper' : 'text-ink'}`}
                   >
-                    {on && <m.span layoutId={reduce ? undefined : 'language-on'} className="absolute inset-0 rounded-[18px] bg-ink" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}
+                    {on && <m.span layoutId={reduce ? undefined : 'language-on'} className="absolute inset-0 rounded-[18px] bg-cta" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}
                     <span lang={l.code} className="relative text-[16px] font-semibold">{l.native}</span>
                   </Choice>
                 </m.div>

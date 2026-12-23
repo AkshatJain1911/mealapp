@@ -11,7 +11,7 @@ export function UndoToast({ toast, onUndo, bottom = 166 }: { toast: Toast | null
         <div key={toast.id} className="wp-a pointer-events-auto box-border flex min-h-[60px] items-center gap-3 rounded-[26px] bg-ink py-2 pr-2 pl-5 text-paper">
           <span className="flex-1 basis-0 text-[14px] leading-[1.35] font-semibold">{toast.text}</span>
           {toast.undo != null && (
-            <button type="button" onClick={onUndo} className="h-11 shrink-0 rounded-[22px] border-0 bg-ink-button px-[18px] text-[14px] font-bold text-go">
+            <button type="button" onClick={onUndo} className="h-11 shrink-0 rounded-[22px] border-0 bg-ink-button px-[18px] text-[14px] font-bold text-paper">
               {pt('toast.undo')}
             </button>
           )}

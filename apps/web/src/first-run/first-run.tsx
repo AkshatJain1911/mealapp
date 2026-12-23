@@ -115,13 +115,6 @@ function Flow() {
     if (phase === 'home') splashShown = true;
   }, [phase]);
 
-  // Browser chrome follows the screen: dark for the intro, light again on leaving it.
-  useEffect(() => {
-    const chrome = (c: string) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
-    chrome(phase === 'home' ? '#efede7' : '#0b0b0a');
-    return () => chrome('#efede7');
-  }, [phase]);
-
   const update = (patch: Partial<FirstRunProfile>) => setProfile((p) => ({ ...p, ...patch }));
   const lang = profile.language;
   const onSplash = phase === 'boot' || phase === 'splash';
@@ -154,7 +147,7 @@ function Flow() {
     quick ? { initial: false as const } : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { delay: at, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] as const } };
 
   return (
-    <div lang={lang} className={`night ${introFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div lang={lang} className={`page ${introFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-clip">
         <PlatePhoto stage={onSplash ? 'splash' : phase === 'language' ? 'welcome' : 'gone'} turn={turn} quick={quick} />
           {!onSplash && phase !== 'language' && (
@@ -215,7 +208,7 @@ function Flow() {
                 <m.p {...rise(WORDMARK_AT)} className="text-[54px] leading-none font-semibold tracking-[-0.06em]">{t('app.name')}</m.p>
                 {/* TODO(i18n): the tagline is Hinglish in every language for now. */}
                 <m.p {...rise(TAGLINE_AT)} className="mt-3 text-[15px] font-medium text-muted">{ft('en', 'splash.tagline')}</m.p>
-                <button type="button" onClick={leaveSplash} className="sr-only focus:not-sr-only focus:absolute focus:bottom-6 focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-[14px] focus:font-semibold focus:text-paper">
+                <button type="button" onClick={leaveSplash} className="sr-only focus:not-sr-only focus:absolute focus:bottom-6 focus:rounded-full focus:bg-cta focus:px-5 focus:py-3 focus:text-[14px] focus:font-semibold focus:text-paper">
                   {ft(lang, 'splash.skip')}
                 </button>
               </m.div>

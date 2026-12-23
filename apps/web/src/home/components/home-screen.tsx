@@ -22,7 +22,6 @@ import { ht, itemsText } from '@/i18n/home';
 import { WEEKDAYS_EN, WEEKDAYS_SHORT } from '@/i18n/plan';
 import { setupStep } from '@/nav/flow';
 import { push, resumeSetup, startSetup, takeFlash } from '@/nav/nav';
-import { useNightPage } from '@/nav/use-night-page';
 import { CookSheet } from '@/plan/components/cook-sheet';
 import { emptyPlanFor, planFromToday } from '@/plan/from-today';
 import { skipKey } from '@/plan/keys';
@@ -85,9 +84,8 @@ export function HomeScreen() {
 function Shell() {
   const mounted = useMounted();
   useVisualViewportVars();
-  useNightPage();
   return (
-    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`page fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {mounted && <Home />}
     </div>
   );
@@ -707,7 +705,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       {/* No meal to show: the thali looks in from the corner instead. */}
       {!mealShown && (
-        <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-60">
+        <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px]">
           <Image src={thaliPhoto} alt="" sizes="400px" className="plate-turn size-full" draggable={false} loading="eager" />
           <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
         </div>
@@ -721,7 +719,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
                 <div className="mt-[2px] text-[14px] font-medium text-muted">{greeting}</div>
               </div>
               {mealShown && (
-                <button type="button" onClick={() => setOverlay({ type: 'send' })} aria-label={ht('meal.send')} className="glass flex size-[46px] items-center justify-center rounded-full border-0 text-ink">
+                <button type="button" onClick={() => setOverlay({ type: 'send' })} aria-label={ht('meal.send')} className="bg-card flex size-[46px] items-center justify-center rounded-full border-0 text-ink">
                   <SendIcon />
                 </button>
               )}

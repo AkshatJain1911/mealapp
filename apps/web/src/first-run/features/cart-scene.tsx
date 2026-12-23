@@ -7,9 +7,9 @@ import { Count } from './count';
 
 /** Example prices, in rupees. No one store wins every item, but one wins the whole list. */
 const STORES = [
-  { name: 'Blinkit', band: '#F8CB46', ink: '#14140F', prices: [189, 99, 26], total: 2310 },
-  { name: 'Instamart', band: '#FF6A2B', ink: '#14140F', prices: [184, 96, 28], total: 2140 },
-  { name: 'Zepto', band: '#6B2BD9', ink: '#FFFFFF', prices: [192, 94, 31], total: 2268 },
+  { name: 'Blinkit', band: 'var(--color-track)', ink: 'var(--color-ink)', prices: [189, 99, 26], total: 2310 },
+  { name: 'Instamart', band: 'var(--color-cta)', ink: 'var(--color-cta-ink)', prices: [184, 96, 28], total: 2140 },
+  { name: 'Zepto', band: 'var(--color-track)', ink: 'var(--color-ink)', prices: [192, 94, 31], total: 2268 },
 ] as const;
 const ITEMS = ['scene.item.dal', 'scene.item.paneer', 'scene.item.tomato'] as const;
 const BEST = 1;
@@ -63,31 +63,31 @@ export function CartScene({ lang, still }: { lang: LanguageCode; still: boolean 
             animate={{ x: [...mv.x], y: [...mv.y], rotate: [...mv.rotate], scale: [...mv.scale] }}
             transition={{ duration: END, times: TIMES, ease: ['easeIn', 'easeOut', [0.3, 0, 0.1, 1], 'linear', [0.3, 1.5, 0.5, 1]] }}
           >
-            <div className="flex h-full flex-col bg-[#FBFAF5] text-[#14140F]" style={{ clipPath: TORN, borderRadius: '14px 14px 0 0' }}>
+            <div className="flex h-full flex-col bg-card text-ink" style={{ clipPath: TORN, borderRadius: '14px 14px 0 0' }}>
               <div className="grid h-[40px] shrink-0 place-items-center text-[16px] font-extrabold tracking-[-0.03em]" style={{ background: s.band, color: s.ink }}>{s.name}</div>
               <div className="px-[9px] pt-[7px]">
                 {ITEMS.map((item, i) => {
                   const low = s.prices[i] === LOWEST[i];
                   return (
                     <div key={item} className="relative h-[37px] px-[6px] pt-[3px]">
-                      {low && <m.span className="absolute inset-x-0 inset-y-px rounded-[9px] bg-coriander" initial={still ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: LINE_AT[i]! + 0.22, duration: 0.25, ease: 'easeOut' }} style={{ originX: 0 }} />}
-                      <span lang={lang} className="relative block truncate text-[10.5px] leading-[14px] font-medium">{ft(lang, item)}</span>
-                      <m.span className="relative block text-[14px] leading-[17px] font-extrabold tabular-nums" initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: LINE_AT[i]!, duration: 0.2 }}>{formatPaise(s.prices[i]! * 100)}</m.span>
+                      {low && <m.span className="absolute inset-x-0 inset-y-px rounded-[9px] bg-cta" initial={still ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: LINE_AT[i]! + 0.22, duration: 0.25, ease: 'easeOut' }} style={{ originX: 0 }} />}
+                      <span lang={lang} className={`relative block truncate text-[10.5px] leading-[14px] font-medium ${low ? 'turn-ink' : ''}`} style={low && !still ? { animationDelay: `${LINE_AT[i]! + 0.3}s` } : undefined}>{ft(lang, item)}</span>
+                      <m.span className={`relative block text-[14px] leading-[17px] font-extrabold tabular-nums ${low ? 'turn-ink' : ''}`} style={low && !still ? { animationDelay: `${LINE_AT[i]! + 0.3}s` } : undefined} initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: LINE_AT[i]!, duration: 0.2 }}>{formatPaise(s.prices[i]! * 100)}</m.span>
                     </div>
                   );
                 })}
               </div>
-              <div lang={lang} className="px-[15px] pt-[2px] text-[10.5px] text-[#5A5A50]">{ft(lang, 'scene.more', { n: 31 })}</div>
-              <div className="mx-[15px] mt-[7px] border-t border-dashed border-[#14140F]/40 pt-[6px] text-[24px] leading-none font-extrabold tracking-[-0.05em]">
+              <div lang={lang} className="px-[15px] pt-[2px] text-[10.5px] text-muted">{ft(lang, 'scene.more', { n: 31 })}</div>
+              <div className="mx-[15px] mt-[7px] border-t border-dashed border-ink/40 pt-[6px] text-[24px] leading-none font-extrabold tracking-[-0.05em]">
                 <Count to={s.total} delay={2.5} duration={0.9} still={still} />
               </div>
             </div>
-            {/* The other two step back into the dark. */}
+            {/* The other two fade back into the page. */}
             {!best && <m.div className="absolute inset-0 bg-paper" style={{ clipPath: TORN }} initial={still ? false : { opacity: 0 }} animate={{ opacity: 0.58 }} transition={{ delay: WIN, duration: 0.35 }} />}
             {best && (
               <m.div
                 lang={lang}
-                className="absolute -top-[27px] left-1/2 rounded-full bg-coriander px-[14px] py-[6px] text-[13px] leading-[18px] font-extrabold whitespace-nowrap text-coriander-ink"
+                className="absolute -top-[27px] left-1/2 rounded-full bg-cta px-[14px] py-[6px] text-[13px] leading-[18px] font-extrabold whitespace-nowrap text-cta-ink"
                 style={{ x: '-50%' }}
                 initial={still ? false : { scale: 2.6, opacity: 0, rotate: -18 }}
                 animate={{ scale: 1, opacity: 1, rotate: -5 }}
@@ -100,7 +100,7 @@ export function CartScene({ lang, still }: { lang: LanguageCode; still: boolean 
         );
       })}
 
-      <m.div lang={lang} className="absolute inset-x-0 bottom-[26px] text-center text-[17px] font-semibold tracking-[-0.02em] text-coriander" initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: WIN + 0.4, duration: 0.35 }}>
+      <m.div lang={lang} className="absolute inset-x-0 bottom-[26px] text-center text-[17px] font-semibold tracking-[-0.02em] text-cta" initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: WIN + 0.4, duration: 0.35 }}>
         {ft(lang, 'scene.less', { x: formatPaise((STORES[0].total - STORES[BEST].total) * 100) })}
       </m.div>
       <div lang={lang} className="absolute inset-x-0 bottom-0 text-center text-[12px] text-muted">{ft(lang, 'scene.example')}</div>
