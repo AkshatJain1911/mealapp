@@ -43,6 +43,8 @@ export const en = {
   'budget.slider': 'Weekly budget per person in rupees',
   'budget.household': '{people}, whole house',
   'budget.presets': 'Or pick one',
+  'budget.delivery': 'Ordering in, this buys about {n} meals',
+  'budget.delivery.hint': 'At around {x} a meal, for one person',
 
   'diet.title': 'What do you eat at home?',
   'diet.body': 'We only plan dishes that fit.',

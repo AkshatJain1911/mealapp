@@ -73,8 +73,8 @@ export function BuySheet({ items, spare, onSend, onClose }: {
     <Sheet
       label={title}
       onClose={onClose}
-      className="flex flex-col rounded-t-[34px] px-4 pt-[22px]"
-      style={{ maxHeight: 'min(760px, calc(100% - 48px))', background: ready ? '#B8E0A8' : '#EFEDE7', paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}
+      className={`flex flex-col rounded-t-[34px] px-4 pt-[22px] ${ready ? 'daylight' : ''}`}
+      style={{ maxHeight: 'min(760px, calc(100% - 48px))', background: ready ? 'var(--color-go)' : 'var(--color-sheet)', paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}
     >
       {(grab) => (
         <>
@@ -93,44 +93,44 @@ export function BuySheet({ items, spare, onSend, onClose }: {
                   role="checkbox"
                   aria-checked={on}
                   onClick={() => flip(i.id)}
-                  className="box-border flex min-h-[70px] w-full shrink-0 items-center gap-3 rounded-[24px] border-0 py-[9px] pr-[18px] pl-[14px] text-left font-bold text-[#14140F]"
-                  style={{ background: on ? '#FFFFFF' : '#E6E4DC' }}
+                  className="box-border flex min-h-[70px] w-full shrink-0 items-center gap-3 rounded-[24px] border-0 py-[9px] pr-[18px] pl-[14px] text-left font-bold text-ink"
+                  style={{ background: on ? 'var(--color-card)' : 'var(--color-dim)' }}
                 >
                   <span
                     aria-hidden="true"
                     className="box-border flex size-[26px] shrink-0 items-center justify-center rounded-[9px] border-2"
-                    style={{ borderColor: on ? '#14140F' : '#8A887C', background: on ? '#14140F' : 'transparent' }}
+                    style={{ borderColor: on ? 'var(--color-ink)' : 'var(--color-off)', background: on ? 'var(--color-ink)' : 'transparent' }}
                   >
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" style={{ opacity: on ? 1 : 0 }}>
-                      <path d="M4 12.5 9.5 18 20 6.5" stroke="#EFEDE7" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M4 12.5 9.5 18 20 6.5" stroke="var(--color-paper)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   </span>
-                  <GroceryIcon icon={i.icon} size={46} radius={16} tint="#EFEDE7" />
+                  <GroceryIcon id={i.id} icon={i.icon} size={46} radius={16} tint="var(--color-paper)" />
                   <span className="min-w-0 flex-1 basis-0">
                     <span className="block text-[16px] tracking-[-0.3px]">{i.name}</span>
-                    <span className="mt-[2px] block text-[13px] leading-[1.3] font-medium text-[#5A5A50]">{pt('buy.why', { pack: i.pack_label, uses: i.forText || i.uses })}</span>
+                    <span className="mt-[2px] block text-[13px] leading-[1.3] font-medium text-muted">{pt('buy.why', { pack: i.pack_label, uses: i.forText || i.uses })}</span>
                   </span>
                   <span className="text-[15px]">{on ? (price !== undefined ? formatPaise(price) : '—') : pt('buy.have')}</span>
                 </button>
               );
             })}
             {missing.length > 0 && (
-              <div className="mt-1 shrink-0 rounded-[24px] bg-white px-[18px] py-[14px] text-[14px] leading-[1.45]">{pt('buy.missing', { store, items: namesText(missing) })}</div>
+              <div className="mt-1 shrink-0 rounded-[24px] bg-card px-[18px] py-[14px] text-[14px] leading-[1.45]">{pt('buy.missing', { store, items: namesText(missing) })}</div>
             )}
-            {spareText && <div className="mt-1 shrink-0 rounded-[24px] bg-[#F6E2A0] px-[18px] py-[14px] text-[14px] leading-[1.45]">{spareText}</div>}
+            {spareText && <div className="mt-1 shrink-0 rounded-[24px] bg-note px-[18px] py-[14px] text-[14px] leading-[1.45] text-note-ink">{spareText}</div>}
           </div>
           {items.length > 0 && (
             <>
-              <div className="mx-[6px] mt-[14px] flex items-center justify-between text-[14px] text-[#3F3F36]">
+              <div className="mx-[6px] mt-[14px] flex items-center justify-between text-[14px] text-soft">
                 <span>{fee}</span>
-                <b className="text-[17px] text-[#14140F]">{n ? (priced ? formatPaise(priced.total) : '₹—') : formatPaise(0)}</b>
+                <b className="text-[17px] text-ink">{n ? (priced ? formatPaise(priced.total) : '₹—') : formatPaise(0)}</b>
               </div>
               <button
                 type="button"
                 onClick={order}
                 aria-disabled={n > 0 && !priced}
-                className="mt-[10px] h-[60px] shrink-0 rounded-[30px] border-0 text-[17px] font-bold text-[#EFEDE7]"
-                style={{ background: n > 0 && !priced ? '#8A887C' : '#14140F' }}
+                className="mt-[10px] h-[60px] shrink-0 rounded-[30px] border-0 text-[17px] font-bold text-cta-ink"
+                style={{ background: n > 0 && !priced ? 'var(--color-off)' : ready ? 'var(--color-ink)' : 'var(--color-cta)', color: ready ? 'var(--color-paper)' : undefined }}
               >
                 {orderText}
               </button>
@@ -139,7 +139,7 @@ export function BuySheet({ items, spare, onSend, onClose }: {
           <Link
             href="/groceries"
             onClick={() => notePush('/groceries')}
-            className="mt-1 flex h-12 shrink-0 items-center justify-center text-[15px] font-bold text-[#14140F] no-underline"
+            className="mt-1 flex h-12 shrink-0 items-center justify-center text-[15px] font-bold text-ink no-underline"
           >
             {pt('buy.full')}
           </Link>

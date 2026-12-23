@@ -1,13 +1,17 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gt } from '@/i18n/groceries';
+import { introFontVar } from '@/first-run/intro-font';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
+import thali from '@/first-run/welcome/thali.webp';
 import { BackArrow } from '@/nav/back-arrow';
 import { PLAN_SETUP, inSetup } from '@/nav/flow';
 import { finishSetup, goBack, markStep, setFlash, tagSetupUrl } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { emptyPlanFor } from '@/plan/from-today';
 import { sameHousehold } from '@/plan/household';
 import { useHousehold } from '@/plan/use-household';
@@ -33,8 +37,6 @@ import { ShareListSheet } from './share-list-sheet';
 import { StorePicker } from './store-picker';
 
 const TOAST_MS = 4000;
-/** The design's tint for "New for your changes". */
-const NEW_TINT = '#E3F1DA';
 
 export function GroceriesScreen() {
   return (
@@ -57,8 +59,9 @@ function Shell() {
     if (stale) router.replace('/plan');
   }, [stale, router]);
   useVisualViewportVars();
+  useNightPage();
   return (
-    <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {/* null while hydrating: storage is read on the first client render. */}
       {household && !stale && <Groceries />}
     </div>
@@ -107,7 +110,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   // "New for your changes": before ordering, what changes added; after, everything still to buy.
   const fresh = useMemo(() => {
     if (!cmp) return [] as GroceryItem[];
-    return (cmp.mode === 'before' ? cmp.added : cmp.toBuy).map((i) => ({ ...i, tint: NEW_TINT, uses: i.forText || i.uses }));
+    return (cmp.mode === 'before' ? cmp.added : cmp.toBuy).map((i) => ({ ...i, uses: i.forText || i.uses }));
   }, [cmp]);
   const freshIds = useMemo(() => new Set(fresh.map((i) => i.id)), [fresh]);
   const changed = cmp?.mode === 'before' && cmp.removed.length ? gt('changed', { items: namesText(cmp.removed) }) : '';
@@ -247,10 +250,14 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   // The design has no CSS reset: text without its own line-height is "normal", not preflight's 1.5.
   return (
     <div
-      className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-[#EFEDE7] leading-[normal] text-[#14140F]"
+      className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
+      <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-50">
+        <Image src={thali} alt="" sizes="400px" className="plate-turn size-full" draggable={false} loading="eager" />
+        <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
+      </div>
+      <div inert={sheetOpen} className="relative flex min-h-0 flex-1 flex-col">
         <div className={`gr-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className="px-5 pt-4">
             <div className="flex items-center justify-between gap-2">
@@ -259,34 +266,34 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
                 : <BackArrow label={gt('back.home')} onClick={() => goBack(router, '/')} />}
               <div className="min-w-0 text-center">
                 <div className="text-[15px] font-bold">{gt('title', { range: list.label })}</div>
-                {sample && !done && <div className="mt-px text-[11px] font-semibold text-[#8A887C]">{gt('sample')}</div>}
+                {sample && !done && <div className="mt-px text-[11px] font-semibold text-muted">{gt('sample')}</div>}
               </div>
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'share', which: 'all' })}
                 aria-label={gt('share_all')}
-                className="flex size-[46px] items-center justify-center rounded-full border-0 bg-white"
+                className="flex size-[46px] items-center justify-center glass rounded-full border-0"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" stroke="#14140F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
             </div>
-            <h1 className="mt-4 mb-0 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{done ? gt('head.all_bought') : model.head}</h1>
-            <p className="mt-[6px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{done ? gt('sub.all_bought') : model.sub}</p>
+            <h1 className="mt-4 mb-0 text-[30px] leading-[1.1] font-semibold tracking-[-1.2px]">{done ? gt('head.all_bought') : model.head}</h1>
+            <p className="mt-[6px] mb-0 text-[14px] leading-[1.4] text-muted">{done ? gt('sub.all_bought') : model.sub}</p>
           </div>
 
           {done ? <div className="h-4" /> : <StorePicker cards={model.cards} onPick={(store) => dispatch({ type: 'pick', store })} onRetry={(id) => retry(id)} />}
 
           <div className="px-5" style={{ paddingBottom: done ? 'calc(28px + env(safe-area-inset-bottom))' : 28 }}>
             {!done && (
-              <div className="flex items-center justify-between gap-[10px] px-[2px] pt-[2px] text-[13px] font-medium text-[#5A5A50]">
+              <div className="flex items-center justify-between gap-[10px] px-[2px] pt-[2px] text-[13px] font-medium text-muted">
                 <span>{gt('untick')}</span>
                 <span>{model.eta}</span>
               </div>
             )}
 
-            {changed && <div className="mt-3 rounded-[22px] bg-[#DCF0D2] px-[18px] py-[13px] text-[14px] leading-[1.45] text-[#16301A]">{changed}</div>}
+            {changed && <div className="mt-3 glass rounded-[22px] px-[18px] py-[13px] text-[14px] leading-[1.45] text-soft">{changed}</div>}
 
             {freshRows.length > 0 && (
               <GroceryGroup
@@ -330,7 +337,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
         {!done && (
         <div
-          className="box-border shrink-0 rounded-t-[30px] bg-white pt-[14px] pr-[14px] pl-5"
+          className="box-border shrink-0 rounded-t-[30px] bg-bar pt-[14px] pr-[14px] pl-5"
           style={{ paddingBottom: `calc(${setup ? 10 : 22}px + env(safe-area-inset-bottom))` }}
         >
         <div className="flex items-center justify-between gap-[10px]">
@@ -342,21 +349,21 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'pick', store: model.better!.store })}
-                className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-[#B8E0A8] px-[9px] py-[2px] text-left text-[13px] font-bold text-[#14140F] before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
+                className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-go px-[9px] py-[2px] text-left text-[13px] font-bold text-dark before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
               >
                 {model.better.text}
               </button>
             )}
-            {model.share && <div className="mt-px text-[13px] font-medium text-[#5A5A50]">{model.share}</div>}
-            {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-[#2C5233]`}>{model.calm}</div>}
+            {model.share && <div className="mt-px text-[13px] font-medium text-muted">{model.share}</div>}
+            {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-good`}>{model.calm}</div>}
           </div>
           <button
             ref={orderBtn}
             type="button"
             onClick={onOrder}
             disabled={!model.canOrder}
-            className="gr-t h-[60px] shrink-0 rounded-[30px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-[#EFEDE7]"
-            style={{ background: model.canOrder ? '#14140F' : '#8A887C' }}
+            className="gr-t h-[60px] shrink-0 rounded-[30px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-cta-ink"
+            style={{ background: model.canOrder ? 'var(--color-cta)' : 'var(--color-off)' }}
           >
             {model.orderText}
           </button>
@@ -365,7 +372,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
           <button
             type="button"
             onClick={() => finishSetup(router)}
-            className="mt-1 mr-[6px] flex h-11 w-[calc(100%-6px)] items-center justify-center border-0 bg-transparent text-[15px] font-bold text-[#14140F]"
+            className="mt-1 mr-[6px] flex h-11 w-[calc(100%-6px)] items-center justify-center border-0 bg-transparent text-[15px] font-bold text-ink"
           >
             {gt('later')}
           </button>
@@ -376,7 +383,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
       <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 134}px + env(safe-area-inset-bottom))` }}>
         {s.toast && (
-          <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-[#14140F] px-5 py-2 text-[14px] leading-[1.35] font-semibold text-[#EFEDE7]">
+          <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-ink px-5 py-2 text-[14px] leading-[1.35] font-semibold text-paper">
             {s.toast.text}
           </div>
         )}

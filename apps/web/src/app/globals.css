@@ -19,6 +19,27 @@
   /* Something switched off or left out. */
   --color-coral: #f58a6c;
   --color-coral-ink: #451507;
+  /* Pieces shared by light and dark screens: light values here, dark ones in .night. */
+  --color-dark: #14140f;
+  --color-soft: #3f3f36;
+  --color-sheet: #efede7;
+  --color-bar: #ffffff;
+  --color-cta: #14140f;
+  --color-cta-ink: #efede7;
+  --color-go: #b8e0a8;
+  --color-good: #2c5233;
+  --color-bad: #a8321f;
+  --color-off: #8a887c;
+  --color-dim: #e6e4dc;
+  --color-note: #f6e2a0;
+  --color-note-ink: #14140f;
+  --color-bubble: #dcf0d2;
+  /* On an ink-coloured bar: quiet text, and a button. */
+  --color-on-ink: #bdbbb0;
+  --color-ink-button: #3a3a31;
+  /* Dark look. */
+  --color-coriander: #cdf56a;
+  --color-coriander-ink: #12180a;
 }
 
 /* Inter first; each Noto face only downloads when its script is on the page (unicode-range). */
@@ -63,6 +84,76 @@
 }
 
 @layer components {
+  /*
+   * The dark look (intro first; other screens follow). Re-points the colour tokens, so every utility
+   * inside follows. The page colour is baked into the plate photo's background: change both together.
+   */
+  .night {
+    --color-paper: #0b0b0a;
+    --color-card: rgb(255 255 255 / 0.1);
+    --color-ink: #fbfaf5;
+    --color-muted: #b9b8b1;
+    --color-track: rgb(255 255 255 / 0.18);
+    --color-soft: #d6d5cd;
+    --color-sheet: #1b1b18;
+    --color-bar: #1f1f1c;
+    --color-cta: #cdf56a;
+    --color-cta-ink: #12180a;
+    --color-go: #cdf56a;
+    --color-good: #b9d98c;
+    --color-bad: #ff9d82;
+    --color-off: #5d5c55;
+    --color-dim: rgb(255 255 255 / 0.04);
+    --color-note: #3b331a;
+    --color-note-ink: #f8e6a8;
+    --color-bubble: #1d3b2a;
+    --color-on-ink: #5a5a50;
+    --color-ink-button: #14140f;
+    --tile: rgb(255 255 255 / 0.1);
+    color-scheme: dark;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-family: var(--font-manrope), var(--font-noto-devanagari), var(--font-noto-bengali), var(--font-noto-tamil), var(--font-noto-telugu),
+      var(--font-noto-kannada), var(--font-noto-gujarati), system-ui, sans-serif;
+  }
+
+  /* A white, chosen card on a dark screen: the tokens turn light again inside it. */
+  .daylight {
+    --color-paper: #efede7;
+    --color-card: #ffffff;
+    --color-ink: #14140f;
+    --color-muted: #5a5a50;
+    --color-soft: #3f3f36;
+    --color-note: #f6e2a0;
+    --color-note-ink: #14140f;
+    --tile: #efede7;
+    color: var(--color-ink);
+  }
+
+  /* The steel plate food is served on. */
+  .plate {
+    background: #14140f;
+  }
+
+  .night .plate {
+    background: radial-gradient(circle at 34% 26%, #4a4a44, #262622 46%, #181816 74%);
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.2),
+      inset 0 0 0 4px rgb(0 0 0 / 0.22);
+  }
+
+  /* Glass: a sheen from the top left and a lit top edge. */
+  .glass {
+    background: linear-gradient(150deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.06) 50%, rgb(255 255 255 / 0.12));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.32),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+
+  .night button:focus-visible {
+    outline-color: #fff;
+  }
+
   /* 44px tall so the thumb is easy to grab; --fill is set inline from the value. */
   .budget-range {
     appearance: none;
@@ -76,13 +167,13 @@
   .budget-range::-webkit-slider-runnable-track {
     height: 0.375rem;
     border-radius: 1rem;
-    background: linear-gradient(to right, var(--color-leaf-ink) var(--fill), rgb(23 48 26 / 0.18) var(--fill));
+    background: linear-gradient(to right, var(--color-ink) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
   }
 
   .budget-range::-moz-range-track {
     height: 0.375rem;
     border-radius: 1rem;
-    background: linear-gradient(to right, var(--color-leaf-ink) var(--fill), rgb(23 48 26 / 0.18) var(--fill));
+    background: linear-gradient(to right, var(--color-ink) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
   }
 
   .budget-range::-webkit-slider-thumb {
@@ -90,22 +181,22 @@
     width: 1.75rem;
     height: 1.75rem;
     margin-top: -0.6875rem;
-    border: 0.3125rem solid var(--color-leaf-ink);
+    border: 0.3125rem solid var(--color-ink);
     border-radius: 50%;
-    background: #fff;
+    background: var(--color-paper);
   }
 
   .budget-range::-moz-range-thumb {
     box-sizing: border-box;
     width: 1.75rem;
     height: 1.75rem;
-    border: 0.3125rem solid var(--color-leaf-ink);
+    border: 0.3125rem solid var(--color-ink);
     border-radius: 50%;
-    background: #fff;
+    background: var(--color-paper);
   }
 
   .budget-range:focus-visible {
-    outline: 2px solid var(--color-leaf-ink);
+    outline: 2px solid #fff;
     outline-offset: 2px;
     border-radius: 1rem;
   }
@@ -114,6 +205,26 @@
     .step-in {
       animation: step-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
+
+    /* Tiles arrive one after another; --i is the place in the row. */
+    .tile-in {
+      animation: tile-in 460ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+      animation-delay: calc(var(--i, 0) * 55ms);
+    }
+
+    .tick-in {
+      animation: tick-in 260ms cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+
+    .bar-in {
+      transform-origin: left;
+      animation: bar-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    /* The welcome plate never quite stops turning. */
+    .plate-turn {
+      animation: plate-turn 180s linear infinite;
+    }
   }
 }
 
@@ -121,6 +232,31 @@
   from {
     opacity: 0;
     transform: translateX(0.75rem);
+  }
+}
+
+@keyframes tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.75rem) scale(0.94);
+  }
+}
+
+@keyframes tick-in {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+@keyframes bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes plate-turn {
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -157,6 +293,30 @@
     animation: wp-in2 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }
 
+  /* A list arrives row by row rather than as one block. */
+  .wp-list.wp-a,
+  .wp-list.wp-b {
+    animation: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .wp-list.wp-a > * {
+      animation: wp-in 340ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+      animation-delay: calc(var(--n, 0) * 45ms);
+    }
+
+    .wp-list.wp-b > * {
+      animation: wp-in2 340ms cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+      animation-delay: calc(var(--n, 0) * 45ms);
+    }
+    .wp-list > :nth-child(2) { --n: 1; }
+    .wp-list > :nth-child(3) { --n: 2; }
+    .wp-list > :nth-child(4) { --n: 3; }
+    .wp-list > :nth-child(5) { --n: 4; }
+    .wp-list > :nth-child(6) { --n: 5; }
+    .wp-list > :nth-child(7) { --n: 6; }
+  }
+
   .wp-scroll {
     scrollbar-width: none;
   }
@@ -173,12 +333,9 @@
   }
 }
 
-/* The planning loader: food lands on the thali one by one, stays, then clears if planning takes longer. */
-@keyframes pl-food {
-  0% { transform: scale(0); }
-  10% { transform: scale(1.14); }
-  15%, 88% { transform: scale(1); }
-  96%, 100% { transform: scale(0); }
+/* The planning loader. CSS only: planning blocks the main thread, and these keep moving. */
+@keyframes pl-ring {
+  from { transform: rotate(-1080deg); }
 }
 
 @keyframes pl-step {
@@ -186,16 +343,20 @@
   14%, 86% { opacity: 1; }
 }
 
+@keyframes pl-step-last {
+  from { opacity: 0; }
+  14% { opacity: 1; }
+}
+
 @keyframes pl-bar {
-  from { transform: scaleX(0); }
+  from { transform: translateX(-100%); }
+}
+
+@keyframes pl-land {
+  from { opacity: 0; transform: scale(0.3) rotate(-70deg); }
 }
 
 @layer components {
-  /* 3.6s, so the loader's 9s end while the thali is full. */
-  .pl-food {
-    animation: pl-food 3.6s ease-out infinite both;
-  }
-
   .pl-step {
     animation: pl-step linear both;
   }
@@ -208,17 +369,17 @@
     animation: pl-bar linear both;
   }
 
-  /* The bar and its text stay: they say how far along it is. */
-  @media (prefers-reduced-motion: reduce) {
-    .pl-food {
-      animation: none;
+  /* The bar and its text stay under reduced motion: they say how far along it is. */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Three turns, slowing to a stop as the week fills. */
+    .pl-ring {
+      animation: pl-ring cubic-bezier(0.25, 0.3, 0.25, 1) both;
+    }
+
+    .pl-land {
+      animation: pl-land 520ms cubic-bezier(0.25, 1.5, 0.45, 1) both;
     }
   }
-}
-
-@keyframes pl-step-last {
-  from { opacity: 0; }
-  14% { opacity: 1; }
 }
 
 /* Groceries (design/groceries-reference.html). Transform, opacity and colour only. */
@@ -236,6 +397,23 @@
 @layer components {
   .gr-in {
     animation: gr-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  /* The store cards stay put while the list slides under them. */
+  .store-bar {
+    background: linear-gradient(var(--color-paper) 88%, transparent);
+  }
+
+  /* An item dropping into the cart as the store confirms it. */
+  .cart-item {
+    opacity: 0.18;
+    transform: scale(0.82);
+    transition: opacity 180ms, transform 320ms cubic-bezier(0.3, 1.7, 0.5, 1);
+  }
+
+  .cart-item-in {
+    opacity: 1;
+    transform: none;
   }
 
   /* Ticks, greying and card changes. */
@@ -262,6 +440,7 @@
     }
 
     .gr-t,
+    .cart-item,
     .gr-bar {
       transition: none;
     }
@@ -300,7 +479,77 @@
   }
 }
 
+/* The meal plate settles in with a quarter turn; steam drifts off it. */
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    transform: rotate(-50deg) scale(0.72);
+  }
+}
+
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translateY(30%) scaleX(0.7);
+  }
+  35% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-55%) scaleX(1.5);
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
 @layer components {
+  .steam i {
+    position: absolute;
+    bottom: 0;
+    left: 6%;
+    width: 30%;
+    height: 78%;
+    opacity: 0;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.5), transparent);
+  }
+
+  .steam i:nth-child(2) {
+    left: 38%;
+    height: 100%;
+  }
+
+  .steam i:nth-child(3) {
+    left: 66%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .plate-in {
+      animation: plate-in 900ms cubic-bezier(0.2, 1.1, 0.3, 1);
+    }
+
+    .steam i {
+      animation: steam 5.2s ease-in-out infinite;
+    }
+
+    .steam i:nth-child(2) {
+      animation-delay: 1.6s;
+    }
+
+    .steam i:nth-child(3) {
+      animation-delay: 3.1s;
+    }
+
+    .grow-up {
+      transform-origin: bottom;
+      animation: grow-up 520ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+  }
+
   .hm-a {
     animation: hm-in 300ms cubic-bezier(0.2, 0.8, 0.3, 1);
   }

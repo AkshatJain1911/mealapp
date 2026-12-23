@@ -43,6 +43,8 @@ export const te: Catalogue = {
   'budget.slider': 'ఒక్కొక్కరికి వారపు బడ్జెట్, రూపాయల్లో',
   'budget.household': '{people}, ఇల్లంతా',
   'budget.presets': 'లేదా ఒకటి ఎంచుకోండి',
+  'budget.delivery': 'ఆర్డర్ చేస్తే, ఈ డబ్బుతో దాదాపు {n} భోజనాలు',
+  'budget.delivery.hint': 'ఒక్కరికి, ఒక భోజనానికి దాదాపు {x}',
 
   'diet.title': 'మీరు ఇంట్లో ఏం తింటారు?',
   'diet.body': 'మీకు సరిపోయే వంటకాలనే ప్లాన్ చేస్తాం.',

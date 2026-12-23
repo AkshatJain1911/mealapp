@@ -1,9 +1,10 @@
 /**
  * The food icons from design/groceries-reference.html, shape for shape. The reference builds each one
  * from four primitives (circle, ellipse, filled path, stroked path) on a 48×48 grid; so does this.
- * Decorative: always aria-hidden. No photos, no emoji.
+ * Decorative: always aria-hidden. Used for items that have no photo (grocery-photos.ts).
  */
 import type { CSSProperties } from 'react';
+import { GROCERY_PHOTOS } from '../grocery-photos';
 
 type Shape =
   | ['c', number, number, number, string]
@@ -90,8 +91,9 @@ function draw(s: Shape, k: number) {
   }
 }
 
-/** One food icon on its tinted tile. `size` and `radius` come from where it sits (row 46/16, cart 44/15). */
-export function GroceryIcon({ icon, size, radius, tint, className, style }: {
+/** One item: its photo when there is one, else its icon on a tinted tile. `size` and `radius` come from where it sits (row 46/16, cart 44/15). */
+export function GroceryIcon({ id, icon, size, radius, tint, className, style }: {
+  id: string;
   icon: IconId;
   size: number;
   radius: number;
@@ -99,6 +101,13 @@ export function GroceryIcon({ icon, size, radius, tint, className, style }: {
   className?: string;
   style?: CSSProperties;
 }) {
+  const photo = GROCERY_PHOTOS[id];
+  if (photo) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- already the size it is shown at
+      <img src={photo.src} alt="" width={size} height={size} loading="lazy" decoding="async" draggable={false} className={`block shrink-0 ${className ?? ''}`} style={{ width: size, height: size, borderRadius: radius, ...style }} />
+    );
+  }
   return (
     <svg
       width={size}
@@ -106,7 +115,7 @@ export function GroceryIcon({ icon, size, radius, tint, className, style }: {
       viewBox="0 0 48 48"
       aria-hidden="true"
       className={`block shrink-0 ${className ?? ''}`}
-      style={{ borderRadius: radius, background: tint, ...style }}
+      style={{ borderRadius: radius, background: `var(--tile, ${tint})`, ...style }}
     >
       {ICONS[icon].map(draw)}
     </svg>

@@ -59,7 +59,7 @@ export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
     <Sheet
       label={pt('cook.label')}
       onClose={onClose}
-      className="flex max-h-[calc(100%-24px)] flex-col rounded-t-[34px] bg-[#EFEDE7] px-5 pt-[22px]"
+      className="flex max-h-[calc(100%-24px)] flex-col rounded-t-[34px] bg-sheet px-5 pt-[22px]"
       style={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
     >
       {(grab) => (
@@ -67,7 +67,7 @@ export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
           <div {...grab} className="flex shrink-0 items-start gap-3">
             <div className="flex-1 basis-0">
               <h2 className="m-0 text-[25px] leading-[1.15] font-extrabold tracking-[-0.9px]">{pt('cook.title', { day: dayInfo(plan, day).full })}</h2>
-              <p className="mt-[5px] mb-0 text-[14px] leading-[1.4] text-[#5A5A50]">{pt('cook.body')}</p>
+              <p className="mt-[5px] mb-0 text-[14px] leading-[1.4] text-muted">{pt('cook.body')}</p>
             </div>
             <CloseButton onClose={onClose} />
           </div>
@@ -77,7 +77,7 @@ export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
               {LANGUAGES.map((l) => (
                 <label
                   key={l.code}
-                  className="relative grid h-11 cursor-pointer place-items-center rounded-full bg-white text-[14px] font-bold text-[#14140F] has-checked:bg-[#14140F] has-checked:text-[#EFEDE7] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[#14140F]"
+                  className="relative grid h-11 cursor-pointer place-items-center rounded-full bg-card text-[14px] font-bold text-ink has-checked:bg-ink has-checked:text-paper has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                 >
                   <input
                     type="radio"
@@ -94,17 +94,17 @@ export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
             </div>
           </fieldset>
           <div
-            className="wp-scroll mt-[14px] h-[420px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-[24px] rounded-tr-[6px] bg-[#DCF0D2] px-[18px] py-4"
+            className="wp-scroll mt-[14px] h-[420px] min-h-0 shrink overflow-y-auto overscroll-contain rounded-[24px] rounded-tr-[6px] bg-bubble px-[18px] py-4"
             tabIndex={0}
             role="region"
             aria-label={pt('cook.preview')}
           >
             {message !== null ? (
-              <p lang={lang} className="m-0 text-[15.5px] leading-[1.55] break-words whitespace-pre-wrap text-[#14140F]"><Formatted text={message} /></p>
+              <p lang={lang} className="m-0 text-[15.5px] leading-[1.55] break-words whitespace-pre-wrap text-ink"><Formatted text={message} /></p>
             ) : failed === lang ? (
               <div role="alert" className="text-[15px] leading-[1.5]">
                 <p className="m-0">{pt('cook.failed')}</p>
-                <button type="button" onClick={() => { setFailed(null); setTries((n) => n + 1); }} className="mt-2 h-11 cursor-pointer rounded-full border-0 bg-white px-5 font-bold text-[#14140F]">{pt('cook.retry')}</button>
+                <button type="button" onClick={() => { setFailed(null); setTries((n) => n + 1); }} className="mt-2 h-11 cursor-pointer rounded-full border-0 bg-card px-5 font-bold text-ink">{pt('cook.retry')}</button>
               </div>
             ) : null}
           </div>
@@ -114,12 +114,12 @@ export function CookSheet({ plan, day, recipes = {}, addons = [], onClose }: {
               target="_blank"
               rel="noopener noreferrer"
               onClick={onClose}
-              className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-[#14140F] text-[17px] font-bold text-[#EFEDE7] no-underline"
+              className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-cta text-[17px] font-bold text-cta-ink no-underline"
             >
               {pt('cook.send')}
             </a>
           ) : (
-            <span aria-disabled="true" className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-[#14140F] text-[17px] font-bold text-[#EFEDE7] opacity-40">{pt('cook.send')}</span>
+            <span aria-disabled="true" className="mt-[14px] grid h-[60px] w-full shrink-0 place-items-center rounded-[30px] bg-cta text-[17px] font-bold text-cta-ink opacity-40">{pt('cook.send')}</span>
           )}
         </>
       )}

@@ -34,7 +34,7 @@ export function MoodSheet({ title, mood, onMood, groups, onEatOut, onClose }: {
     <Sheet
       label={title}
       onClose={onClose}
-      className="flex h-[min(744px,calc(100%-24px))] flex-col rounded-t-[34px] bg-[#EFEDE7] pt-[22px]"
+      className="flex h-[min(744px,calc(100%-24px))] flex-col rounded-t-[34px] bg-sheet pt-[22px]"
     >
       {(grab) => (
         <>
@@ -51,8 +51,7 @@ export function MoodSheet({ title, mood, onMood, groups, onEatOut, onClose }: {
                   type="button"
                   aria-pressed={on}
                   onClick={() => onMood(m)}
-                  className="h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold"
-                  style={{ background: on ? '#14140F' : '#FFFFFF', color: on ? '#EFEDE7' : '#14140F' }}
+                  className={`h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold ${on ? 'bg-ink text-paper' : 'bg-card text-ink'}`}
                 >
                   {ht(`mood.${m}`)}
                 </button>
@@ -63,28 +62,28 @@ export function MoodSheet({ title, mood, onMood, groups, onEatOut, onClose }: {
             {groups.map((g) => (
               <section key={g.title} className="mt-4">
                 <h3 className="mx-[6px] my-0 text-[17px] font-extrabold tracking-[-0.4px]">{g.title}</h3>
-                <p className="mx-[6px] mt-px mb-2 text-[13px] leading-[1.4] text-[#5A5A50]">{g.note}</p>
+                <p className="mx-[6px] mt-px mb-2 text-[13px] leading-[1.4] text-muted">{g.note}</p>
                 <div className="flex flex-col gap-[6px]">
                   {g.rows.map((o) => (
                     <button
                       key={o.key}
                       type="button"
                       onClick={o.onPick}
-                      className="box-border flex min-h-[70px] w-full items-center gap-[13px] rounded-[24px] border-0 bg-white py-2 pr-4 pl-[10px] text-left text-[#14140F]"
+                      className="box-border flex min-h-[70px] w-full items-center gap-[13px] rounded-[24px] border-0 bg-card py-2 pr-4 pl-[10px] text-left text-ink"
                     >
-                      <Plate of={o.plate} size={52} />
+                      <Plate of={o.plate} size={60} />
                       <span className="min-w-0 flex-1 basis-0">
                         <span className="block text-[17px] leading-[1.25] font-bold tracking-[-0.4px]">{o.name}</span>
-                        <span className="mt-[2px] block text-[13px] text-[#5A5A50]">{o.meta}</span>
+                        <span className="mt-[2px] block text-[13px] text-muted">{o.meta}</span>
                       </span>
-                      {o.right && <span className="shrink-0 text-[14px] font-bold text-[#2C5233]">{o.right}</span>}
+                      {o.right && <span className="shrink-0 text-[14px] font-bold text-good">{o.right}</span>}
                     </button>
                   ))}
                 </div>
               </section>
             ))}
             {onEatOut && (
-              <button type="button" onClick={onEatOut} className="mt-4 min-h-[60px] w-full rounded-[30px] border-2 border-solid border-[#D3D0C6] bg-transparent text-[16px] font-bold text-[#14140F]">
+              <button type="button" onClick={onEatOut} className="mt-4 min-h-[60px] w-full rounded-[30px] border-2 border-solid border-track bg-transparent text-[16px] font-bold text-ink">
                 {ht('eat_out')}
               </button>
             )}

@@ -22,7 +22,7 @@ const SITUATIONS: readonly [Situation, string][] = [
   ['fresh', 'Fresh plan, nothing done today'],
 ];
 
-const pill = (on: boolean) => ({ background: on ? '#14140F' : '#FFFFFF', color: on ? '#EFEDE7' : '#14140F' });
+const pill = (on: boolean) => ({ background: on ? 'var(--color-ink)' : 'var(--color-card)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
 export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSituation, onClose }: {
@@ -35,17 +35,20 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
   onClose: () => void;
 }) {
   return (
-    <Sheet label="Dev: try different moments" onClose={onClose} className="flex max-h-[calc(100%-24px)] flex-col rounded-t-[34px] bg-[#EFEDE7] px-5 pt-[22px]" style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
+    <Sheet label="Dev: try different moments" onClose={onClose} className="flex max-h-[calc(100%-24px)] flex-col rounded-t-[34px] bg-sheet px-5 pt-[22px]" style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
       {(grab) => (
         <>
           <div {...grab} className="flex items-center gap-3">
             <div className="min-w-0 flex-1 basis-0">
               <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.7px]">Try different moments</h2>
-              <div className="mt-1 text-[13px] text-[#5A5A50]">Development only. {overridden ? `Clock set to ${WEEKDAYS_SHORT[weekday]} ${hhmm(minutes)}.` : 'Real clock.'}</div>
+              <div className="mt-1 text-[13px] text-muted">Development only. {overridden ? `Clock set to ${WEEKDAYS_SHORT[weekday]} ${hhmm(minutes)}.` : 'Real clock.'}</div>
             </div>
             <CloseButton onClose={onClose} />
           </div>
           <div className="wp-scroll mt-3 min-h-0 overflow-y-auto">
+            {/* A full reload on purpose: the intro starts from a fresh page. */}
+            {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
+            <button type="button" onClick={() => window.location.assign('/?intro')} className="mb-4 h-[50px] w-full rounded-[25px] border-0 bg-card px-5 text-left text-[14px] font-bold text-ink">Play the welcome screen again</button>
             <div className="text-[15px] font-bold">Day</div>
             <div className="mt-2 grid grid-cols-7 gap-1">
               {WEEKDAYS_SHORT.map((d, i) => (
@@ -60,13 +63,13 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
             </div>
             <label className="mt-2 flex h-12 items-center gap-3 text-[14px] font-semibold">
               Exact time
-              <input type="time" value={hhmm(minutes)} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) onClock(weekday, h! * 60 + m!); }} className="h-11 rounded-[14px] border-0 bg-white px-3 text-[16px]" />
+              <input type="time" value={hhmm(minutes)} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) onClock(weekday, h! * 60 + m!); }} className="h-11 rounded-[14px] border-0 bg-card px-3 text-[16px]" />
             </label>
-            <button type="button" onClick={onReal} className="h-11 rounded-[22px] border-0 bg-white px-4 text-[14px] font-bold">Use the real clock</button>
+            <button type="button" onClick={onReal} className="h-11 rounded-[22px] border-0 bg-card px-4 text-[14px] font-bold">Use the real clock</button>
             <div className="mt-4 text-[15px] font-bold">What’s going on</div>
             <div className="mt-2 flex flex-col gap-[7px]">
               {SITUATIONS.map(([s, label]) => (
-                <button key={s} type="button" onClick={() => onSituation(s)} className="h-[50px] rounded-[25px] border-0 bg-white px-5 text-left text-[14px] font-bold text-[#14140F]">{label}</button>
+                <button key={s} type="button" onClick={() => onSituation(s)} className="h-[50px] rounded-[25px] border-0 bg-card px-5 text-left text-[14px] font-bold text-ink">{label}</button>
               ))}
             </div>
           </div>

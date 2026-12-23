@@ -1,30 +1,31 @@
 'use client';
 
-import { m, useReducedMotion } from 'framer-motion';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { ft, type FirstRunKey, type LanguageCode } from '@/i18n/first-run';
 import { Heading, PrimaryButton, Screen } from '../ui';
-import { CartMock, SavingsMock, SpinMock } from './mocks';
-import { FRAME_H, FRAME_W, PhoneFrame } from './phone-frame';
+import { CartScene } from './cart-scene';
+import { SavingsScene } from './savings-scene';
+import { SpinScene } from './spin-scene';
 
-const SLIDES: readonly { id: string; title: FirstRunKey; body: FirstRunKey; mock: ReactNode }[] = [
-  { id: 'cart', title: 'features.cart.title', body: 'features.cart.body', mock: <CartMock /> },
-  { id: 'spin', title: 'features.spin.title', body: 'features.spin.body', mock: <SpinMock /> },
-  { id: 'save', title: 'features.save.title', body: 'features.save.body', mock: <SavingsMock /> },
+/** Each feature is a short animated scene. `ms`: how long autoplay stays, enough to see how it ends. */
+const SLIDES: readonly { id: string; title: FirstRunKey; body: FirstRunKey; scene: ComponentType<{ lang: LanguageCode; still: boolean }>; ms: number; playable?: true }[] = [
+  { id: 'cart', title: 'features.cart.title', body: 'features.cart.body', scene: CartScene, ms: 7000 },
+  { id: 'spin', title: 'features.spin.title', body: 'features.spin.body', scene: SpinScene, ms: 12500, playable: true },
+  { id: 'save', title: 'features.save.title', body: 'features.save.body', scene: SavingsScene, ms: 0 },
 ];
 
-const AUTO_MS = 4000;       // one pass through the slides, then it stops
-const SIDE_SCALE = 0.84;    // neighbours, relative to the centre phone
-const SNAP = { type: 'spring', stiffness: 320, damping: 34, mass: 0.9 } as const;
+/** Scenes are drawn at this size, in px, then scaled to the space between the caption and the dots. */
+const SCENE_W = 350;
+const SCENE_H = 420;
 
-/** Scale that fits the phone in the space left between the caption and the dots. */
 function useFitScale() {
   const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.7);
+  const [scale, setScale] = useState(1);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const fit = () => setScale(Math.max(0.4, Math.min(1, el.clientHeight / FRAME_H, (el.clientWidth * 0.66) / FRAME_W)));
+    const fit = () => setScale(Math.max(0.4, Math.min(1.15, el.clientHeight / SCENE_H, (el.clientWidth + 16) / SCENE_W)));
     fit();
     const ro = new ResizeObserver(fit);
     ro.observe(el);
@@ -44,14 +45,13 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
   // Auto-advance once through, stopping at the last slide or at the first touch, key or focus.
   useEffect(() => {
     if (!auto || reduce || index >= SLIDES.length - 1) return;
-    const id = window.setTimeout(() => setIndex((i) => i + 1), AUTO_MS);
+    const id = window.setTimeout(() => setIndex((i) => i + 1), SLIDES[index]!.ms);
     return () => clearTimeout(id);
   }, [auto, reduce, index]);
   const stop = () => setAuto(false);
   const go = (i: number) => { stop(); setIndex(Math.max(0, Math.min(SLIDES.length - 1, i))); };
 
-  const w = FRAME_W * scale;
-  const offset = w / 2 + (w * SIDE_SCALE) / 2 + 14; // centre to neighbour centre: they peek in at the edges
+  const { id, scene: Scene, playable } = SLIDES[index]!;
 
   return (
     <Screen
@@ -92,47 +92,36 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
               {i === 0 ? (
                 <Heading ref={heading} className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1]">{ft(lang, s.title)}</Heading>
               ) : (
-                <p className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1] font-extrabold tracking-[-0.035em]">{ft(lang, s.title)}</p>
+                <p className="text-[clamp(1.5rem,7vw,1.75rem)] leading-[1.1] font-semibold tracking-[-0.045em]">{ft(lang, s.title)}</p>
               )}
               <p className="mx-auto mt-2 max-w-[22rem] text-[14px] leading-snug text-muted">{ft(lang, s.body)}</p>
             </m.div>
           ))}
         </div>
 
-        <div ref={stage} className="relative mt-4 min-h-0 flex-1 touch-pan-y">
-          {SLIDES.map((s, i) => {
-            const rel = i - index;
-            const centre = rel === 0;
-            return (
-              <m.div
-                key={s.id}
-                role="group"
-                aria-roledescription="slide"
-                aria-label={ft(lang, 'features.slide', { n: i + 1, total: SLIDES.length })}
-                aria-hidden={!centre}
-                inert={!centre}
-                className="absolute top-1/2 left-1/2"
-                style={{ width: FRAME_W, height: FRAME_H, marginLeft: -FRAME_W / 2, marginTop: -FRAME_H / 2, zIndex: centre ? 2 : 1 }}
-                initial={false}
-                animate={{ x: rel * offset, scale: centre ? scale : scale * SIDE_SCALE, opacity: Math.abs(rel) > 1 ? 0 : centre ? 1 : 0.45 }}
-                transition={reduce ? { duration: 0.2 } : SNAP}
-                drag={centre ? 'x' : false}
-                dragSnapToOrigin
-                dragElastic={0.35}
-                dragConstraints={{ left: 0, right: 0 }}
-                onDragEnd={(_, info) => {
-                  if (info.offset.x < -48 || info.velocity.x < -450) go(index + 1);
-                  else if (info.offset.x > 48 || info.velocity.x > 450) go(index - 1);
-                }}
-                onClick={centre ? undefined : () => go(i)}
-              >
-                <PhoneFrame>{s.mock}</PhoneFrame>
-              </m.div>
-            );
-          })}
-        </div>
+        <m.div
+          ref={stage}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={ft(lang, 'features.slide', { n: index + 1, total: SLIDES.length })}
+          className="relative mt-4 min-h-0 flex-1 touch-pan-y"
+          onPanEnd={(_, info) => {
+            if (info.offset.x < -48 || info.velocity.x < -450) go(index + 1);
+            else if (info.offset.x > 48 || info.velocity.x > 450) go(index - 1);
+          }}
+        >
+          {/* Remounted on every visit, so the scene plays from the start. The caption carries the meaning; only the wheel can be played with. */}
+          <AnimatePresence>
+            <m.div key={id} aria-hidden={playable ? undefined : true} className="pointer-events-none absolute top-1/2 left-1/2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.25 }}>
+              {/* Centred by margins: on short phones the unscaled box is taller than its space. */}
+              <div className="relative" style={{ width: SCENE_W, height: SCENE_H, marginLeft: -SCENE_W / 2, marginTop: -SCENE_H / 2, scale }}>
+                <Scene lang={lang} still={reduce} />
+              </div>
+            </m.div>
+          </AnimatePresence>
+        </m.div>
 
-        <div className="flex justify-center gap-1 pt-2">
+        <div className="flex justify-center pt-2">
           {SLIDES.map((s, i) => (
             <button
               key={s.id}
@@ -140,14 +129,12 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
               onClick={() => go(i)}
               aria-label={ft(lang, 'features.show', { n: i + 1 })}
               aria-current={i === index ? 'true' : undefined}
-              className="grid size-11 place-items-center rounded-full"
+              className="grid h-11 w-12 place-items-center rounded-full"
             >
-              <m.span
-                className="block size-2.5 rounded-full bg-ink"
-                initial={false}
-                animate={{ opacity: i === index ? 1 : 0.2, scale: i === index ? 1 : 0.8 }}
-                transition={{ duration: 0.2 }}
-              />
+              <span className={`block h-[5px] w-9 overflow-hidden rounded-full ${i < index || (i === index && !(auto && s.ms)) ? 'bg-ink' : 'bg-ink/20'}`}>
+                {/* Autoplay shows how long is left. */}
+                {i === index && auto && s.ms > 0 && <m.span className="block h-full rounded-full bg-ink" style={{ originX: 0 }} initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: s.ms / 1000, ease: 'linear' }} />}
+              </span>
             </button>
           ))}
         </div>

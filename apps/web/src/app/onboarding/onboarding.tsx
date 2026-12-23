@@ -1,14 +1,18 @@
 'use client';
 
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ONBOARDING_ORDER, canVisitStep, nextOnboardingStep, stepAfter, stepBefore,
   type OnboardingDraft, type OnboardingStepId,
 } from '@mealapp/core';
+import { introFontVar } from '@/first-run/intro-font';
+import thali from '@/first-run/welcome/thali.webp';
 import { savedLanguage } from '@/first-run/storage';
 import { LanguageContext, useI18n } from '@/i18n/use-i18n';
 import { goBack, startSetup } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
 import { TopBar } from './ui';
@@ -32,9 +36,23 @@ const fromPlan = () => new URLSearchParams(window.location.search).get('from') =
 const go = (screen: OnboardingStepId, how: 'pushState' | 'replaceState' = 'pushState') =>
   window.history[fromPlan() ? 'replaceState' : how](null, '', `?step=${screen}${fromPlan() ? '&from=plan' : ''}`);
 
-export function OnboardingShell({ children }: { children?: React.ReactNode }) {
+/** The intro's dark look carries on. Its thali waits in the corner and turns a little with every question. */
+export function OnboardingShell({ step = 0, children }: { step?: number; children?: React.ReactNode }) {
   const { lang } = useI18n();
-  return <main lang={lang} className="mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-6 pt-5">{children}</main>;
+  useNightPage();
+  return (
+    <div className={`night ${introFontVar}`}>
+      <main lang={lang} className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-5 pt-5">
+        <div aria-hidden className="pointer-events-none absolute -top-40 -right-48 -z-10 size-[27rem] opacity-60">
+          <div className="size-full transition-transform duration-1000 ease-[cubic-bezier(0.3,1.3,0.4,1)] motion-reduce:transition-none" style={{ transform: `rotate(${step * 52}deg)` }}>
+            <Image src={thali} alt="" sizes="432px" className="size-full" draggable={false} loading="eager" />
+          </div>
+          <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
+        </div>
+        {children}
+      </main>
+    </div>
+  );
 }
 
 // The language only changes in the intro, on another page; React re-reads it when this page is shown again.
@@ -85,7 +103,7 @@ function Questions() {
   const Step = STEPS[screen];
 
   return (
-    <OnboardingShell>
+    <OnboardingShell step={ONBOARDING_ORDER.indexOf(screen)}>
       <div ref={main} key={screen} className="flex flex-1 flex-col">
         <TopBar
           step={ONBOARDING_ORDER.indexOf(screen) + 1} total={TOTAL}

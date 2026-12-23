@@ -38,59 +38,59 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, on
     <Sheet
       label={title}
       onClose={onCancel}
-      className="gr-t rounded-t-[34px] px-5 pt-[26px]"
-      style={{ background: ready ? '#B8E0A8' : '#EFEDE7', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
+      className={`gr-t rounded-t-[34px] px-5 pt-[26px] ${ready ? 'daylight' : 'text-ink'}`}
+      style={{ background: ready ? 'var(--color-go)' : 'var(--color-sheet)', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
     >
       {(grab) => (
         <>
           <div {...grab}>
             <h2 aria-live="polite" className="m-0 pr-5 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{title}</h2>
-            <p className="mt-2 mb-0 text-[15px] leading-[1.45] text-[#3F3F36]">{note}</p>
+            <p className="mt-2 mb-0 text-[15px] leading-[1.45] text-soft">{note}</p>
           </div>
-          <div className="mt-5 flex h-[150px] flex-wrap content-start gap-[6px] overflow-hidden" aria-hidden="true">
+          <div className="mt-5 flex h-[150px] [@media(max-height:640px)]:h-[94px] flex-wrap content-start gap-[6px] overflow-hidden" aria-hidden="true">
             {list.slice(0, 21).map((i, n) => (
               <GroceryIcon
                 key={i.id}
+                id={i.id}
                 icon={i.icon}
                 size={44}
                 radius={15}
                 tint={i.tint}
-                className="gr-t"
-                style={{ opacity: ranOut.has(i.id) ? 0.2 : ready || n < run.done ? 1 : 0.2 }}
+                className={`cart-item ${!ranOut.has(i.id) && (ready || n < run.done) ? 'cart-item-in' : ''}`}
               />
             ))}
           </div>
           {!ready && !failed && (
             <>
-              <div className="mt-5 h-3 overflow-hidden rounded-[6px] bg-[#DEDCD4]">
-                <div className="gr-bar h-3 rounded-[6px] bg-[#14140F]" style={{ transform: `scaleX(${total ? Math.min(1, run.done / total) : 0})` }} />
+              <div className="mt-5 h-3 overflow-hidden rounded-[6px] bg-track">
+                <div className="gr-bar h-3 rounded-[6px] bg-go" style={{ transform: `scaleX(${total ? Math.min(1, run.done / total) : 0})` }} />
               </div>
               <div className="mt-[14px] flex h-[58px] items-center justify-center">
-                <button type="button" onClick={onCancel} className="h-12 border-0 bg-transparent px-6 text-[15px] font-bold text-[#14140F]">
+                <button type="button" onClick={onCancel} className="h-12 border-0 bg-transparent px-6 text-[15px] font-bold text-ink">
                   {gt('cart.cancel')}
                 </button>
               </div>
             </>
           )}
           {failed && (
-            <button type="button" onClick={onCancel} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-[#14140F] text-[17px] font-bold text-[#EFEDE7]">
+            <button type="button" onClick={onCancel} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-ink text-[17px] font-bold text-paper">
               {gt('cart.close')}
             </button>
           )}
           {ready && (
             <>
-              <div className="mt-[18px] rounded-[24px] bg-[rgba(255,255,255,0.62)] px-[18px] py-[6px]">
+              <div className="mt-[18px] rounded-[24px] bg-[rgba(255,255,255,0.5)] px-[18px] py-[6px]">
                 {readyRows({ added, ranOut: list.filter((i) => ranOut.has(i.id)), notSold, quote, picks, shop }).map((r) => (
                   <div key={r.a} className="flex min-h-[42px] items-center justify-between gap-3 text-[15px]">
-                    <span className="text-[#3F3F36]">{r.a}</span>
+                    <span className="text-soft">{r.a}</span>
                     <span className="text-right font-bold">{r.b}</span>
                   </div>
                 ))}
               </div>
-              <button type="button" onClick={onPay} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-[#14140F] text-[17px] font-bold text-[#EFEDE7]">
+              <button type="button" onClick={onPay} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-ink text-[17px] font-bold text-paper">
                 {gt('cart.pay', { store: shop })}
               </button>
-              <p className="mt-3 mb-0 text-center text-[13px] text-[#3F3F36]">{gt('cart.nothing')}</p>
+              <p className="mt-3 mb-0 text-center text-[13px] text-soft">{gt('cart.nothing')}</p>
             </>
           )}
         </>

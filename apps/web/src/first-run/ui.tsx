@@ -22,7 +22,7 @@ export function Screen({ children, footer, as = 'section', onSubmit, delay = 0, 
       exit={{ opacity: 0, x: -18, transition: { duration: 0.16, ease: 'easeIn' } }}
       {...(as === 'form' ? { noValidate: true, onSubmit: (e: React.FormEvent) => { e.preventDefault(); onSubmit?.(); } } : {})}
     >
-      <div className={scroll ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6' : 'flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-3 pb-2'}>{children}</div>
+      <div className={scroll ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-6' : 'flex min-h-0 flex-1 flex-col px-5 pt-3 pb-2'}>{children}</div>
       <div className="px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</div>
     </Tag>
   );
@@ -30,7 +30,7 @@ export function Screen({ children, footer, as = 'section', onSubmit, delay = 0, 
 
 export function Heading({ children, ref, className = '' }: { children: ReactNode; ref?: Ref<HTMLHeadingElement>; className?: string }) {
   return (
-    <h1 ref={ref} tabIndex={-1} className={`font-extrabold tracking-[-0.035em] text-ink focus:outline-none ${className}`}>
+    <h1 ref={ref} tabIndex={-1} className={`font-semibold tracking-[-0.045em] text-ink focus:outline-none ${className}`}>
       {children}
     </h1>
   );
@@ -48,7 +48,7 @@ export function PrimaryButton({ children, disabled, type = 'button', onClick }: 
       disabled={disabled}
       onClick={onClick}
       whileTap={disabled ? undefined : { scale: 0.98 }}
-      className="grid h-[60px] w-full place-items-center rounded-full bg-ink text-[17px] font-bold text-white disabled:bg-ink/15 disabled:text-ink/40"
+      className={`grid h-[60px] w-full place-items-center rounded-full text-[17px] font-bold ${disabled ? 'glass text-ink/50' : 'bg-coriander text-coriander-ink'}`}
     >
       {children}
     </m.button>
@@ -67,6 +67,8 @@ export function Choice({ name, value, checked, onSelect, className, children }: 
   return (
     <m.label
       whileTap={{ scale: 0.97 }}
+      // whileTap makes its element a tab stop; the radio inside is the one to focus.
+      tabIndex={-1}
       className={`cursor-pointer select-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${className}`}
     >
       <input type="radio" name={name} value={value} checked={checked} onChange={onSelect} onClick={checked ? onSelect : undefined} className="sr-only" />
@@ -82,7 +84,7 @@ export function BackButton({ label, onClick }: { label: string; onClick: () => v
       onClick={onClick}
       whileTap={{ scale: 0.94 }}
       aria-label={label}
-      className="grid size-11 place-items-center rounded-full bg-card text-ink"
+      className="grid size-11 place-items-center rounded-full glass text-ink"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M15 5l-7 7 7 7" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />

@@ -43,6 +43,8 @@ export const bn: Catalogue = {
   'budget.slider': 'জনপ্রতি সাপ্তাহিক বাজেট, টাকায়',
   'budget.household': '{people}, পুরো বাড়ি',
   'budget.presets': 'অথবা একটি বেছে নিন',
+  'budget.delivery': 'বাইরে থেকে আনালে এই টাকায় প্রায় {n} বেলার খাবার',
+  'budget.delivery.hint': 'একজনের জন্য, প্রতি বেলা প্রায় {x}',
 
   'diet.title': 'বাড়িতে কী খান?',
   'diet.body': 'যা আপনার সঙ্গে মেলে, শুধু সেই খাবারই প্ল্যান করব।',
