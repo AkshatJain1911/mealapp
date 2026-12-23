@@ -6,7 +6,6 @@ export const en = {
   'people.other': '{n} people',
 
   'nav.back': 'Back',
-  'nav.skip': 'Skip',
   'nav.continue': 'Continue',
   'nav.finish': 'See your week’s plan',
   'nav.step': 'Step {n} of {total}',
@@ -43,8 +42,10 @@ export const en = {
   'budget.slider': 'Weekly budget per person in rupees',
   'budget.household': '{people}, whole house',
   'budget.presets': 'Or pick one',
-  'budget.delivery': 'Ordering in, this buys about {n} meals',
-  'budget.delivery.hint': 'At around {x} a meal, for one person',
+  'budget.gets': 'This much gets you',
+  'budget.ordered': 'meals ordered in',
+  'budget.cooked': 'meals cooked at home',
+  'budget.meals.hint': 'Roughly {x} a meal ordered in and {y} cooked, for one person.',
 
   'diet.title': 'What do you eat at home?',
   'diet.body': 'We only plan dishes that fit.',

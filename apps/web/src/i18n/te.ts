@@ -6,7 +6,6 @@ export const te: Catalogue = {
   'people.other': '{n} మంది',
 
   'nav.back': 'వెనక్కి',
-  'nav.skip': 'వదిలేయండి',
   'nav.continue': 'కొనసాగించండి',
   'nav.finish': 'మీ వారం ప్లాన్ చూడండి',
   'nav.step': 'దశ {n} / {total}',
@@ -43,8 +42,10 @@ export const te: Catalogue = {
   'budget.slider': 'ఒక్కొక్కరికి వారపు బడ్జెట్, రూపాయల్లో',
   'budget.household': '{people}, ఇల్లంతా',
   'budget.presets': 'లేదా ఒకటి ఎంచుకోండి',
-  'budget.delivery': 'ఆర్డర్ చేస్తే, ఈ డబ్బుతో దాదాపు {n} భోజనాలు',
-  'budget.delivery.hint': 'ఒక్కరికి, ఒక భోజనానికి దాదాపు {x}',
+  'budget.gets': 'ఈ డబ్బుతో',
+  'budget.ordered': 'భోజనాలు ఆర్డర్ చేస్తే',
+  'budget.cooked': 'భోజనాలు ఇంట్లో వండితే',
+  'budget.meals.hint': 'ఒక్కరికి ఒక భోజనం: ఆర్డర్ దాదాపు {x}, ఇంట్లో దాదాపు {y}.',
 
   'diet.title': 'మీరు ఇంట్లో ఏం తింటారు?',
   'diet.body': 'మీకు సరిపోయే వంటకాలనే ప్లాన్ చేస్తాం.',

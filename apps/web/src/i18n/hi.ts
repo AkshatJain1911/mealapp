@@ -6,7 +6,6 @@ export const hi: Catalogue = {
   'people.other': '{n} लोग',
 
   'nav.back': 'वापस',
-  'nav.skip': 'छोड़ें',
   'nav.continue': 'आगे बढ़ें',
   'nav.finish': 'अपने हफ़्ते का प्लान देखें',
   'nav.step': 'चरण {n} / {total}',
@@ -43,8 +42,10 @@ export const hi: Catalogue = {
   'budget.slider': 'प्रति व्यक्ति हफ़्ते का बजट, रुपये में',
   'budget.household': '{people}, पूरा घर',
   'budget.presets': 'या इनमें से चुनें',
-  'budget.delivery': 'बाहर से मंगाएं तो इतने में करीब {n} बार का खाना',
-  'budget.delivery.hint': 'एक व्यक्ति के लिए, करीब {x} प्रति मील',
+  'budget.gets': 'इतने में मिलेंगे',
+  'budget.ordered': 'बार बाहर का खाना',
+  'budget.cooked': 'बार घर का खाना',
+  'budget.meals.hint': 'एक व्यक्ति के लिए: बाहर से करीब {x}, घर पर करीब {y} प्रति मील।',
 
   'diet.title': 'आप घर पर क्या खाते हैं?',
   'diet.body': 'हम सिर्फ़ वही खाना प्लान करेंगे जो आप खाते हैं।',

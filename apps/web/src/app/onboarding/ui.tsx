@@ -1,5 +1,6 @@
 import Image, { type StaticImageData } from 'next/image';
 import type { ReactNode } from 'react';
+import type { OnboardingDraft } from '@mealapp/core';
 import { useI18n } from '@/i18n/use-i18n';
 
 const PATHS = {
@@ -29,7 +30,7 @@ export function Label({ children, className = 'text-muted' }: { children: ReactN
   return <span className={`small-label block text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${className}`}>{children}</span>;
 }
 
-export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: number; onBack?: (() => void) | undefined; onSkip?: (() => void) | undefined }) {
+export function TopBar({ step, total, onBack }: { step?: number; total: number; onBack?: (() => void) | undefined }) {
   const { t } = useI18n();
   return (
     <header>
@@ -40,14 +41,9 @@ export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: 
           </button>
         ) : <span />}
         {step ? <Label>{t('nav.step', { n: step, total })}</Label> : <span />}
-        {onSkip && (
-          <button type="button" onClick={onSkip} className="-mr-3 h-11 justify-self-end px-3 text-[0.9375rem] font-medium text-muted">
-            {t('nav.skip')}
-          </button>
-        )}
       </div>
       {step && (
-        <div className="mt-5 flex gap-1.5" aria-hidden>
+        <div className="mt-4 flex gap-1.5" aria-hidden>
           {Array.from({ length: total }, (_, i) => (
             <span key={i} className="h-1 flex-1 overflow-hidden rounded-full bg-track">
               {i < step && <span className={`block h-full rounded-full bg-ink ${i === step - 1 ? 'bar-in' : ''}`} />}
@@ -61,10 +57,32 @@ export function TopBar({ step, total, onBack, onSkip }: { step?: number; total: 
 
 export function PrimaryButton({ children, disabled }: { children: ReactNode; disabled?: boolean }) {
   return (
-    <button type="submit" disabled={disabled} className="flex h-[3.625rem] w-full items-center justify-center gap-3 rounded-full bg-coriander text-base font-bold text-coriander-ink transition-transform active:scale-[0.98] disabled:bg-track disabled:text-muted">
+    <button type="submit" disabled={disabled} className="flex h-14 w-full items-center justify-center gap-3 rounded-full bg-coriander text-base font-bold text-coriander-ink transition-transform active:scale-[0.98] disabled:bg-track disabled:text-muted">
       {children}
       <Icon name="forward" className="size-5" />
     </button>
+  );
+}
+
+export interface StepProps {
+  draft: OnboardingDraft;
+  /** Saves the answered draft and moves on. */
+  onAnswer: (d: OnboardingDraft) => void;
+  submitLabel: string;
+}
+
+export function StepForm({ title, body, valid = true, submitLabel, onSubmit, children }: {
+  title: string; body: string; valid?: boolean; submitLabel: string; onSubmit: () => void; children: ReactNode;
+}) {
+  return (
+    <form className="flex flex-1 flex-col" onSubmit={(e) => { e.preventDefault(); if (valid) onSubmit(); }}>
+      <h1 tabIndex={-1} data-step-title className="mt-6 max-w-[19rem] text-[1.625rem] font-semibold leading-[1.14] tracking-[-0.045em] text-balance outline-none">{title}</h1>
+      <p className="mt-2 text-sm leading-normal text-muted">{body}</p>
+      <div className="mt-5 flex-1">{children}</div>
+      <div className="sticky bottom-0 z-20 -mx-5 bg-linear-to-t from-paper from-75% to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6">
+        <PrimaryButton disabled={!valid}>{submitLabel}</PrimaryButton>
+      </div>
+    </form>
   );
 }
 
@@ -96,7 +114,7 @@ export function Choice({ type, name, label, hint, checked, onChange, photo }: Ch
       <input type={type} name={name} checked={checked} onChange={onChange} className="peer absolute inset-0 cursor-pointer opacity-0" />
       <Plate photo={photo} checked={checked} sizes="64px" className="size-16 shrink-0" />
       <span className="flex-1">
-        <span className="block text-[1.0625rem] font-bold tracking-[-0.02em]">{label}</span>
+        <span className="block text-base font-bold tracking-[-0.02em]">{label}</span>
         {hint && <span className={`mt-0.5 block text-sm leading-snug ${checked ? 'text-paper/70' : 'text-muted'}`}>{hint}</span>}
       </span>
       <Tick round={type === 'radio'} checked={checked} />
@@ -110,19 +128,36 @@ export const choiceCard = `rounded-[1.75rem] ${cardLook}`;
 export function Tile({ type, name, label, hint, checked, onChange, photo, icon, wide, i }: ChoiceProps & {
   photo?: StaticImageData; icon?: keyof typeof PATHS; wide?: boolean; /** Place in the grid, for the staggered entrance. */ i: number;
 }) {
-  const size = icon ? 'min-h-[9rem]' : wide ? 'min-h-[7.5rem]' : 'min-h-[11.5rem]';
+  if (icon) return <IconTile {...{ type, name, label, checked, onChange, icon, i }} {...(hint && { hint })} wide={wide ?? false} />;
+  const size = wide ? 'min-h-[7.5rem]' : 'min-h-[11rem]';
   return (
     <label style={{ '--i': i } as React.CSSProperties} className={`tile-in relative isolate flex cursor-pointer flex-col overflow-hidden rounded-[1.75rem] p-4 active:scale-[0.98] ${size} ${wide ? 'col-span-2' : ''} ${cardLook}`}>
       <input type={type} name={name} checked={checked} onChange={onChange} className="absolute inset-0 z-10 cursor-pointer opacity-0" />
-      {icon && <Icon name={icon} className="mb-auto size-8" />}
-      {icon && <span className="absolute top-4 right-4"><Tick round={type === 'radio'} checked={checked} /></span>}
-      <span className={`${icon ? 'mt-5' : ''} ${wide && !icon ? 'max-w-[calc(100%-8.5rem)]' : ''}`}>
-        <span className="block text-[1.0625rem] leading-tight font-bold tracking-[-0.02em] wrap-anywhere [&:is(:lang(ta),:lang(te),:lang(kn))]:text-[0.875rem] [&:is(:lang(ta),:lang(te),:lang(kn))]:leading-snug">{label}</span>
+      <span className={wide ? 'max-w-[calc(100%-8.5rem)]' : ''}>
+        <span className="block text-base leading-tight font-bold tracking-[-0.02em] wrap-anywhere [&:is(:lang(ta),:lang(te),:lang(kn))]:text-[0.875rem] [&:is(:lang(ta),:lang(te),:lang(kn))]:leading-snug">{label}</span>
         {hint && <span className={`mt-1 block text-[0.8125rem] leading-snug ${checked ? 'text-paper/70' : 'text-muted'}`}>{hint}</span>}
       </span>
       {/* The gap keeps long text clear of the plate. */}
-      {!icon && <span className={`mt-auto ${wide ? 'pt-3' : 'pt-9'}`}><Tick round={type === 'radio'} checked={checked} /></span>}
+      <span className={`mt-auto ${wide ? 'pt-3' : 'pt-9'}`}><Tick round={type === 'radio'} checked={checked} /></span>
       {photo && <Plate photo={photo} checked={checked} sizes="128px" className={`absolute -z-[1] ${wide ? 'top-1/2 right-1 -mt-[4.25rem] size-34' : '-right-5 -bottom-9 size-30'}`} />}
+    </label>
+  );
+}
+
+/** A small tile whose icon acts out its choice when picked: the coin flips, the trolley rolls in (globals.css). */
+function IconTile({ type, name, label, hint, checked, onChange, icon, wide, i }: ChoiceProps & { icon: keyof typeof PATHS; wide: boolean; i: number }) {
+  return (
+    <label style={{ '--i': i } as React.CSSProperties} className={`tile-in relative flex cursor-pointer gap-3 rounded-3xl p-3.5 transition-transform active:scale-[0.96] ${wide ? 'col-span-2 items-center' : 'min-h-[9.5rem] flex-col justify-between'} ${cardLook}`}>
+      <input type={type} name={name} checked={checked} onChange={onChange} className="absolute inset-0 z-10 cursor-pointer opacity-0" />
+      <span aria-hidden className={`relative grid size-11 shrink-0 place-items-center rounded-full transition-colors duration-200 ${checked ? 'bg-coriander text-coriander-ink' : 'bg-ink/10'}`}>
+        {checked && <span className="ring-out absolute inset-0 rounded-full border-2 border-coriander" />}
+        <span className={checked ? `act-${icon}` : ''}><Icon name={icon} className="size-[1.375rem]" /></span>
+      </span>
+      <span className="flex-1 content-end">
+        <span className="block text-[0.9375rem] leading-tight font-semibold tracking-[-0.02em] wrap-anywhere [&:is(:lang(ta),:lang(te),:lang(kn))]:text-[0.8125rem] [&:is(:lang(ta),:lang(te),:lang(kn))]:leading-snug">{label}</span>
+        {hint && <span className={`mt-1 block text-xs leading-snug ${checked ? 'text-paper/70' : 'text-muted'}`}>{hint}</span>}
+      </span>
+      <span className={wide ? '' : 'absolute top-3.5 right-3.5'}><Tick round checked={checked} /></span>
     </label>
   );
 }

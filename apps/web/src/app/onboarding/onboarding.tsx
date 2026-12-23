@@ -14,7 +14,7 @@ import { LanguageContext, useI18n } from '@/i18n/use-i18n';
 import { goBack, startSetup } from '@/nav/nav';
 import { useNightPage } from '@/nav/use-night-page';
 import { saveDraft, useDraft } from './draft-store';
-import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
+import { STEPS } from './steps';
 import { TopBar } from './ui';
 
 const TOTAL = ONBOARDING_ORDER.length;
@@ -41,8 +41,8 @@ export function OnboardingShell({ step = 0, children }: { step?: number; childre
   const { lang } = useI18n();
   useNightPage();
   return (
-    <div className={`night ${introFontVar}`}>
-      <main lang={lang} className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-5 pt-5">
+    <div className={`night ${introFontVar} overflow-x-clip`}>
+      <main lang={lang} className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col px-5 pt-5">
         <div aria-hidden className="pointer-events-none absolute -top-40 -right-48 -z-10 size-[27rem] opacity-60">
           <div className="size-full transition-transform duration-1000 ease-[cubic-bezier(0.3,1.3,0.4,1)] motion-reduce:transition-none" style={{ transform: `rotate(${step * 52}deg)` }}>
             <Image src={thali} alt="" sizes="432px" className="size-full" draggable={false} loading="eager" />
@@ -95,11 +95,6 @@ function Questions() {
     else startSetup(router);
   };
   const previous = stepBefore(screen);
-  // Only these two have a sensible answer without the user. When changing answers, Skip leaves the goals as they are.
-  const skipped: OnboardingDraft | undefined =
-    screen === 'goals' ? { ...draft, goals: (setUp && draft.goals) || [] }
-    : screen === 'budget' && !setUp ? { ...draft, budget_per_person_weekly_paise: DEFAULT_BUDGET_PAISE }
-    : undefined;
   const Step = STEPS[screen];
 
   return (
@@ -109,7 +104,6 @@ function Questions() {
           step={ONBOARDING_ORDER.indexOf(screen) + 1} total={TOTAL}
           // Before the first question is the intro's name screen, or the plan when changing answers.
           onBack={() => (previous ? go(previous, 'replaceState') : fromPlan() ? goBack(router, '/plan') : router.replace(setUp ? '/plan' : '/?at=name'))}
-          onSkip={skipped && (() => answer(skipped))}
         />
         <div className="step-in flex flex-1 flex-col">
           <Step draft={draft} onAnswer={answer} submitLabel={t(next ? 'nav.continue' : 'nav.finish')} />

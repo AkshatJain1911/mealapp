@@ -6,7 +6,6 @@ export const gu: Catalogue = {
   'people.other': '{n} લોકો',
 
   'nav.back': 'પાછા',
-  'nav.skip': 'છોડો',
   'nav.continue': 'આગળ વધો',
   'nav.finish': 'તમારા અઠવાડિયાનો પ્લાન જુઓ',
   'nav.step': 'પગલું {n} / {total}',
@@ -43,8 +42,10 @@ export const gu: Catalogue = {
   'budget.slider': 'વ્યક્તિ દીઠ અઠવાડિયાનું બજેટ, રૂપિયામાં',
   'budget.household': '{people}, આખું ઘર',
   'budget.presets': 'અથવા એક પસંદ કરો',
-  'budget.delivery': 'બહારથી મંગાવો તો આટલામાં આશરે {n} વખતનું જમવાનું',
-  'budget.delivery.hint': 'એક વ્યક્તિ માટે, એક વખતના આશરે {x}',
+  'budget.gets': 'આટલામાં મળે',
+  'budget.ordered': 'વખત બહારનું જમવાનું',
+  'budget.cooked': 'વખત ઘરનું જમવાનું',
+  'budget.meals.hint': 'એક વ્યક્તિનું એક ટાણું: બહારથી આશરે {x}, ઘરે આશરે {y}.',
 
   'diet.title': 'તમે ઘરે શું ખાઓ છો?',
   'diet.body': 'તમને અનુકૂળ હોય તેવી જ વાનગીઓનો પ્લાન કરીશું.',

@@ -310,7 +310,7 @@ Household   id, wa_number, cook_wa_number?, members: (large|medium|small)[], slo
   South Indian and Bengali choices alone, `mixed` for the rest.
 - Onboarding asks six things, in order: goals, members, budget, diet, cuisines, slots (`core/onboarding.ts`), then opens the
   week. There is no summary page (founder decision, Dec 2026); the plan's pencil reopens the questions, filled in.
-  Goals (`budget`, `order_less`, `decide`, `cook`, `groceries`; pick any, skippable) are stored only: the
+  Goals (`budget`, `order_less`, `decide`, `cook`, `groceries`; pick at least one: Skip was removed from every question, founder decision, Dec 2026) are stored only: the
   planner does not read them yet.
 
 - `diet`: **veg** = pure-veg in the Indian sense (no meat, fish or egg), with no veg-days option.

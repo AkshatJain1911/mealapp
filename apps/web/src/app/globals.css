@@ -167,13 +167,13 @@
   .budget-range::-webkit-slider-runnable-track {
     height: 0.375rem;
     border-radius: 1rem;
-    background: linear-gradient(to right, var(--color-ink) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
+    background: linear-gradient(to right, var(--color-cta) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
   }
 
   .budget-range::-moz-range-track {
     height: 0.375rem;
     border-radius: 1rem;
-    background: linear-gradient(to right, var(--color-ink) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
+    background: linear-gradient(to right, var(--color-cta) var(--fill), rgb(255 255 255 / 0.2) var(--fill));
   }
 
   .budget-range::-webkit-slider-thumb {
@@ -181,7 +181,7 @@
     width: 1.75rem;
     height: 1.75rem;
     margin-top: -0.6875rem;
-    border: 0.3125rem solid var(--color-ink);
+    border: 0.3125rem solid var(--color-cta);
     border-radius: 50%;
     background: var(--color-paper);
   }
@@ -190,7 +190,7 @@
     box-sizing: border-box;
     width: 1.75rem;
     height: 1.75rem;
-    border: 0.3125rem solid var(--color-ink);
+    border: 0.3125rem solid var(--color-cta);
     border-radius: 50%;
     background: var(--color-paper);
   }
@@ -221,10 +221,96 @@
       animation: bar-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
 
+    /* The budget thumb, once it has arrived. */
+    .budget-range[data-landed]::-webkit-slider-thumb {
+      animation: thumb-land 900ms ease-out;
+    }
+
+    .ring-out {
+      animation: ring-out 520ms ease-out both;
+    }
+
+    /* The goal icons act out their choice (IconTile). */
+    .act-budget {
+      animation: act-flip 620ms cubic-bezier(0.3, 0.9, 0.3, 1);
+    }
+
+    .act-order_less {
+      animation: act-shake 480ms ease-in-out;
+    }
+
+    .act-decide {
+      animation: act-pop 460ms cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+
+    .act-cook {
+      animation: act-boil 560ms ease-in-out;
+    }
+
+    .act-groceries {
+      animation: act-roll 560ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+    }
+
     /* The welcome plate never quite stops turning. */
     .plate-turn {
       animation: plate-turn 180s linear infinite;
     }
+  }
+}
+
+@keyframes thumb-land {
+  from {
+    box-shadow: 0 0 0 0 rgb(205 245 106 / 0.6);
+  }
+  to {
+    box-shadow: 0 0 0 1.125rem rgb(205 245 106 / 0);
+  }
+}
+
+@keyframes ring-out {
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes act-flip {
+  from {
+    transform: rotateY(-360deg) scale(0.7);
+  }
+}
+
+@keyframes act-shake {
+  20%,
+  60% {
+    transform: rotate(-16deg);
+  }
+  40%,
+  80% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes act-pop {
+  from {
+    transform: scale(0.3) rotate(-30deg);
+  }
+}
+
+@keyframes act-boil {
+  25%,
+  75% {
+    transform: translateY(-0.1875rem) rotate(-5deg);
+  }
+  50% {
+    transform: translateY(0) rotate(5deg);
+  }
+}
+
+@keyframes act-roll {
+  from {
+    transform: translateX(-1.5rem);
+    opacity: 0;
   }
 }
 

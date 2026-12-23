@@ -6,7 +6,6 @@ export const ta: Catalogue = {
   'people.other': '{n} பேர்',
 
   'nav.back': 'பின்செல்',
-  'nav.skip': 'தவிர்',
   'nav.continue': 'தொடரவும்',
   'nav.finish': 'உங்கள் வாரத் திட்டம்',
   'nav.step': 'படி {n} / {total}',
@@ -43,8 +42,10 @@ export const ta: Catalogue = {
   'budget.slider': 'ஒரு நபருக்கான வார பட்ஜெட், ரூபாயில்',
   'budget.household': '{people}, முழு வீடு',
   'budget.presets': 'அல்லது ஒன்றைத் தேர்வு செய்யுங்கள்',
-  'budget.delivery': 'ஆர்டர் செய்தால், இந்தப் பணத்தில் சுமார் {n} வேளை உணவு',
-  'budget.delivery.hint': 'ஒருவருக்கு, ஒரு வேளைக்குச் சுமார் {x}',
+  'budget.gets': 'இந்தப் பணத்தில்',
+  'budget.ordered': 'வேளை ஆர்டர் உணவு',
+  'budget.cooked': 'வேளை வீட்டுச் சமையல்',
+  'budget.meals.hint': 'ஒருவருக்கு ஒரு வேளை: ஆர்டர் சுமார் {x}, வீட்டில் சுமார் {y}.',
 
   'diet.title': 'வீட்டில் என்ன சாப்பிடுவீர்கள்?',
   'diet.body': 'உங்களுக்குப் பொருந்தும் உணவுகளை மட்டுமே திட்டமிடுவோம்.',
