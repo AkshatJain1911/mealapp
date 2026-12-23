@@ -217,6 +217,7 @@ export const mockPlanSource: PlanSource = {
   makePlan: (household, weekOf, never = {}) => ({ ...mockInitialState(weekOf), household, never }),
   isUsable: () => true,
   dish: (id) => BY_ID.get(id),
+  serve: (slot, id) => ({ ...dinnerMeal(id, null), slot }) as Meal,
   soakTonight,
   dayDishes,
   currentDish,

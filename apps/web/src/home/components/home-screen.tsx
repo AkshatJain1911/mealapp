@@ -374,7 +374,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const choices: Choices | null = sheetSlot
     ? stored
       ? choicesFor({ plan: stored, day: today, meal: sheetSlot, locked, mood, have, ingredientsOf })
-      : tonightChoices({ never: doc.never, mood, have, ingredientsOf })
+      : tonightChoices({ household, date: iso, never: doc.never, mood, have, ingredientsOf })
     : null;
 
   const when = (slot: MainSlot) => ht(`tonight.${slot}`);

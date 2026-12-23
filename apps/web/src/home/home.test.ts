@@ -223,7 +223,7 @@ describe('choices', () => {
   });
 
   it('tonight with no plan: dinner dishes, never the "never" ones', () => {
-    const c = tonightChoices({ never: { 'veg-pulao': true }, mood: 'all', have: haveWithoutPlan({}), ingredientsOf });
+    const c = tonightChoices({ household: week.household, date: '2026-12-28', never: { 'veg-pulao': true }, mood: 'all', have: haveWithoutPlan({}), ingredientsOf });
     const ids = [...c.home, ...c.fresh.map((f) => f.dish)].map((d) => d.id);
     expect(ids.length).toBeGreaterThan(0);
     expect(ids).not.toContain('veg-pulao');

@@ -1,12 +1,12 @@
 /**
  * Cooking mode: one step at a time for the meal on the card. Pure.
  *  - A thali cooks its dal, then its sabzi, then the base (rice or phulka), each step labelled with
- *    its dish.
- *  - A carried-forward dinner is the lunch sabzi warmed up, with fresh phulka.
+ *    its dish. A single dish on a base ends with its base too.
+ *  - A carried-forward dinner is the lunch sabzi warmed up, with its base made fresh.
  *  - The leftovers night: warm up what's left.
  *  - A dish with the household's own recipe switched on uses that recipe: its ingredients first
  *    ("Get these ready"), then its steps as written.
- *  - A dish with no written steps (most dataset dishes, for now) gets one step saying so.
+ *  - A dish with no written steps gets one step saying so.
  */
 import { ht } from '@/i18n/home';
 import type { PlanDish } from '@/plan/types';
@@ -33,7 +33,6 @@ function stepsFor(d: PlanDish, label: string | null, own: (id: string) => OwnSte
   const mine = own(d.id);
   if (!mine) {
     const app = appSteps(d.id);
-    // Most dataset dishes have no written steps yet (ui's steps cover the design week only).
     return app.length ? app.map((text) => ({ dish: label, text })) : [{ dish: label, text: ht('cook.no_steps', { dish: d.name.toLowerCase() }) }];
   }
   const out: CookStep[] = [];
@@ -42,15 +41,15 @@ function stepsFor(d: PlanDish, label: string | null, own: (id: string) => OwnSte
   return out;
 }
 
+const BASE_STEP: Readonly<Record<string, Parameters<typeof ht>[0]>> = {
+  'plain-rice': 'cook.base.rice', 'jeera-rice': 'cook.base.rice', phulka: 'cook.base.phulka',
+  'makki-roti': 'cook.base.makki', puri: 'cook.base.puri', bhatura: 'cook.base.bhatura',
+};
+const baseStep = (id: string | null): CookStep[] => (id ? [{ dish: null, text: ht(BASE_STEP[id] ?? 'cook.base.phulka') }] : []);
+
 export function cookSteps(v: MealView, own: (id: string) => OwnSteps | null = () => null): CookStep[] {
   if (v.leftovers) return [{ dish: null, text: ht('cook.leftovers.1') }, { dish: null, text: ht('cook.leftovers.2') }];
-  if (v.carry && v.main) return [{ dish: null, text: ht('cook.carry', { dish: v.main.name.toLowerCase() }) }, { dish: null, text: ht('cook.base.phulka') }];
-  if (v.slot === v.dishes.main) {
-    const two = v.cooked.length > 1;
-    const steps = v.cooked.flatMap((d) => stepsFor(d, two ? d.name : null, own));
-    const base = v.dishes.base;
-    const baseStep = base?.rice ? ht('cook.base.rice') : base?.id === 'makki-roti' ? ht('cook.base.makki') : ht('cook.base.phulka');
-    return [...steps, { dish: null, text: baseStep }];
-  }
-  return v.cooked.flatMap((d) => stepsFor(d, null, own));
+  if (v.carry && v.main) return [{ dish: null, text: ht('cook.carry', { dish: v.main.name.toLowerCase() }) }, ...baseStep(v.base_id)];
+  const two = v.cooked.length > 1;
+  return [...v.cooked.flatMap((d) => stepsFor(d, two ? d.name : null, own)), ...baseStep(v.base_id)];
 }

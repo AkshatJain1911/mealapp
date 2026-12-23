@@ -1,4 +1,4 @@
-import type { Diet, Household, MealSlot, Theme, Week } from '@mealapp/core';
+import type { Diet, Household, Meal, MealSlot, Theme, Week } from '@mealapp/core';
 
 export type { Diet, MealSlot, Theme, Week };
 
@@ -145,7 +145,8 @@ export interface CookDay {
 /** One person's food at a meal, for the cook: another dish (one plate), or the meal's dish made differently. */
 export type CookAddon =
   | { kind: 'dish' | 'no_og'; dish: Named }
-  | { kind: 'note'; dish: Named; note: string };
+  /** `id` is `way:dish`, to find the note in the cook's language; `note` is English. */
+  | { kind: 'note'; dish: Named; id: string; note: string };
 
 /** The household's own recipe for a dish on the day's menu, for the cook. */
 export interface CookRecipe {
@@ -194,6 +195,8 @@ export interface PlanSource {
   isUsable(state: PlanState): boolean;
   /** Any dish a plan can hold, including ones only a household's own pick puts there ("Want something specific?"). */
   dish(id: string): PlanDish | undefined;
+  /** A dish as a meal of its own: on its base (phulka first) when it needs one. */
+  serve(slot: MealSlot, dishId: string): Meal;
   dayDishes(state: PlanState, day: number): DayDishes;
   /** What the swap sheet is swapping (a carried-forward dinner reads as its sabzi, reheated). */
   currentDish(state: PlanState, day: number, slot: SwapSlot): PlanDish | null;

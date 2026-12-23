@@ -8,11 +8,11 @@
  * leftovers night buy nothing. The same ingredient across dishes is added up, then rounded up to
  * whole packs.
  */
-import { cookingFor, seasonOf, type Catalogue, type Day, type Household, type MealSlot, type PortionSize } from '@mealapp/core';
+import { seasonOf, type Catalogue, type Day, type Household, type MealSlot, type PortionSize } from '@mealapp/core';
 import { ingredients, type Dish, type DishIngredient, type Ingredient } from '@mealapp/data';
 import { NUMBER_WORDS, gt } from '@/i18n/groceries';
 import { MONTHS_SHORT, WEEKDAYS_EN } from '@/i18n/plan';
-import { catalogue, displayName } from '@/plan/planner-source';
+import { catalogue, cookingFrom, displayName } from '@/plan/planner-source';
 import type { PlanState } from '@/plan/types';
 import { CATALOG_ORDER, GROUPS, amount, basicRank, displayOf, packLabels, tintOf } from './catalog';
 import { joinAnd, low } from './text';
@@ -171,7 +171,7 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
       if (!ids.every((id) => cat.dishes.has(id))) continue;
       meals[slot] = meal;
     }
-    const cooking = cookingFor({ ...d, meals }, h, cat);
+    const cooking = cookingFrom(days, { ...d, meals }, h, cat);
     for (const b of cooking.batches) for (const [id, q] of b.quantities) add(id, q, { kind: 'dish', id: b.dish_id, day: i, slots: b.slots });
     for (const b of cooking.bases) for (const [id, q] of b.quantities) add(id, q, { kind: 'base', id: b.base_id, day: i, slots: [b.slot] });
     for (const a of cooking.accompaniments) for (const [id, q] of a.quantities) add(id, q, { kind: 'side', id: a.id, day: i, slots: [a.slot] });

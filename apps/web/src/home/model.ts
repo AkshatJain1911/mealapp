@@ -1,7 +1,7 @@
 /**
  * What Today shows, from the shared plan, the time and this week's marks. Pure: no React, no storage.
  */
-import type { MealSlot } from '@mealapp/core';
+import { mealBaseId, type MealSlot } from '@mealapp/core';
 import { MEAL_TIMES } from '@/clock/meal-times';
 import { ht, itemsText } from '@/i18n/home';
 import { WEEKDAYS_EN } from '@/i18n/plan';
@@ -66,6 +66,8 @@ export interface MealView {
   cooked: PlanDish[];
   /** What a rating or a recipe is about: the lunch sabzi (else the dal), or the one dish. */
   main: PlanDish | null;
+  /** What it is eaten on (rice, phulka, puri …), made fresh; null for a dish on its own. */
+  base_id: string | null;
   carry: boolean;
   leftovers: boolean;
   minutes: number;
@@ -77,7 +79,7 @@ const sidesOf = (d: DayDishes) => `${d.base?.name ?? 'phulka'}, ${d.dal?.has_cur
 export function mealView(p: PlanState, day: number, slot: MealSlot): MealView | null {
   if (!hasMeal(p, day, slot)) return null;
   const d = src.dayDishes(p, day);
-  const base = { slot, dishes: d, carry: false, leftovers: false };
+  const base = { slot, dishes: d, carry: false, leftovers: false, base_id: mealBaseId(p.week.days[day]!.meals[slot]!) ?? null };
   // The day's main meal: lunch, or dinner when lunch isn't planned. Its dishes sit in the dal and sabzi places.
   if (slot === d.main) {
     if (!d.dal && !d.sabzi) return null;

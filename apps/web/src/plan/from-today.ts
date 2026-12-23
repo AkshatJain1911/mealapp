@@ -5,10 +5,10 @@
  */
 import { addDays, type Day, type MealSlot } from '@mealapp/core';
 import { MEAL_TIMES } from '@/clock/meal-times';
-import { pickKey } from './keys';
+import { mealOf, pickKey } from './keys';
 import { currentHousehold } from './household';
-import { dinnerMeal } from './mock-data';
-import type { PlanState } from './types';
+import { planSource } from './source';
+import type { PlanState, SwapSlot } from './types';
 
 export function passedSlots(minutes: number): Set<MealSlot> {
   const out = new Set<MealSlot>();
@@ -30,7 +30,7 @@ export function planFromToday(fresh: PlanState, today: number, minutes: number, 
     for (const [slot, meal] of Object.entries(d.meals) as [MealSlot, NonNullable<Day['meals'][MealSlot]>][]) {
       if (!passed.has(slot)) meals[slot] = meal;
     }
-    if (tonight) meals.dinner = dinnerMeal(tonight.dish_id, null);
+    if (tonight) meals.dinner = planSource.serve('dinner', tonight.dish_id);
     return { ...d, meals };
   });
   return { ...fresh, week: { ...fresh.week, days }, picks: tonight ? { [pickKey(today, 'dinner')]: true as const } : {}, skipped: {} };
@@ -43,4 +43,26 @@ export const isUnplanned = (p: PlanState, day: number): boolean => Object.keys(p
 export function emptyPlanFor(weekOf: string): PlanState {
   const days: Day[] = Array.from({ length: 7 }, (_, i) => ({ date: addDays(weekOf, i), meals: {} }));
   return { household: currentHousehold(), week: { week_of: weekOf, days }, picks: {}, skipped: {}, never: {}, spins: 0 };
+}
+
+/**
+ * The week planned again for new answers, from now on: days gone by, meals whose time has passed and
+ * meals already cooked stay as they were (they were eaten, and may be counted in Money saved).
+ */
+export function replanFromNow(old: PlanState, fresh: PlanState, today: number, minutes: number, done: (day: number, slot: MealSlot) => boolean): PlanState {
+  const passed = passedSlots(minutes);
+  const stays = (i: number, slot: MealSlot) => i < today || (i === today && passed.has(slot)) || done(i, slot);
+  const days = fresh.week.days.map((d, i): Day => {
+    const was = old.week.days[i];
+    if (!was || i < today) return was ?? d;
+    const meals: Day['meals'] = {};
+    for (const slot of ['breakfast', 'lunch', 'snack', 'dinner'] as const) {
+      const meal = (stays(i, slot) ? was : d).meals[slot];
+      if (meal) meals[slot] = meal;
+    }
+    return { ...d, meals };
+  });
+  const keep = <T,>(o: Readonly<Record<string, T>>) =>
+    Object.fromEntries(Object.entries(o).filter(([k]) => { const [i, s] = k.split(':'); return stays(Number(i), mealOf(s as SwapSlot)); }));
+  return { ...fresh, week: { ...fresh.week, days }, picks: keep(old.picks as Record<string, true>), skipped: keep(old.skipped as Record<string, true>) };
 }

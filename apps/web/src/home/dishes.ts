@@ -7,6 +7,7 @@ import { displayOf } from '@/groceries/catalog';
 import { low } from '@/groceries/text';
 import type { PlanDish } from '@/plan/types';
 import { REFERENCE_STEPS } from './steps/reference-steps';
+import { MORE_STEPS } from './steps/more-steps';
 import { PLACEHOLDER_STEPS } from './steps/placeholder-steps';
 import { NO_OG_SUFFIX, WANT_STEPS, noOgSteps } from '@/wants/placeholder';
 
@@ -26,6 +27,13 @@ export const SPICY: ReadonlySet<string> = new Set([
   'aloo-shimla-mirch', 'jeera-aloo', 'paneer-bhurji', 'soya-chunks-curry', 'dum-aloo', 'matar-paneer',
   'sattu-paratha', 'veg-hakka-noodles', 'pav-bhaji', 'masala-dosa',
   'peanut-chaat', 'sprouts-chaat', 'kala-chana-chaat', 'masala-corn',
+  // The dataset's dishes.
+  'masala-omelette', 'egg-bhurji', 'ghugni', 'chole', 'sambar', 'rasam', 'pithla',
+  'matki-usal', 'bharli-vangi', 'aloo-dum', 'urulai-roast', 'sev-tameta', 'litti-chokha', 'misal-pav',
+  'bisi-bele-bath', 'veg-biryani', 'masale-bhat', 'chicken-curry', 'kadai-chicken', 'kolhapuri-chicken', 'chicken-chettinad',
+  'hyderabadi-chicken-biryani', 'chilli-chicken', 'keema-matar', 'mutton-curry', 'prawn-masala', 'goan-fish-curry', 'kerala-fish-curry',
+  'fish-fry', 'shorshe-maach', 'egg-curry', 'kerala-egg-roast', 'goan-egg-curry', 'bhel', 'jhal-muri',
+  'aloo-chaat',
 ]);
 
 export function fitsMood(d: PlanDish, mood: Mood): boolean {
@@ -42,7 +50,7 @@ export function fitsMood(d: PlanDish, mood: Mood): boolean {
  */
 export function appSteps(id: string): readonly string[] {
   if (id.endsWith(NO_OG_SUFFIX)) return noOgSteps(appSteps(id.slice(0, -NO_OG_SUFFIX.length)));
-  return REFERENCE_STEPS[id] ?? PLACEHOLDER_STEPS[id] ?? WANT_STEPS[id] ?? [];
+  return REFERENCE_STEPS[id] ?? PLACEHOLDER_STEPS[id] ?? MORE_STEPS[id] ?? WANT_STEPS[id] ?? [];
 }
 
 /** Ingredient ids in the catalogue recipe (as bought). */

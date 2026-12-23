@@ -288,6 +288,9 @@ for (const x of NO_OG) {
   (WAYS.jain.me as Record<string, { note: string }>)[from] = { note: `Your ${name.toLowerCase()}, made without onion or garlic` };
 }
 
+/** Dishes only the vrat way of eating puts in a plan: their salad has no onion. */
+export const VRAT_MEALS: ReadonlySet<string> = new Set(['kuttu-poori-aloo', 'samak-rice-dahi']);
+
 /** Fits the vrat rule: only these ingredients (a common North Indian vrat; homes differ, as the note says). */
 export const VRAT_OK: ReadonlySet<string> = new Set([
   'sabudana', 'kuttu-atta', 'samak-rice', 'potato', 'peanuts', 'makhana', 'milk', 'curd', 'paneer', 'ghee', 'sugar', 'tea', 'banana', 'apple',
