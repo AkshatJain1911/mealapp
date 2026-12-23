@@ -2,9 +2,11 @@
  * Plates on Today, from plate() in design/home-reference.html: the same flecked discs as /plan, with a
  * katori, chilli and lime beside most dishes. Lunch uses the plan's thali (dal, sabzi, base).
  */
-import { food, thaliDiscs, type Disc } from '@/plan/plate';
+import { food, thaliDiscs, type Disc as PlanDisc } from '@/plan/plate';
 import type { DayDishes, PlanDish } from '@/plan/types';
 
+/** Still the flat drawing here, so no photo or texture. */
+type Disc = Omit<PlanDisc, 'fill'>;
 const RING = '#F6F3EA';
 const PHULKA = food('#E9CF9F', '#B58A52');
 

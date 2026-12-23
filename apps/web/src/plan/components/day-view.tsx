@@ -50,55 +50,55 @@ export function DayView({ plan, day, anim, reminded, devTools, handlers, addons 
   const toggle = (key: string) => setOpen((o) => ({ ...o, [key]: !o[key] }));
   const lunchKey = `${day}:main`;
   const meal = (r: RowModel) => (
-    <MealRow key={r.focusKey} row={r} open={open[r.focusKey] === true} color={info.color} onPress={press}
+    <MealRow key={r.focusKey} row={r} open={open[r.focusKey] === true} onPress={press}
       onToggle={() => toggle(r.focusKey)} />
   );
 
   return (
-    <div className={`flex flex-col gap-[10px] px-5 pt-1 pb-7 ${anim}`}>
+    <div className={`wp-list flex flex-col gap-[10px] px-5 pt-1 pb-7 ${anim}`}>
       <div className="mb-1 flex items-center justify-between">
         <div>
           <h2 className="m-0 text-[22px] leading-[1.2] font-extrabold tracking-[-0.7px]">{info.full}</h2>
-          <div className="mt-[2px] text-[14px] font-medium text-[#5A5A50]">{dayMeta(plan, day)}</div>
+          <div className="mt-[2px] text-[14px] font-medium text-muted">{dayMeta(plan, day)}</div>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={handlers.onShuffle} aria-label={pt('day.shuffle')} data-focus-key="shuffle" className="flex size-[46px] items-center justify-center rounded-full border-0 bg-white">
+          <button type="button" onClick={handlers.onShuffle} aria-label={pt('day.shuffle')} data-focus-key="shuffle" className="flex size-[46px] items-center justify-center rounded-full glass border-0">
             <ShuffleIcon />
           </button>
-          <button type="button" onClick={() => handlers.onCook('cook')} aria-label={pt('day.cook')} data-focus-key="cook" className="flex size-[46px] items-center justify-center rounded-full border-0 bg-white">
+          <button type="button" onClick={() => handlers.onCook('cook')} aria-label={pt('day.cook')} data-focus-key="cook" className="flex size-[46px] items-center justify-center rounded-full glass border-0">
             <SendIcon />
           </button>
         </div>
       </div>
 
       {soak && (
-        <div className="flex items-center gap-3 rounded-[24px] bg-[#14140F] py-3 pr-3 pl-[18px] text-[#EFEDE7]">
+        <div className="flex items-center gap-3 glass rounded-[24px] py-3 pr-3 pl-[18px]">
           <div className="grow">
             <div className="text-[15px] font-bold">{pt('soak.title', { what: soak.what })}</div>
-            <div className="mt-[2px] text-[13px] text-[#BDBBB0]">{pt('soak.body', { meals: soak.meals })}</div>
+            <div className="mt-[2px] text-[13px] text-muted">{pt('soak.body', { meals: soak.meals })}</div>
           </div>
-          <button type="button" onClick={handlers.onRemind} aria-pressed={reminded} className="h-11 shrink-0 rounded-[22px] border-0 bg-[#B8E0A8] px-4 text-[14px] font-bold text-[#14140F]">
+          <button type="button" onClick={handlers.onRemind} aria-pressed={reminded} className="h-11 shrink-0 rounded-[22px] border-0 bg-ink px-4 text-[14px] font-bold text-paper">
             {pt(reminded ? 'soak.reminded' : 'soak.remind')}
           </button>
         </div>
       )}
 
       {isUnplanned(plan, day) && (
-        <div className="rounded-[24px] bg-white px-5 py-4 text-[15px] leading-[1.4] text-[#3F3F36]">
+        <div className="glass rounded-[24px] px-5 py-4 text-[15px] leading-[1.4] text-soft">
           {pt('day.unplanned', { day: dayInfo(plan, plan.week.days.findIndex((_, i) => !isUnplanned(plan, i))).full })}
         </div>
       )}
       {rows.before.map(meal)}
-      {lunch && <LunchCard key={day} day={day} model={lunch} color={info.color} open={open[lunchKey] === true} onToggle={() => toggle(lunchKey)} onSwap={handlers.onSwap} />}
+      {lunch && <LunchCard key={day} day={day} model={lunch} open={open[lunchKey] === true} onToggle={() => toggle(lunchKey)} onSwap={handlers.onSwap} />}
       {rows.after.map(meal)}
 
       {next !== null && (
-        <button type="button" onClick={handlers.onNext} className="flex min-h-[56px] w-full items-center gap-[10px] border-0 bg-transparent px-[6px] py-2 text-left text-[#14140F]">
+        <button type="button" onClick={handlers.onNext} className="flex min-h-[56px] w-full items-center gap-[10px] border-0 bg-transparent px-[6px] py-2 text-left text-ink">
           <span className="min-w-0 flex-1 basis-0">
             <span className="block text-[15px] font-bold">{pt('day.next', { day: dayInfo(plan, next).full })}</span>
-            <span className="mt-[2px] block text-[13px] text-[#5A5A50]">{lunchText(plan, next)}</span>
+            <span className="mt-[2px] block text-[13px] text-muted">{lunchText(plan, next)}</span>
           </span>
-          <ArrowIcon size={20} color="#14140F" width={2.2} />
+          <ArrowIcon size={20} color="var(--color-ink)" width={2.2} />
         </button>
       )}
       {devTools}

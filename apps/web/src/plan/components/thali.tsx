@@ -1,6 +1,7 @@
 'use client';
 
 import { AnimatePresence, m } from 'framer-motion';
+import { fillStyle } from '../food-looks';
 import { thaliDiscs, type Disc } from '../plate';
 import type { DayDishes } from '../types';
 
@@ -30,13 +31,13 @@ export function Plate({ discs, size, ring = false, clip = false, animate = false
   return (
     <span
       aria-hidden="true"
-      className={`relative block shrink-0 rounded-full bg-[#14140F] ${clip ? 'overflow-hidden' : ''}`}
+      className={`plate relative block shrink-0 rounded-full ${clip ? 'overflow-hidden' : ''}`}
       style={{ width: size, height: size }}
     >
-      {ring && <span className="absolute inset-[6px] rounded-full border-2 border-[#3A3A31]" />}
+      {ring && <span className="absolute inset-[6px] rounded-full border-2 border-white/10" />}
       <AnimatePresence initial={false}>
         {discs.map((c) => {
-          const style = { left: c.left, top: c.top, width: c.size, height: c.size, background: c.background, border: c.border };
+          const style = { left: c.left, top: c.top, width: c.size, height: c.size, border: c.border, ...fillStyle(c.fill), boxShadow: '0 2px 5px rgb(0 0 0 / 0.45)' };
           return animate ? (
             <m.span
               key={c.key}

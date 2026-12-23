@@ -2,6 +2,7 @@
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
 import type { Household } from '@mealapp/core';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,10 +11,13 @@ import { DEV, currentMoment } from '@/clock/clock';
 import { useMoment } from '@/clock/use-moment';
 import { pt } from '@/i18n/plan';
 import { clearProfile, loadProfile } from '@/first-run/storage';
+import { introFontVar } from '@/first-run/intro-font';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
+import thali from '@/first-run/welcome/thali.webp';
 import { BackArrow } from '@/nav/back-arrow';
 import { ONBOARDING_FROM_PLAN, inSetup } from '@/nav/flow';
 import { goBack, markStep, notePush, openGroceriesStep, tagSetupUrl, takeResumeGroceries } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { addedText, namesText } from '@/groceries/needs';
 import type { GroceryItem } from '@/groceries/types';
 import type { Offer } from '@/groceries/use-offer';
@@ -39,7 +43,7 @@ import { CookSheet } from './cook-sheet';
 import { DayStrip } from './day-strip';
 import { DayView } from './day-view';
 import { PencilIcon } from './icons';
-import { LOADER_MS, PlanningLoader } from './planning-loader';
+import { LOADER_MS, PlanningLoader, REVEAL_MS } from './planning-loader';
 import { SwapSheet } from './swap-sheet';
 import { TotalBar } from './total-bar';
 import { UndoToast } from './undo-toast';
@@ -61,8 +65,9 @@ export function WeekPlanScreen() {
 function Screen() {
   const household = useHousehold();
   useVisualViewportVars();
+  useNightPage();
   return (
-    <div className="fixed inset-x-0 top-0 bg-[#EFEDE7]" style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+    <div className={`night fixed inset-x-0 top-0 ${introFontVar}`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
       {/* null while hydrating (storage is read on the first client render, so a saved plan never flashes another). */}
       {household && <Plan household={household} />}
     </div>
@@ -98,27 +103,36 @@ function Plan({ household }: { household: Household }) {
     else markStep('plan');
   }, [setup, router]);
 
-  // The loader gets a first paint before planning blocks the page, and stays LOADER_MS in all.
+  // The loader gets a first paint before planning blocks the page, then shows the finished week land, LOADER_MS in all.
+  const [coming, setComing] = useState<{ plan: PlanState; ms: number } | null>(null);
   useEffect(() => {
     if (!needsPlan || !moment) return;
     const start = Date.now();
     let timer = window.setTimeout(() => {
       const d = appStore.getDoc();
       const fresh = freshPlan(moment.monday, (weekOf, never) => planSource.makePlan(household, weekOf, never), d.never);
+      const settle = (cur: AppDoc): AppDoc => {
+        const p = cur.week.plan;
+        if (p && sameHousehold(p.household, household)) return cur; // planned meanwhile (another tab)
+        const now = currentMoment();
+        if (p) return replanWeek(cur, fresh, { day: now.weekday, minutes: now.minutes });
+        return standing.apply(withPlan(cur, planFromToday(fresh, now.weekday, now.minutes, cur.week.tonight)));
+      };
+      const ms = Math.max(REVEAL_MS, LOADER_MS - (Date.now() - start));
+      const plan = planOf(settle(d));
+      if (plan) setComing({ plan, ms });
       timer = window.setTimeout(() => {
-        appStore.update((cur) => {
-          const p = cur.week.plan;
-          if (p && sameHousehold(p.household, household)) return cur; // planned meanwhile (another tab)
-          const now = currentMoment();
-          if (p) return replanWeek(cur, fresh, { day: now.weekday, minutes: now.minutes });
-          return standing.apply(withPlan(cur, planFromToday(fresh, now.weekday, now.minutes, cur.week.tonight)));
-        });
-      }, Math.max(0, LOADER_MS - (Date.now() - start)));
+        appStore.update(settle);
+        setComing(null);
+      }, ms);
     }, 100);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setComing(null);
+    };
   }, [needsPlan, moment?.monday, household]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!doc || !moment) return null;
-  if (needsPlan || !plan) return <PlanningLoader />;
+  if (needsPlan || !plan) return <PlanningLoader coming={coming} veg={household.diet !== 'nonveg'} />;
   const today = plan.week.days.findIndex((d) => d.date === moment.iso);
   return <PlanBody doc={doc!} plan={plan} today={Math.max(0, today)} recipes={doc!.recipes} setup={setup} />;
 }
@@ -260,7 +274,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
 
   const sheetOpen = s.sheet !== null || buyOpen;
   const { total, under, over } = totals(s.plan, household);
-  const anim = s.tick === 0 ? '' : s.tick % 2 ? 'wp-a' : 'wp-b';
+  const anim = s.tick % 2 ? 'wp-b' : 'wp-a';
   const isDay = s.view === 'day';
   const close = () => dispatch({ type: 'closeSheet' });
 
@@ -272,7 +286,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
     <button
       type="button"
       onClick={() => { clearProfile(); clearDraft(); appStore.clear(); router.replace('/'); }}
-      className="mx-auto mt-4 h-11 rounded-full border-0 bg-white px-5 text-[14px] font-semibold text-[#14140F]"
+      className="mx-auto mt-4 h-11 rounded-full border-0 bg-card px-5 text-[14px] font-semibold text-ink"
     >
       {pt('dev.restart')}
     </button>
@@ -280,12 +294,19 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
 
   // The design has no CSS reset: text without its own line-height is "normal", not preflight's 1.5.
   return (
-    <div ref={shell} className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden bg-[#EFEDE7] leading-[normal] text-[#14140F]">
-      <div inert={sheetOpen} className="flex min-h-0 flex-1 flex-col">
+    <div ref={shell} className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink">
+      {/* The intro's thali, turning a little with every day. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-50">
+        <div className="size-full transition-transform duration-1000 ease-[cubic-bezier(0.3,1.3,0.4,1)] motion-reduce:transition-none" style={{ transform: `rotate(${s.day * 52}deg)` }}>
+          <Image src={thali} alt="" sizes="400px" className="size-full" draggable={false} loading="eager" />
+        </div>
+        <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
+      </div>
+      <div inert={sheetOpen} className="relative flex min-h-0 flex-1 flex-col">
         <div className="shrink-0 px-5 pt-5">
           <div className="flex items-center justify-between gap-3">
             {setup ? (
-              <h1 className="m-0 min-w-0 text-[28px] leading-[1.2] font-extrabold tracking-[-1.1px]">
+              <h1 className="m-0 min-w-0 text-[28px] leading-[1.2] font-extrabold tracking-[-1.1px] max-[374px]:text-[23px] max-[340px]:text-[20px]">
                 {name ? pt('title.named', { name }) : pt('title.anon')}
               </h1>
             ) : (
@@ -294,7 +315,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
                 <h1 className="m-0 min-w-0 text-[25px] leading-[1.2] font-extrabold tracking-[-1.1px] whitespace-nowrap max-[374px]:text-[22px] max-[374px]:tracking-[-0.9px]">{pt('title.anon')}</h1>
               </div>
             )}
-            <div role="group" aria-label={pt('view.label')} className="flex shrink-0 rounded-[24px] bg-[#DEDCD4] p-1">
+            <div role="group" aria-label={pt('view.label')} className="glass flex shrink-0 rounded-[24px] p-1">
               {(['day', 'week'] as const).map((v) => {
                 const on = s.view === v;
                 return (
@@ -303,8 +324,8 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
                     type="button"
                     aria-pressed={on}
                     onClick={() => dispatch({ type: v === 'day' ? 'showDay' : 'showWeek' })}
-                    className="relative h-10 rounded-[20px] border-0 px-4 text-[14px] font-bold text-[#14140F] before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
-                    style={{ background: on ? '#FFFFFF' : 'transparent' }}
+                    className="relative h-10 rounded-[20px] border-0 px-4 text-[14px] font-bold before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']"
+                    style={{ background: on ? 'var(--color-ink)' : 'transparent', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}
                   >
                     {pt(v === 'day' ? 'view.day' : 'view.week')}
                   </button>
@@ -312,7 +333,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
               })}
             </div>
           </div>
-          <Link href={ONBOARDING_FROM_PLAN} onClick={() => notePush(ONBOARDING_FROM_PLAN)} className="inline-flex h-11 items-center gap-[7px] text-[14px] font-medium text-[#5A5A50] no-underline">
+          <Link href={ONBOARDING_FROM_PLAN} onClick={() => notePush(ONBOARDING_FROM_PLAN)} className="inline-flex h-11 items-center gap-[7px] text-[14px] font-medium text-muted no-underline">
             {subtitle(s.plan, household)}
             <PencilIcon />
           </Link>
@@ -346,19 +367,19 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
         </div>
 
         {showTotal && news && (
-          <div role="status" className="-mb-[30px] shrink-0 rounded-t-[30px] bg-[#B8E0A8] px-[22px] pt-3 pb-[42px] text-[14px] leading-[1.4]">
+          <div role="status" className="-mb-[30px] shrink-0 rounded-t-[30px] bg-ink text-paper px-[22px] pt-3 pb-[42px] text-[14px] leading-[1.4]">
             <b>{pt('news.updated')}</b> {news}
           </div>
         )}
         {showTotal && <TotalBar total={total} under={under} over={over} href={setup ? undefined : '/groceries'} />}
         {!showTotal && bar && (
-          <div role="status" className="wp-a box-border shrink-0 rounded-t-[30px] bg-[#14140F] pt-4 pr-4 pl-5 text-[#EFEDE7]" style={{ paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
+          <div role="status" className="wp-a box-border shrink-0 rounded-t-[30px] bg-bar pt-4 pr-4 pl-5" style={{ paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}>
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="text-[18px] leading-[1.2] font-extrabold tracking-[-0.4px]">
                   {toBuy.length ? pt(toBuy.length === 1 ? 'bar.title.one' : 'bar.title.other', { n: toBuy.length }) : pt('bar.title.none')}
                 </div>
-                <div className="mt-[3px] text-[14px] leading-[1.35] text-[#BDBBB0]">
+                <div className="mt-[3px] text-[14px] leading-[1.35] text-muted">
                   {toBuy.length ? cap(namesText(toBuy)) : pt(spare.length === 1 ? 'bar.spare.one' : 'bar.spare.other', { items: cap(namesText(spare)) })}
                 </div>
               </div>
@@ -366,7 +387,7 @@ function PlanBody({ doc, plan, today, recipes, setup }: { doc: AppDoc; plan: Pla
                 ref={barBtn}
                 type="button"
                 onClick={() => setBuyOpen(true)}
-                className="h-14 shrink-0 rounded-[28px] border-0 bg-[#B8E0A8] px-[22px] text-[16px] font-bold text-[#14140F]"
+                className="h-14 shrink-0 rounded-[28px] border-0 bg-go px-[22px] text-[16px] font-bold text-dark"
               >
                 {toBuy.length && offer ? pt('bar.order', { amount: formatPaise(offer.total) }) : pt('bar.see')}
               </button>

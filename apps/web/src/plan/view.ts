@@ -10,8 +10,6 @@ import { mealOf, pickKey, skipKey } from './keys';
 import { planSource as src } from './source';
 import type { Alternative, CookAddon, CookDay, CookExtras, DayDishes, MealSlot, PlanBase, PlanDish, PlanHousehold, PlanState, SwapSlot } from './types';
 
-export const DAY_COLORS = ['#B8E0A8', '#C5D9F2', '#FAD2BC', '#DCD2F0', '#F6E2A0', '#B8E0A8', '#C5D9F2'] as const;
-
 const joinAnd = (xs: readonly string[]) =>
   xs.length < 2 ? xs[0] ?? '' : pt('list.and', { list: xs.slice(0, -1).join(', '), last: xs[xs.length - 1]! });
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -26,7 +24,6 @@ export interface DayInfo {
   short: string;
   date: number;
   theme: string | null;
-  color: string;
 }
 
 export function dayInfo(s: PlanState, day: number): DayInfo {
@@ -37,7 +34,6 @@ export function dayInfo(s: PlanState, day: number): DayInfo {
     short: WEEKDAYS_SHORT[w]!,
     date: utc(d.date).getUTCDate(),
     theme: d.theme && dayDishes(s, day).themed ? pt(`theme.${d.theme}` as PlanKey) : null,
-    color: DAY_COLORS[day % 7]!,
   };
 }
 
@@ -202,14 +198,6 @@ export function dinnerText(s: PlanState, day: number): string {
 export function weekPlate(s: PlanState, day: number): Pick<DayDishes, 'dal' | 'sabzi' | 'base'> {
   const d = dayDishes(s, day);
   return d.dal || d.sabzi ? d : { dal: null, sabzi: d.breakfast ?? d.snack, base: null };
-}
-
-/** The two dots under a date: the lunch dishes, or the lunch dish and the dinner. */
-export function stripDots(s: PlanState, day: number): [string, string] {
-  const d = dayDishes(s, day);
-  const first = d.dal ?? d.sabzi ?? d.breakfast ?? d.snack;
-  const second = d.dal && d.sabzi ? d.sabzi : d.dinner ?? d.snack;
-  return [first?.color ?? 'transparent', second?.color ?? 'transparent'];
 }
 
 /** What to soak tonight and the meals it's for ("the rajma", "lunch"), or null. Skipped meals don't count. */

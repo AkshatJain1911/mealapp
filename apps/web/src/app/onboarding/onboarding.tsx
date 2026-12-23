@@ -12,6 +12,7 @@ import thali from '@/first-run/welcome/thali.webp';
 import { savedLanguage } from '@/first-run/storage';
 import { LanguageContext, useI18n } from '@/i18n/use-i18n';
 import { goBack, startSetup } from '@/nav/nav';
+import { useNightPage } from '@/nav/use-night-page';
 import { saveDraft, useDraft } from './draft-store';
 import { DEFAULT_BUDGET_PAISE, STEPS } from './steps';
 import { TopBar } from './ui';
@@ -38,16 +39,7 @@ const go = (screen: OnboardingStepId, how: 'pushState' | 'replaceState' = 'pushS
 /** The intro's dark look carries on. Its thali waits in the corner and turns a little with every question. */
 export function OnboardingShell({ step = 0, children }: { step?: number; children?: React.ReactNode }) {
   const { lang } = useI18n();
-  useEffect(() => {
-    const chrome = (c: string) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
-    chrome('#0b0b0a');
-    // Behind the page too, where it bounces. Not `body:has(.night)`: Next keeps a left page in the document, hidden.
-    document.body.style.background = '#0b0b0a';
-    return () => {
-      chrome('#efede7');
-      document.body.style.background = '';
-    };
-  }, []);
+  useNightPage();
   return (
     <div className={`night ${introFontVar}`}>
       <main lang={lang} className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-x-clip px-5 pt-5">

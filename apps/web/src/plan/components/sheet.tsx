@@ -105,10 +105,10 @@ export function CloseButton({ onClose }: { onClose: () => void }) {
       onClick={onClose}
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={pt('close')}
-      className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-white"
+      className="flex size-11 shrink-0 items-center justify-center rounded-full border-0 bg-card"
     >
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M6 6l12 12M18 6 6 18" stroke="#14140F" strokeWidth="2.4" strokeLinecap="round" />
+        <path d="M6 6l12 12M18 6 6 18" stroke="var(--color-ink)" strokeWidth="2.4" strokeLinecap="round" />
       </svg>
     </button>
   );

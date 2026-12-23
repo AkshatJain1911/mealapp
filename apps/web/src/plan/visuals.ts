@@ -84,3 +84,8 @@ export const BASE_VISUALS: Readonly<Record<string, readonly [name: string, color
   'makki-roti': ['makki di roti', '#EBB93C', '#C08A20'],
   'bhatura': ['bhatura', '#EBCB92', '#C99B5A'],
 };
+
+/** The surface of a dish, for bowls without a photo. */
+export type Texture = 'gravy' | 'grain' | 'bread';
+const GRAIN = /rice|pulao|biryani|khichdi|khichuri|poha|upma|tehri|bhat$|bath$|pongal|dalia|chivda|chire|muri|bhel|noodles|kichadi|corn|sundal|bhuna-chana|makhana|puttu|bhurji|keema|chaat/;
+export const textureFor = (id: string, shape: PlateShape): Texture => (shape === 'bread' || shape === 'flat' ? 'bread' : GRAIN.test(id) ? 'grain' : 'gravy');

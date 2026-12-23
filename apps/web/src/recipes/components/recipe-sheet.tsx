@@ -168,8 +168,8 @@ export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
       label={title}
       onClose={onClose}
       className={dark
-        ? 'top-0 flex flex-col bg-[#14140F] px-5 text-[#EFEDE7]'
-        : 'flex h-[min(744px,calc(100%-24px))] flex-col rounded-t-[34px] bg-[#EFEDE7] px-4 pt-[22px]'}
+        ? 'daylight top-0 flex flex-col bg-[#14140F] px-5 text-[#EFEDE7]'
+        : 'flex h-[min(744px,calc(100%-24px))] flex-col rounded-t-[34px] bg-sheet px-4 pt-[22px]'}
       style={dark
         ? { paddingTop: 'calc(20px + env(safe-area-inset-top))', paddingBottom: 'calc(30px + env(safe-area-inset-bottom))' }
         : { paddingBottom: 'calc(22px + env(safe-area-inset-bottom))' }}
@@ -194,7 +194,7 @@ export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
           {view === 'home' && dishes.length > 1 && (
             <div role="group" aria-label={ht('rec.which_dish')} className="mt-3 flex gap-[7px] pl-[6px]">
               {dishes.map((d, k) => (
-                <button key={d.id} type="button" aria-pressed={k === at} onClick={() => pickDish(k)} className="h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold" style={{ background: k === at ? '#14140F' : '#FFFFFF', color: k === at ? '#EFEDE7' : '#14140F' }}>
+                <button key={d.id} type="button" aria-pressed={k === at} onClick={() => pickDish(k)} className="h-11 rounded-[22px] border-0 px-4 text-[14px] font-bold" style={{ background: k === at ? 'var(--color-ink)' : 'var(--color-card)', color: k === at ? 'var(--color-paper)' : 'var(--color-ink)' }}>
                   {d.name}
                 </button>
               ))}
@@ -203,7 +203,7 @@ export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
           {view === 'home' && <HomeView dish={dish} own={own} people={people} onCamera={openCamera} onType={openText} onFlip={flip} onEdit={edit} onRemove={remove} />}
           {view === 'text' && (
             <div className="mt-[14px] flex min-h-0 flex-1 basis-0 flex-col gap-[10px]">
-              <label htmlFor="rec-paste" className="px-[6px] text-[14px] leading-[1.45] text-[#5A5A50]">{ht('rec.paste.label')}</label>
+              <label htmlFor="rec-paste" className="px-[6px] text-[14px] leading-[1.45] text-muted">{ht('rec.paste.label')}</label>
               <textarea
                 id="rec-paste"
                 value={raw}
@@ -211,14 +211,14 @@ export function RecipeSheet({ dishes, people, alsoOnSave, onToast, onClose }: {
                 onFocus={keepInView}
                 placeholder={ht('rec.paste.hint')}
                 autoCapitalize="sentences"
-                className="box-border min-h-0 flex-1 basis-0 resize-none rounded-[28px] border-0 bg-white p-5 text-[16px] leading-[1.55] text-[#14140F] outline-none placeholder:text-[#8A887C] focus-visible:outline-2 focus-visible:outline-[#14140F]"
+                className="box-border min-h-0 flex-1 basis-0 resize-none rounded-[28px] border-0 bg-card p-5 text-[16px] leading-[1.55] text-ink outline-none placeholder:text-muted focus-visible:outline-2 focus-visible:outline-ink"
               />
               <button
                 type="button"
                 onClick={readText}
                 disabled={!raw.trim()}
-                className="h-[60px] shrink-0 rounded-[30px] border-0 text-[17px] font-bold text-[#EFEDE7]"
-                style={{ background: raw.trim() ? '#14140F' : '#8A887C' }}
+                className="h-[60px] shrink-0 rounded-[30px] border-0 text-[17px] font-bold text-cta-ink"
+                style={{ background: raw.trim() ? 'var(--color-cta)' : 'var(--color-off)' }}
               >
                 {ht('rec.continue')}
               </button>
@@ -251,16 +251,16 @@ function HomeView({ dish, own, people, onCamera, onType, onFlip, onEdit, onRemov
   return (
     <div className="wp-scroll mt-4 flex min-h-0 flex-1 basis-0 flex-col gap-[10px] overflow-y-auto overscroll-contain">
       {!own && (
-        <div className="shrink-0 rounded-[30px] bg-[#B8E0A8] pt-5 pr-4 pb-4 pl-5">
+        <div className="daylight shrink-0 rounded-[30px] bg-go pt-5 pr-4 pb-4 pl-5">
           <div className="text-[20px] font-extrabold tracking-[-0.6px]">{ht('rec.make.title')}</div>
           <div className="mt-1 text-[14px] leading-[1.45] text-[#2B4030]">{ht('rec.make.body')}</div>
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={onCamera} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-[#14140F] px-4 text-left text-[16px] font-bold text-[#EFEDE7]">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z" stroke="#B8E0A8" strokeWidth="2.2" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.5" stroke="#B8E0A8" strokeWidth="2.2" /></svg>
+            <button type="button" onClick={onCamera} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-ink px-4 text-left text-[16px] font-bold text-paper">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v11H3z" stroke="var(--color-go)" strokeWidth="2.2" strokeLinejoin="round" /><circle cx="12" cy="13" r="3.5" stroke="var(--color-go)" strokeWidth="2.2" /></svg>
               {ht('rec.photo')}
             </button>
-            <button type="button" onClick={onType} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-[rgba(255,255,255,0.65)] px-4 text-left text-[16px] font-bold text-[#14140F]">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" stroke="#14140F" strokeWidth="2.2" strokeLinejoin="round" /></svg>
+            <button type="button" onClick={onType} className="flex h-24 flex-col justify-center gap-[10px] rounded-[24px] border-0 bg-[rgba(255,255,255,0.65)] px-4 text-left text-[16px] font-bold text-ink">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" stroke="var(--color-ink)" strokeWidth="2.2" strokeLinejoin="round" /></svg>
               {ht('rec.type')}
             </button>
           </div>
@@ -272,39 +272,39 @@ function HomeView({ dish, own, people, onCamera, onType, onFlip, onEdit, onRemov
           role="switch"
           aria-checked={using}
           onClick={onFlip}
-          className="flex min-h-20 shrink-0 items-center justify-between gap-[14px] rounded-[28px] border-0 py-[14px] pr-[18px] pl-5 text-left font-bold text-[#14140F]"
-          style={{ background: using ? '#B8E0A8' : '#FFFFFF' }}
+          className={`flex min-h-20 shrink-0 items-center justify-between gap-[14px] rounded-[28px] border-0 py-[14px] pr-[18px] pl-5 text-left font-bold text-ink ${using ? 'daylight' : ''}`}
+          style={{ background: using ? 'var(--color-go)' : 'var(--color-card)' }}
         >
           <span>
             <span className="block text-[18px] font-extrabold tracking-[-0.4px]">{ht('rec.use')}</span>
-            <span className="mt-[2px] block text-[14px] leading-[1.35] font-medium text-[#3F3F36]">{ht(using ? 'rec.use.on' : 'rec.use.off')}</span>
+            <span className="mt-[2px] block text-[14px] leading-[1.35] font-medium text-soft">{ht(using ? 'rec.use.on' : 'rec.use.off')}</span>
           </span>
-          <span aria-hidden="true" className="box-border flex h-[34px] w-14 shrink-0 rounded-[17px] p-1" style={{ background: using ? '#14140F' : '#8A887C', justifyContent: using ? 'flex-end' : 'flex-start' }}>
+          <span aria-hidden="true" className="box-border flex h-[34px] w-14 shrink-0 rounded-[17px] p-1" style={{ background: using ? 'var(--color-ink)' : 'var(--color-off)', justifyContent: using ? 'flex-end' : 'flex-start' }}>
             <span className="size-[26px] rounded-full bg-white" />
           </span>
         </button>
       )}
-      <div className="shrink-0 rounded-[30px] bg-white p-5">
+      <div className="shrink-0 rounded-[30px] bg-card p-5">
         <div className="text-[17px] font-extrabold tracking-[-0.4px]">{ht(using ? 'rec.yours' : 'rec.app', { n: people })}</div>
         {chips.length > 0 && (
           <ul className="m-0 mt-[10px] flex list-none flex-wrap gap-[6px] p-0">
-            {chips.map((t, k) => <li key={k} className="rounded-[14px] bg-[#EFEDE7] px-3 py-[7px] text-[14px] font-semibold">{t}</li>)}
+            {chips.map((t, k) => <li key={k} className="rounded-[14px] bg-sheet px-3 py-[7px] text-[14px] font-semibold">{t}</li>)}
           </ul>
         )}
-        <ol className="mt-[14px] mb-0 list-decimal pl-[22px] text-[15px] leading-[1.5] text-[#2A2A22]">
+        <ol className="mt-[14px] mb-0 list-decimal pl-[22px] text-[15px] leading-[1.5] text-soft">
           {steps.map((s, k) => (
             <li key={k} className="mb-2 pl-1">
               {s.text}
-              {s.note && <span className="mt-1 block rounded-[12px] bg-[#F6E2A0] px-[10px] py-[6px] text-[13px] leading-[1.4] font-semibold text-[#3F3F36]">{s.note}</span>}
+              {s.note && <span className="mt-1 block rounded-[12px] bg-note px-[10px] py-[6px] text-[13px] leading-[1.4] font-semibold text-note-ink">{s.note}</span>}
             </li>
           ))}
         </ol>
       </div>
       {own && (
         <div className="grid shrink-0 grid-cols-3 gap-[7px]">
-          <button type="button" onClick={onEdit} className="h-[50px] rounded-[25px] border-0 bg-white text-[14px] font-bold text-[#14140F]">{ht('rec.edit')}</button>
-          <button type="button" onClick={onCamera} className="h-[50px] rounded-[25px] border-0 bg-white text-[14px] font-bold text-[#14140F]">{ht('rec.new_photo')}</button>
-          <button type="button" onClick={onRemove} className="h-[50px] rounded-[25px] border-0 bg-white text-[14px] font-bold text-[#9C3A1C]">{ht('rec.remove')}</button>
+          <button type="button" onClick={onEdit} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-ink">{ht('rec.edit')}</button>
+          <button type="button" onClick={onCamera} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-ink">{ht('rec.new_photo')}</button>
+          <button type="button" onClick={onRemove} className="h-[50px] rounded-[25px] border-0 bg-card text-[14px] font-bold text-bad">{ht('rec.remove')}</button>
         </div>
       )}
     </div>
@@ -332,40 +332,40 @@ function ReviewView({ draft, people, onChange, onSave }: {
     <>
       <div className="wp-scroll mt-3 flex min-h-0 flex-1 basis-0 flex-col gap-[10px] overflow-y-auto overscroll-contain">
         {draft.sample && (
-          <div className="shrink-0 rounded-[22px] bg-[#DCD2F0] px-[18px] py-[14px] text-[14px] leading-[1.45]">
+          <div className="shrink-0 rounded-[22px] bg-[#DCD2F0] text-dark px-[18px] py-[14px] text-[14px] leading-[1.45]">
             <b>{ht('rec.sample')}.</b> {ht('rec.sample.why')}
           </div>
         )}
         {present.length > 0 && (
-          <div role="status" className="shrink-0 rounded-[22px] bg-[#F6E2A0] px-[18px] py-[14px] text-[14px] leading-[1.45]">
+          <div role="status" className="shrink-0 rounded-[22px] bg-note px-[18px] py-[14px] text-[14px] leading-[1.45] text-note-ink">
             {present.length === 1
               ? <><b>{ht('rec.check.one', { line: present[0]! })}</b> {ht(draft.from === 'photo' ? 'rec.check.photo' : 'rec.check.text')}</>
               : <><b>{ht('rec.check.many', { n: present.length })}</b> {ht('rec.check.many_sub')}</>}
           </div>
         )}
-        <div className="shrink-0 rounded-[26px] bg-white pt-[14px] pr-4 pb-4 pl-5">
+        <div className="shrink-0 rounded-[26px] bg-card pt-[14px] pr-4 pb-4 pl-5">
           <div id="rec-serves" className="text-[15px] font-bold">{ht('rec.serves.q')}</div>
           <div role="group" aria-labelledby="rec-serves" className="mt-[10px] grid grid-cols-6 gap-1 min-[380px]:gap-[6px]">
             {choices.map((n) => {
               const on = n === draft.serves;
               return (
-                <button key={n} type="button" aria-pressed={on} onClick={() => onChange({ serves: n })} className="aspect-square w-full max-w-[46px] rounded-full border-0 p-0 text-[16px] font-bold" style={{ background: on ? '#14140F' : '#EFEDE7', color: on ? '#EFEDE7' : '#14140F' }}>
+                <button key={n} type="button" aria-pressed={on} onClick={() => onChange({ serves: n })} className="aspect-square w-full max-w-[46px] rounded-full border-0 p-0 text-[16px] font-bold" style={{ background: on ? 'var(--color-ink)' : 'var(--color-paper)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' }}>
                   {n}
                 </button>
               );
             })}
           </div>
           <div className="mt-[9px] flex items-center justify-between gap-3">
-            <span className="text-[13px] text-[#5A5A50]">{ht(draft.serves === people ? 'rec.scale.same' : 'rec.scale.diff', { n: people })}</span>
+            <span className="text-[13px] text-muted">{ht(draft.serves === people ? 'rec.scale.same' : 'rec.scale.diff', { n: people })}</span>
             {draft.serves <= 6 && (
-              <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="-my-3 h-11 shrink-0 border-0 bg-transparent px-1 text-[13px] font-bold text-[#14140F] underline underline-offset-2">
+              <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="-my-3 h-11 shrink-0 border-0 bg-transparent px-1 text-[13px] font-bold text-ink underline underline-offset-2">
                 {ht(more ? 'rec.serves.fewer' : 'rec.serves.more')}
               </button>
             )}
           </div>
         </div>
         <LinesField id="rec-ing" label={ht('rec.ingredients')} value={draft.ing} marks={present} lineHeight={1.6} onChange={(ing) => onChange({ ing })}>
-          {unlisted.length > 0 && <p className="mt-2 mb-0 text-[13px] leading-[1.4] text-[#5A5A50]">{ht('rec.not_listed', { items: unlisted.join(', ') })}</p>}
+          {unlisted.length > 0 && <p className="mt-2 mb-0 text-[13px] leading-[1.4] text-muted">{ht('rec.not_listed', { items: unlisted.join(', ') })}</p>}
         </LinesField>
         <LinesField id="rec-steps" label={ht('rec.steps')} value={draft.steps} marks={present} lineHeight={1.55} onChange={(steps) => onChange({ steps })} />
       </div>
@@ -373,8 +373,8 @@ function ReviewView({ draft, people, onChange, onSave }: {
         type="button"
         onClick={onSave}
         disabled={noSteps}
-        className="mt-3 h-[60px] shrink-0 rounded-[30px] border-0 text-[17px] font-bold text-[#EFEDE7]"
-        style={{ background: noSteps ? '#8A887C' : '#14140F' }}
+        className="mt-3 h-[60px] shrink-0 rounded-[30px] border-0 text-[17px] font-bold text-cta-ink"
+        style={{ background: noSteps ? 'var(--color-off)' : 'var(--color-cta)' }}
       >
         {ht('rec.save')}
       </button>
@@ -398,14 +398,14 @@ function LinesField({ id, label, value, marks, lineHeight, onChange, children }:
   const set = new Set(marks.map((m) => m.trim()));
   const text = `box-border m-0 p-0 text-[16px] whitespace-pre-wrap break-words`;
   return (
-    <div className="shrink-0 rounded-[26px] bg-white px-5 pt-4 pb-3 focus-within:outline-2 focus-within:outline-[#14140F]">
+    <div className="shrink-0 rounded-[26px] bg-card px-5 pt-4 pb-3 focus-within:outline-2 focus-within:outline-ink">
       <label htmlFor={id} className="text-[15px] font-bold">{label}</label>
       <div className="mt-[6px] grid">
         <div aria-hidden="true" className={`${text} col-start-1 row-start-1 text-transparent`} style={{ lineHeight }}>
           {value.split('\n').map((line, k) => (
             <Fragment key={k}>
               {k > 0 && '\n'}
-              {line.trim() && set.has(line.trim()) ? <mark className="rounded-[4px] bg-[#F6E2A0] text-transparent">{line}</mark> : line}
+              {line.trim() && set.has(line.trim()) ? <mark className="rounded-[4px] bg-note text-transparent text-note-ink">{line}</mark> : line}
             </Fragment>
           ))}
           {'\n'}
@@ -417,7 +417,7 @@ function LinesField({ id, label, value, marks, lineHeight, onChange, children }:
           onChange={(e) => onChange(e.target.value)}
           onFocus={keepInView}
           autoCapitalize="sentences"
-          className={`${text} col-start-1 row-start-1 block h-full w-full resize-none overflow-hidden border-0 bg-transparent font-[inherit] text-[#14140F] outline-none`}
+          className={`${text} col-start-1 row-start-1 block h-full w-full resize-none overflow-hidden border-0 bg-transparent font-[inherit] text-ink outline-none`}
           style={{ lineHeight }}
         />
       </div>
