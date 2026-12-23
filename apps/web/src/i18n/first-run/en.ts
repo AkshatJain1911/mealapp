@@ -42,6 +42,11 @@ export const en = {
   'scene.dish.4': 'Palak paneer',
   'scene.dish.5': 'Veg pulao',
   'scene.dish.6': 'Paneer bhurji',
+  'scene.spin': 'Spin',
+  'scene.ask': '{day}: what’s for dinner?',
+  'scene.for': '{x} for 3 people',
+  'scene.ready': 'Seven dinners, inside your budget',
+  'scene.dish.7': 'Rajma',
 } as const;
 
 export type FirstRunKey = keyof typeof en;

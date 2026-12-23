@@ -44,4 +44,9 @@ export const bn: FirstRunCatalogue = {
   'scene.dish.4': 'পালং পনির',
   'scene.dish.5': 'ভেজ পোলাও',
   'scene.dish.6': 'পনির ভুর্জি',
+  'scene.spin': 'ঘোরান',
+  'scene.ask': '{day}: রাতে কী খাবেন?',
+  'scene.for': '৩ জনের জন্য {x}',
+  'scene.ready': 'সাতটা ডিনার, আপনার বাজেটেই',
+  'scene.dish.7': 'রাজমা',
 };

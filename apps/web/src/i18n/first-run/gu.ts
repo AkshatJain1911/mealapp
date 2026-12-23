@@ -44,4 +44,9 @@ export const gu: FirstRunCatalogue = {
   'scene.dish.4': 'પાલક પનીર',
   'scene.dish.5': 'વેજ પુલાવ',
   'scene.dish.6': 'પનીર ભુરજી',
+  'scene.spin': 'ફેરવો',
+  'scene.ask': '{day}: ડિનરમાં શું?',
+  'scene.for': '3 લોકો માટે {x}',
+  'scene.ready': 'સાત ડિનર, તમારા બજેટમાં',
+  'scene.dish.7': 'રાજમા',
 };

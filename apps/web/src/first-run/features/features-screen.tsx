@@ -9,9 +9,9 @@ import { SavingsScene } from './savings-scene';
 import { SpinScene } from './spin-scene';
 
 /** Each feature is a short animated scene. `ms`: how long autoplay stays, enough to see how it ends. */
-const SLIDES: readonly { id: string; title: FirstRunKey; body: FirstRunKey; scene: ComponentType<{ lang: LanguageCode; still: boolean }>; ms: number }[] = [
+const SLIDES: readonly { id: string; title: FirstRunKey; body: FirstRunKey; scene: ComponentType<{ lang: LanguageCode; still: boolean }>; ms: number; playable?: true }[] = [
   { id: 'cart', title: 'features.cart.title', body: 'features.cart.body', scene: CartScene, ms: 7000 },
-  { id: 'spin', title: 'features.spin.title', body: 'features.spin.body', scene: SpinScene, ms: 10500 },
+  { id: 'spin', title: 'features.spin.title', body: 'features.spin.body', scene: SpinScene, ms: 12500, playable: true },
   { id: 'save', title: 'features.save.title', body: 'features.save.body', scene: SavingsScene, ms: 0 },
 ];
 
@@ -51,7 +51,7 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
   const stop = () => setAuto(false);
   const go = (i: number) => { stop(); setIndex(Math.max(0, Math.min(SLIDES.length - 1, i))); };
 
-  const { id, scene: Scene } = SLIDES[index]!;
+  const { id, scene: Scene, playable } = SLIDES[index]!;
 
   return (
     <Screen
@@ -110,9 +110,9 @@ export function FeaturesScreen({ lang, onContinue, delay = 0 }: { lang: Language
             else if (info.offset.x > 48 || info.velocity.x > 450) go(index - 1);
           }}
         >
-          {/* Remounted on every visit, so the scene plays from the start. The caption carries the meaning. */}
+          {/* Remounted on every visit, so the scene plays from the start. The caption carries the meaning; only the wheel can be played with. */}
           <AnimatePresence>
-            <m.div key={id} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-1/2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.25 }}>
+            <m.div key={id} aria-hidden={playable ? undefined : true} className="pointer-events-none absolute top-1/2 left-1/2" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.25 }}>
               {/* Centred by margins: on short phones the unscaled box is taller than its space. */}
               <div className="relative" style={{ width: SCENE_W, height: SCENE_H, marginLeft: -SCENE_W / 2, marginTop: -SCENE_H / 2, scale }}>
                 <Scene lang={lang} still={reduce} />

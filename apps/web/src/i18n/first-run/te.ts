@@ -44,4 +44,9 @@ export const te: FirstRunCatalogue = {
   'scene.dish.4': 'పాలక్ పనీర్',
   'scene.dish.5': 'వెజ్ పులావ్',
   'scene.dish.6': 'పనీర్ భుర్జీ',
+  'scene.spin': 'తిప్పండి',
+  'scene.ask': '{day}: డిన్నర్‌కి ఏమిటి?',
+  'scene.for': '3 మందికి {x}',
+  'scene.ready': 'ఏడు డిన్నర్లు, మీ బడ్జెట్‌లోనే',
+  'scene.dish.7': 'రాజ్మా',
 };

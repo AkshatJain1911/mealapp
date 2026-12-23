@@ -44,4 +44,9 @@ export const mr: FirstRunCatalogue = {
   'scene.dish.4': 'पालक पनीर',
   'scene.dish.5': 'व्हेज पुलाव',
   'scene.dish.6': 'पनीर भुर्जी',
+  'scene.spin': 'फिरवा',
+  'scene.ask': '{day}: रात्री काय जेवायचं?',
+  'scene.for': '3 माणसांसाठी {x}',
+  'scene.ready': 'सात रात्रींचं जेवण, तुमच्या बजेटमध्ये',
+  'scene.dish.7': 'राजमा',
 };

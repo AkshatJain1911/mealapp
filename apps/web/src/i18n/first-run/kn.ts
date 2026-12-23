@@ -44,4 +44,9 @@ export const kn: FirstRunCatalogue = {
   'scene.dish.4': 'ಪಾಲಕ್ ಪನೀರ್',
   'scene.dish.5': 'ವೆಜ್ ಪಲಾವ್',
   'scene.dish.6': 'ಪನೀರ್ ಬುರ್ಜಿ',
+  'scene.spin': 'ತಿರುಗಿಸಿ',
+  'scene.ask': '{day}: ರಾತ್ರಿ ಊಟಕ್ಕೆ ಏನು?',
+  'scene.for': '3 ಜನರಿಗೆ {x}',
+  'scene.ready': 'ಏಳು ರಾತ್ರಿ ಊಟ, ನಿಮ್ಮ ಬಜೆಟ್‌ನಲ್ಲೇ',
+  'scene.dish.7': 'ರಾಜ್ಮಾ',
 };

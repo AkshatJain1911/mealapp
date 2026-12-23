@@ -44,4 +44,9 @@ export const ta: FirstRunCatalogue = {
   'scene.dish.4': 'பாலக் பன்னீர்',
   'scene.dish.5': 'வெஜ் புலாவ்',
   'scene.dish.6': 'பன்னீர் புர்ஜி',
+  'scene.spin': 'சுழற்று',
+  'scene.ask': '{day}: இரவு உணவு என்ன?',
+  'scene.for': '3 பேருக்கு {x}',
+  'scene.ready': 'ஏழு இரவு உணவுகள், பட்ஜெட்டுக்குள்',
+  'scene.dish.7': 'ராஜ்மா',
 };
