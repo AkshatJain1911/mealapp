@@ -154,8 +154,8 @@ function Flow() {
     quick ? { initial: false as const } : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { delay: at, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] as const } };
 
   return (
-    <div lang={lang} className={`night ${introFontVar} fixed inset-x-0 top-0`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
-      <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-clip">
+    <div lang={lang} className={`night ${introFontVar} fixed inset-x-0 top-0 overflow-clip`} style={{ height: 'var(--vvh, 100dvh)', transform: 'translate3d(0, var(--vv-top, 0px), 0)' }}>
+      <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col">
         <PlatePhoto stage={onSplash ? 'splash' : phase === 'language' ? 'welcome' : 'gone'} turn={turn} quick={quick} />
           {!onSplash && phase !== 'language' && (
             <header className="relative z-30 flex h-[68px] shrink-0 items-center justify-between px-5">

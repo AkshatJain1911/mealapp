@@ -4,7 +4,8 @@ export const en = {
   continue: 'Continue',
   'splash.tagline': 'Aaj kya banega? Sorted.',
   'splash.skip': 'Skip intro',
-  'welcome.title': 'What’s cooking today?',
+  // *…* is the language's own name, shown in the colour of its button.
+  'welcome.title': 'Let’s talk food in *English*',
   'language.subtitle': 'Pick the language you think about food in.',
   'name.title': 'What’s your name?',
   'name.label': 'Your name',

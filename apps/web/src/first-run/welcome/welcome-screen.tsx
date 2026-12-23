@@ -5,16 +5,17 @@ import { useEffect, useRef, useState } from 'react';
 import { LANGUAGES, ft, type LanguageCode } from '@/i18n/first-run';
 import { Choice, PrimaryButton } from '../ui';
 
-/** How long each language's question is shown while nobody has touched the screen. */
+/** How long each language's sentence is shown while nobody has touched the screen. */
 const TOUR_MS = 2400;
 /** The tour plays once per visit, not again on coming back to this screen. */
 let toured = false;
 const EASE = [0.2, 0.8, 0.2, 1] as const;
 
 /**
- * The first screen: the thali photo (drawn behind this by PlatePhoto), one question and the eight
- * languages. Until it is touched, the question goes once round the languages and the plate turns with
- * it. Picking a language, or swiping the plate, turns the plate too.
+ * The first screen: the thali photo (drawn behind this by PlatePhoto), one sentence and the eight
+ * languages that finish it ("Let's talk food in English"). The language's name in it has the colour of
+ * its button. Until it is touched, the sentence goes once round the languages, its button outlined,
+ * and the plate turns with it. Picking a language, or swiping the plate, turns the plate too.
  */
 export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
   lang: LanguageCode;
@@ -66,7 +67,7 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
       <div className="relative px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         {/* The plate sinks into the page here, so the words stay readable over any part of it. */}
         <m.div
-          className="pointer-events-none absolute inset-x-0 -top-28 bottom-0 bg-[linear-gradient(transparent,rgb(11_11_10/0.82)_7.5rem,var(--color-paper)_11rem)]"
+          className="pointer-events-none absolute inset-x-[-50vw] -top-28 bottom-0 bg-[linear-gradient(transparent,rgb(11_11_10/0.82)_7.5rem,var(--color-paper)_11rem)]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.6 }}
@@ -74,21 +75,21 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
 
         {/* Read out once, in the chosen language; the changing copy is only for the eye. */}
         <h1 ref={heading} tabIndex={-1} className="relative focus:outline-none">
-          <span lang={lang} className="sr-only">{ft(lang, 'greeting')}. {ft(lang, 'welcome.title')}</span>
+          <span lang={lang} className="sr-only">{ft(lang, 'greeting')}. {ft(lang, 'welcome.title').replaceAll('*', '')}</span>
           <span aria-hidden="true" className="grid">
             <AnimatePresence initial={false}>
               <m.span
                 key={shown}
                 lang={shown}
-                className="flex items-end px-1 leading-[1.08] font-semibold tracking-[-0.05em] text-balance [grid-area:1/1]"
+                className="flex items-end px-1 font-semibold tracking-[-0.05em] text-balance [grid-area:1/1]"
                 // One size of box for every language, so nothing below moves. Tamil runs longest: smaller.
-                style={{ height: 'calc(var(--h) * 2.2)', fontSize: `calc(var(--h) * ${shown === 'en' ? 1 : shown === 'ta' ? 0.76 : 0.88})`, '--h': 'clamp(2rem, min(12.4vw, 6vh), 3.4rem)' } as React.CSSProperties}
+                style={{ height: 'calc(var(--h) * 2.2)', lineHeight: shown === 'ta' ? 1.24 : 1.08, fontSize: `calc(var(--h) * ${shown === 'en' ? 1 : shown === 'ta' ? 0.76 : 0.88})`, '--h': 'clamp(2rem, min(12.4vw, 6vh), 3.4rem)' } as React.CSSProperties}
                 initial={reduce ? { opacity: 0 } : { y: 28, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={reduce ? { opacity: 0 } : { y: -20, opacity: 0, transition: { duration: 0.16, ease: 'easeIn' } }}
                 transition={{ duration: 0.5, ease: EASE, delay: 0.12 }}
               >
-                <span className="max-w-[9.5em]">{ft(shown, 'welcome.title')}</span>
+                <span className="max-w-[9.5em]">{ft(shown, 'welcome.title').split('*').map((part, i) => (i % 2 ? <span key={i} className="text-coriander">{part}</span> : part))}</span>
               </m.span>
             </AnimatePresence>
           </span>
@@ -106,9 +107,10 @@ export function WelcomeScreen({ lang, onPick, onTurn, onContinue }: {
                     value={l.code}
                     checked={on}
                     onSelect={() => pick(l.code)}
-                    className={`glass relative grid min-h-[56px] flex-1 place-items-center rounded-[18px] ${on ? 'text-paper' : 'text-ink'}`}
+                    className={`glass relative grid min-h-[56px] flex-1 place-items-center rounded-[18px] ${on ? 'text-coriander-ink' : 'text-ink'}`}
                   >
-                    {on && <m.span layoutId={reduce ? undefined : 'language-on'} className="absolute inset-0 rounded-[18px] bg-ink" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}
+                    {on && <m.span layoutId={reduce ? undefined : 'language-on'} className="absolute inset-0 rounded-[18px] bg-coriander" transition={{ type: 'spring', stiffness: 460, damping: 36 }} />}
+                    <span className={`absolute inset-0 rounded-[18px] border-2 border-coriander transition-opacity duration-300 ${touring && l.code === shown && !on ? 'opacity-100' : 'opacity-0'}`} />
                     <span lang={l.code} className="relative text-[16px] font-semibold">{l.native}</span>
                   </Choice>
                 </m.div>

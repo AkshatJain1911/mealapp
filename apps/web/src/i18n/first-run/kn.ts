@@ -6,7 +6,7 @@ export const kn: FirstRunCatalogue = {
   greeting: 'ನಮಸ್ಕಾರ',
   continue: 'ಮುಂದುವರಿಸಿ',
   'splash.skip': 'ಪರಿಚಯ ಬಿಟ್ಟುಬಿಡಿ',
-  'welcome.title': 'ಇವತ್ತು ಏನು ಅಡುಗೆ?',
+  'welcome.title': '*ಕನ್ನಡದಲ್ಲಿ* ಅಡುಗೆ ಮಾತು',
   'language.subtitle': 'ಊಟದ ಬಗ್ಗೆ ನೀವು ಯೋಚಿಸುವ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.',
   'name.title': 'ನಿಮ್ಮ ಹೆಸರೇನು?',
   'name.label': 'ನಿಮ್ಮ ಹೆಸರು',

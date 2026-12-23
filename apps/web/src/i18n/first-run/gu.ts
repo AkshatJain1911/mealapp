@@ -6,7 +6,7 @@ export const gu: FirstRunCatalogue = {
   greeting: 'નમસ્તે',
   continue: 'આગળ વધો',
   'splash.skip': 'પરિચય છોડો',
-  'welcome.title': 'આજે શું બનાવીશું?',
+  'welcome.title': '*ગુજરાતીમાં* કરીએ ખાવાની વાત',
   'language.subtitle': 'તમે જે ભાષામાં ખાવાનું વિચારો છો તે પસંદ કરો.',
   'name.title': 'તમારું નામ શું છે?',
   'name.label': 'તમારું નામ',

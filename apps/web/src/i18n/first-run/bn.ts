@@ -6,7 +6,7 @@ export const bn: FirstRunCatalogue = {
   greeting: 'নমস্কার',
   continue: 'এগিয়ে যান',
   'splash.skip': 'ভূমিকা বাদ দিন',
-  'welcome.title': 'আজ কী রান্না হবে?',
+  'welcome.title': '*বাংলায়* হোক খাবারের গল্প',
   'language.subtitle': 'যে ভাষায় খাবারের কথা ভাবেন, সেটি বেছে নিন।',
   'name.title': 'আপনার নাম কী?',
   'name.label': 'আপনার নাম',

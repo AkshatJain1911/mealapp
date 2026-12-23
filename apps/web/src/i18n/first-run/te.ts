@@ -6,7 +6,7 @@ export const te: FirstRunCatalogue = {
   greeting: 'నమస్కారం',
   continue: 'కొనసాగించండి',
   'splash.skip': 'పరిచయం వదిలేయండి',
-  'welcome.title': 'ఈ రోజు ఏం వండుదాం?',
+  'welcome.title': '*తెలుగులో* వంట కబుర్లు',
   'language.subtitle': 'మీరు భోజనం గురించి ఆలోచించే భాషను ఎంచుకోండి.',
   'name.title': 'మీ పేరేంటి?',
   'name.label': 'మీ పేరు',
