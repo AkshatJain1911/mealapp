@@ -27,7 +27,7 @@ const scrollTo = async (p, heading, offset = 190) => {
 const REF = '/groceries?list=reference';
 const states = {
   list: { url: REF, act: async () => {} },
-  item: { url: REF, act: async (p) => { await untick(p, 'Onions'); await p.getByRole('button', { name: 'Compare prices for potatoes' }).click(); } },
+  item: { url: REF, act: async (p) => { await untick(p, 'Onions'); await p.getByRole('button', { name: 'Details for potatoes' }).click(); } },
   flip: { url: REF, act: async (p) => { await untick(p, 'Sarson', 'Atta', 'Rice', 'Moong dal', 'Toor dal'); await p.evaluate(() => { document.querySelector('.gr-scroll').scrollTop = 0; }); } },
   local: { url: REF, act: async (p) => p.getByRole('button', { name: 'Buy from sabziwala' }).click() },
   share: { url: REF, act: async (p) => { await p.getByRole('button', { name: 'Buy from sabziwala' }).click(); await p.getByRole('button', { name: 'Send list' }).click(); } },

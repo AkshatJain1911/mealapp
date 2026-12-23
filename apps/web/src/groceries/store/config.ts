@@ -1,9 +1,10 @@
 /**
- * Which apps the grocery screen compares, and the mock switches. One to three apps; the layout
- * follows the count.
+ * Which apps the grocery screen uses, and the mock switches. Only Swiggy Instamart (founder's decision,
+ * Dec 2026: it is the only one with an API). The rest of the code still takes one to three apps, so
+ * another can be switched on here when it has one.
  *
- *  NEXT_PUBLIC_GROCERY_STORES=swiggy,zepto   build-time setting (default: all three)
- *  /groceries?stores=swiggy                  per visit, for checking the 1- and 2-app layouts
+ *  NEXT_PUBLIC_GROCERY_STORES=swiggy,zepto   build-time setting (default: swiggy)
+ *  /groceries?stores=swiggy,zepto            per visit, for checking the 2- and 3-app layouts
  *  /groceries?sim=slow,fail-blinkit,fail-all,runout   make the mocks misbehave
  *  /groceries?list=reference                 the design's fixed list and prices (screenshot checks)
  */
@@ -11,6 +12,9 @@ import { createMockProvider, type MockSim } from './mock';
 import type { StoreId, StoreProvider } from './types';
 
 export const ALL_STORES: readonly StoreId[] = ['swiggy', 'blinkit', 'zepto'];
+
+/** The apps the product offers. */
+export const LIVE_STORES: readonly StoreId[] = ['swiggy'];
 
 export function parseStores(raw: string | null | undefined): StoreId[] | null {
   if (!raw) return null;
@@ -27,7 +31,7 @@ export interface GroceryConfig {
 /** The setting, then any per-visit override from the query string. */
 export function groceryConfig(search: string): GroceryConfig {
   const q = new URLSearchParams(search);
-  const stores = parseStores(q.get('stores')) ?? parseStores(process.env.NEXT_PUBLIC_GROCERY_STORES) ?? [...ALL_STORES];
+  const stores = parseStores(q.get('stores')) ?? parseStores(process.env.NEXT_PUBLIC_GROCERY_STORES) ?? [...LIVE_STORES];
   const sims = new Set((q.get('sim') ?? '').split(',').map((s) => s.trim()).filter(Boolean));
   const fail = new Set<StoreId>(sims.has('fail-all') ? ALL_STORES : ALL_STORES.filter((id) => sims.has(`fail-${id}`)));
   return {

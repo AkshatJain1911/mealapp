@@ -234,6 +234,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
   const vegItems = list.items.filter((i) => i.section === 'veg' && isOn(s.picks, i));
   const cartItems = inCart(list, s.picks);
+  const calm = stores.length === 1 && model.me !== null && !model.empty && !model.allFailed;
   const sheetOpen = s.sheet !== null;
   const rows = (id: string) => list.items.filter((i) => i.section === id && !freshIds.has(i.id)).map((i) => rowModel(i, s.picks, stores, quotes, sel));
   const freshRows = fresh.map((i) => rowModel(i, s.picks, stores, quotes, sel));
@@ -263,39 +264,41 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
       <div inert={sheetOpen} className="relative flex min-h-0 flex-1 flex-col">
         <div className={`gr-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className="px-5 pt-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
               {setup
                 ? <BackArrow label={gt('back')} onClick={() => goBack(router, PLAN_SETUP)} />
                 : <BackArrow label={gt('back.home')} onClick={() => goBack(router, '/')} />}
-              <div className="min-w-0 text-center">
-                <div className="text-[15px] font-bold">{gt('title', { range: list.label })}</div>
-                {sample && !done && <div className="mt-px text-[11px] font-semibold text-muted">{gt('sample')}</div>}
-              </div>
+              <h1 className="m-0 min-w-0 flex-1 text-[30px] leading-[1.1] font-bold tracking-[-1.3px]">{done ? gt('head.all_bought') : gt('title')}</h1>
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'share', which: 'all' })}
                 aria-label={gt('share_all')}
-                className="flex size-[46px] items-center justify-center glass rounded-full border-0"
+                className="flex size-[46px] shrink-0 items-center justify-center glass rounded-full border-0"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
             </div>
-            <h1 className="mt-4 mb-0 text-[30px] leading-[1.1] font-semibold tracking-[-1.2px]">{done ? gt('head.all_bought') : model.head}</h1>
-            <p className="mt-[6px] mb-0 text-[14px] leading-[1.4] text-muted">{done ? gt('sub.all_bought') : model.sub}</p>
+            {/* One quiet line when all is well; what's going on in words when it isn't. */}
+            <div className="mt-[14px] text-[14px] leading-[1.45] text-muted">
+              {done ? gt('sub.all_bought') : calm ? (
+                <>
+                  <div className="text-ink">{gt('from', { eta: model.eta, range: list.label })}</div>
+                  <div>{gt('untick')}{sample ? `. ${gt('sample')}.` : ''}</div>
+                </>
+              ) : (
+                <>
+                  <div className="text-[17px] font-bold text-ink">{model.head}</div>
+                  <div>{model.sub}</div>
+                </>
+              )}
+            </div>
           </div>
 
-          {done ? <div className="h-4" /> : <StorePicker cards={model.cards} onPick={(store) => dispatch({ type: 'pick', store })} onRetry={(id) => retry(id)} />}
+          {!done && stores.length > 1 && <StorePicker cards={model.cards} onPick={(store) => dispatch({ type: 'pick', store })} onRetry={(id) => retry(id)} />}
 
           <div className="px-5" style={{ paddingBottom: done ? 'calc(28px + env(safe-area-inset-bottom))' : 28 }}>
-            {!done && (
-              <div className="flex items-center justify-between gap-[10px] px-[2px] pt-[2px] text-[13px] font-medium text-muted">
-                <span>{gt('untick')}</span>
-                <span>{model.eta}</span>
-              </div>
-            )}
-
             {changed && <div className="mt-3 glass rounded-[22px] px-[18px] py-[13px] text-[14px] leading-[1.45] text-soft">{changed}</div>}
 
             {freshRows.length > 0 && (
@@ -338,55 +341,52 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
           </div>
         </div>
 
-        {!done && <GroceryCart items={cartItems} label={countText(cartItems.length)} />}
-
         {!done && (
-        <div
-          className="box-border shrink-0 rounded-t-[30px] bg-bar pt-[14px] pr-[14px] pl-5"
-          style={{ paddingBottom: `calc(${setup ? 10 : 22}px + env(safe-area-inset-bottom))` }}
-        >
-        <div className="flex items-center justify-between gap-[10px]">
-          <div className="min-w-0">
-            <div className="text-[21px] leading-[1.2] font-extrabold tracking-[-0.8px]">
-              {model.me ? <Money paise={model.total} /> : '₹—'}
-            </div>
-            {model.better && (
-              <button
-                type="button"
-                onClick={() => dispatch({ type: 'pick', store: model.better!.store })}
-                className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-go px-[9px] py-[2px] text-left text-[13px] font-bold text-dark before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
-              >
-                {model.better.text}
-              </button>
-            )}
-            {model.share && <div className="mt-px text-[13px] font-medium text-muted">{model.share}</div>}
-            {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-good`}>{model.calm}</div>}
-          </div>
-          <button
-            ref={orderBtn}
-            type="button"
-            onClick={onOrder}
-            disabled={!model.canOrder}
-            className="gr-t h-[60px] shrink-0 rounded-[30px] border-0 px-[22px] max-[374px]:px-4 text-[16px] font-bold text-cta-ink"
-            style={{ background: model.canOrder ? 'var(--color-cta)' : 'var(--color-off)' }}
-          >
-            {model.orderText}
-          </button>
-        </div>
-        {setup && !cfg.reference && (
-          <button
-            type="button"
-            onClick={() => finishSetup(router)}
-            className="mt-1 mr-[6px] flex h-11 w-[calc(100%-6px)] items-center justify-center border-0 bg-transparent text-[15px] font-bold text-ink"
-          >
-            {gt('later')}
-          </button>
+          <GroceryCart items={cartItems} label={countText(cartItems.length)}>
+            <div className="rounded-[36px] bg-bar p-[8px]" style={{ marginBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
+              <div className="flex items-center justify-between gap-[10px] pl-[14px]">
+                <div className="min-w-0">
+                  <div className="text-[21px] leading-[1.2] font-extrabold tracking-[-0.8px]">
+                    {model.me ? <Money paise={model.total} /> : '₹—'}
+                  </div>
+                  {model.better && (
+                    <button
+                      type="button"
+                      onClick={() => dispatch({ type: 'pick', store: model.better!.store })}
+                      className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-go px-[9px] py-[2px] text-left text-[13px] font-bold text-dark before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
+                    >
+                      {model.better.text}
+                    </button>
+                  )}
+                  {model.share && <div className="mt-px text-[12.5px] max-[374px]:hidden font-medium tracking-[-0.2px] text-muted">{model.share}</div>}
+                  {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-good`}>{model.calm}</div>}
+                </div>
+                <button
+                  ref={orderBtn}
+                  type="button"
+                  onClick={onOrder}
+                  disabled={!model.canOrder}
+                  className="gr-t h-[60px] shrink-0 max-[374px]:h-[52px] rounded-[30px] border-0 px-[22px] text-[16px] max-[374px]:px-[14px] max-[374px]:text-[15px] font-bold text-cta-ink"
+                  style={{ background: model.canOrder ? 'var(--color-cta)' : 'var(--color-off)' }}
+                >
+                  {model.orderText}
+                </button>
+              </div>
+              {setup && !cfg.reference && (
+                <button
+                  type="button"
+                  onClick={() => finishSetup(router)}
+                  className="-mb-[4px] flex h-11 w-full items-center justify-center border-0 bg-transparent text-[15px] font-bold text-ink"
+                >
+                  {gt('later')}
+                </button>
         )}
-        </div>
+            </div>
+          </GroceryCart>
         )}
       </div>
 
-      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 236}px + env(safe-area-inset-bottom))` }}>
+      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 246}px + env(safe-area-inset-bottom))` }}>
         {s.toast && (
           <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-ink px-5 py-2 text-[14px] leading-[1.35] font-semibold text-paper">
             {s.toast.text}

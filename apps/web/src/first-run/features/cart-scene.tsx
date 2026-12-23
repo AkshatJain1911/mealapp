@@ -3,107 +3,84 @@
 import { m } from 'framer-motion';
 import { formatPaise } from '@/i18n';
 import { ft, type LanguageCode } from '@/i18n/first-run';
+import { BasketFront } from '@/groceries/components/basket';
+import { GROCERY_PHOTOS } from '@/groceries/grocery-photos';
 import { Count } from './count';
 
-/** Example prices, in rupees. No one store wins every item, but one wins the whole list. */
-const STORES = [
-  { name: 'Blinkit', band: '#F8CB46', ink: '#14140F', prices: [189, 99, 26], total: 2310 },
-  { name: 'Instamart', band: '#FF6A2B', ink: '#14140F', prices: [184, 96, 28], total: 2140 },
-  { name: 'Zepto', band: '#6B2BD9', ink: '#FFFFFF', prices: [192, 94, 31], total: 2268 },
+/** Three lines of the list, at example prices in rupees. Each is ticked, then thrown in the basket. */
+const LINES = [
+  { id: 'toor-dal', name: 'scene.item.dal', price: 184, at: 0.7, x: 118, r: -8 },
+  { id: 'paneer', name: 'scene.item.paneer', price: 96, at: 1.35, x: 166, r: 6 },
+  { id: 'tomato', name: 'scene.item.tomato', price: 28, at: 2.0, x: 214, r: -4 },
 ] as const;
-const ITEMS = ['scene.item.dal', 'scene.item.paneer', 'scene.item.tomato'] as const;
-const BEST = 1;
-const LOWEST = ITEMS.map((_, i) => Math.min(...STORES.map((s) => s.prices[i]!)));
-
-// The bills fly in, hit each other, spread out, are compared line by line, then the cheapest steps forward.
-const END = 4.6; // seconds; the times below are fractions of it
-const TIMES = [0, 0.15, 0.2, 0.29, 0.8, 0.88];
-const HIT = END * 0.15;
-const LINE_AT = [1.6, 2.0, 2.4] as const;
-const WIN = END * 0.84;
-const MOVES = [
-  { x: [-440, -30, -66, -115, -115, -112], y: [-60, 0, -10, 0, 0, 16], rotate: [-70, -4, -16, -3, -3, -9], scale: [1, 0.92, 0.9, 0.84, 0.84, 0.8] },
-  { x: [0, 0, 0, 0, 0, 0], y: [520, 0, 26, 0, 0, -6], rotate: [24, 0, 3, 0, 0, 0], scale: [1, 0.92, 0.9, 0.84, 0.84, 1.12] },
-  { x: [440, 30, 66, 115, 115, 112], y: [-60, 0, -10, 0, 0, 16], rotate: [70, 4, 16, 3, 3, 9], scale: [1, 0.92, 0.9, 0.84, 0.84, 0.8] },
+/** Then the rest of the week's list drops in at once: across, height above the rim, tilt. */
+const REST = [
+  ['spinach', 46, 54, 8], ['potato', 94, 56, -10], ['rice', 142, 54, 5], ['cauliflower', 190, 56, -6], ['carrot', 238, 54, 9], ['rajma', 278, 50, -8],
+  ['onion', 22, 34, -6], ['eggs', 70, 36, 7], ['lemon', 262, 36, -9], ['milk', 296, 32, 6],
 ] as const;
+const RAIN = 2.75;
+const TOTAL = 2140;
+const COUNT = 34;
 
-const W = 136;
-const H = 250;
-/** Torn off a till roll: a zigzag along the bottom edge. */
-const TORN = `polygon(0 0, 100% 0, ${Array.from({ length: 17 }, (_, i) => `${100 - i * 6.25}% ${i % 2 ? '100%' : 'calc(100% - 7px)'}`).join(', ')})`;
+const ITEM = 50;
+const RIM_TOP = 268;
+const ROW = 62;
 
-const SPARKS = Array.from({ length: 14 }, (_, i) => {
-  const a = (i / 14) * Math.PI * 2 + 0.2;
-  const far = 120 + (i % 3) * 34;
-  return { x: Math.cos(a) * far, y: Math.sin(a) * far, c: STORES[i % 3]!.band, s: 5 + (i % 3) * 3 };
-});
+const Photo = ({ id, size }: { id: string; size: number }) => (
+  // eslint-disable-next-line @next/next/no-img-element -- already the size it is shown at
+  <img src={GROCERY_PHOTOS[id]!.src} alt="" width={size} height={size} draggable={false} className="block" style={{ width: size, height: size, borderRadius: size * 0.35, boxShadow: '0 0 0 2px var(--color-paper)' }} />
+);
 
-/** Three stores' bills for the same list fly in from three sides, collide, and the cheapest wins. */
+/** The week's list is ticked off, falls into one basket, and the total adds up. */
 export function CartScene({ lang, still }: { lang: LanguageCode; still: boolean }) {
   return (
     <>
-      {!still && (
-        <div className="absolute top-[46%] left-1/2">
-          <m.div className="absolute -top-10 -left-10 size-20 rounded-full border-2 border-ink" initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1, 5.4], opacity: [0, 0.9, 0] }} transition={{ delay: HIT - 0.02, duration: 0.65, times: [0, 0.08, 1], ease: 'easeOut' }} />
-          {SPARKS.map((s, i) => (
-            <m.span key={i} className="absolute rounded-full" style={{ width: s.s, height: s.s, background: s.c }} initial={{ opacity: 0 }} animate={{ x: [0, s.x], y: [0, s.y], scale: [1, 0.2], opacity: [1, 0] }} transition={{ delay: HIT, duration: 0.75, ease: [0.1, 0.8, 0.3, 1] }} />
-          ))}
-        </div>
-      )}
+      <div className="absolute inset-x-1 top-0">
+        {LINES.map((l) => (
+          <div key={l.id} className="flex items-center gap-[14px]" style={{ height: ROW }}>
+            <span className="relative grid size-[28px] shrink-0 place-items-center rounded-full border-2 border-ink/40">
+              <m.span className="absolute -inset-[2px] grid place-items-center rounded-full bg-ink" initial={still ? false : { scale: 0 }} animate={{ scale: 1 }} transition={{ delay: l.at, type: 'spring', stiffness: 520, damping: 22 }}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 12.5 9.5 18 20 6.5" stroke="var(--color-paper)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </m.span>
+            </span>
+            <Photo id={l.id} size={ITEM} />
+            <span lang={lang} className="min-w-0 flex-1 truncate text-left text-[17px] font-bold">{ft(lang, l.name)}</span>
+            <span className="text-[16px] font-bold tabular-nums">{formatPaise(l.price * 100)}</span>
+          </div>
+        ))}
+      </div>
 
-      {STORES.map((s, k) => {
-        const best = k === BEST;
-        const mv = MOVES[k]!;
+      {/* The heap, behind the rim. */}
+      {REST.map(([id, x, up, r], i) => (
+        <m.div key={id} className="absolute left-0" style={{ top: RIM_TOP - up, x: x - ITEM / 2, rotate: r }} initial={still ? false : { y: -150, opacity: 0 }} animate={{ y: [-150, 6, 0], opacity: [0, 1, 1] }} transition={{ delay: RAIN + i * 0.06, duration: 0.42, times: [0, 0.8, 1], ease: ['easeIn', 'easeOut'] }}>
+          <Photo id={id} size={ITEM} />
+        </m.div>
+      ))}
+      {LINES.map((l, i) => {
+        // From its photo in the list, up and over, down behind the rim.
+        const from = { x: 46, y: i * ROW + (ROW - ITEM) / 2 };
+        const to = { x: l.x - ITEM / 2, y: RIM_TOP - 34 };
         return (
-          <m.div
-            key={s.name}
-            className="absolute top-[46%] left-1/2 will-change-transform"
-            style={{ width: W, height: H, marginLeft: -W / 2, marginTop: -H / 2, zIndex: best ? 3 : 2 }}
-            initial={still ? false : { x: mv.x[0], y: mv.y[0], rotate: mv.rotate[0], scale: mv.scale[0] }}
-            animate={{ x: [...mv.x], y: [...mv.y], rotate: [...mv.rotate], scale: [...mv.scale] }}
-            transition={{ duration: END, times: TIMES, ease: ['easeIn', 'easeOut', [0.3, 0, 0.1, 1], 'linear', [0.3, 1.5, 0.5, 1]] }}
-          >
-            <div className="flex h-full flex-col bg-[#FBFAF5] text-[#14140F]" style={{ clipPath: TORN, borderRadius: '14px 14px 0 0' }}>
-              <div className="grid h-[40px] shrink-0 place-items-center text-[16px] font-extrabold tracking-[-0.03em]" style={{ background: s.band, color: s.ink }}>{s.name}</div>
-              <div className="px-[9px] pt-[7px]">
-                {ITEMS.map((item, i) => {
-                  const low = s.prices[i] === LOWEST[i];
-                  return (
-                    <div key={item} className="relative h-[37px] px-[6px] pt-[3px]">
-                      {low && <m.span className="absolute inset-x-0 inset-y-px rounded-[9px] bg-coriander" initial={still ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: LINE_AT[i]! + 0.22, duration: 0.25, ease: 'easeOut' }} style={{ originX: 0 }} />}
-                      <span lang={lang} className="relative block truncate text-[10.5px] leading-[14px] font-medium">{ft(lang, item)}</span>
-                      <m.span className="relative block text-[14px] leading-[17px] font-extrabold tabular-nums" initial={still ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: LINE_AT[i]!, duration: 0.2 }}>{formatPaise(s.prices[i]! * 100)}</m.span>
-                    </div>
-                  );
-                })}
-              </div>
-              <div lang={lang} className="px-[15px] pt-[2px] text-[10.5px] text-[#5A5A50]">{ft(lang, 'scene.more', { n: 31 })}</div>
-              <div className="mx-[15px] mt-[7px] border-t border-dashed border-[#14140F]/40 pt-[6px] text-[24px] leading-none font-extrabold tracking-[-0.05em]">
-                <Count to={s.total} delay={2.5} duration={0.9} still={still} />
-              </div>
-            </div>
-            {/* The other two step back into the dark. */}
-            {!best && <m.div className="absolute inset-0 bg-paper" style={{ clipPath: TORN }} initial={still ? false : { opacity: 0 }} animate={{ opacity: 0.58 }} transition={{ delay: WIN, duration: 0.35 }} />}
-            {best && (
-              <m.div
-                lang={lang}
-                className="absolute -top-[27px] left-1/2 rounded-full bg-coriander px-[14px] py-[6px] text-[13px] leading-[18px] font-extrabold whitespace-nowrap text-coriander-ink"
-                style={{ x: '-50%' }}
-                initial={still ? false : { scale: 2.6, opacity: 0, rotate: -18 }}
-                animate={{ scale: 1, opacity: 1, rotate: -5 }}
-                transition={{ delay: WIN + 0.15, type: 'spring', stiffness: 420, damping: 19, opacity: { delay: WIN + 0.15, duration: 0.08 } }}
-              >
-                {ft(lang, 'scene.cheapest')}
-              </m.div>
-            )}
+          <m.div key={l.id} className="absolute top-0 left-0" initial={still ? false : { x: from.x, y: from.y, opacity: 0 }} animate={{ x: [from.x, (from.x + to.x) / 2, to.x], y: [from.y, from.y - 44, to.y], rotate: [0, -14, l.r], scale: [1, 1.2, 1], opacity: [1, 1, 1] }} transition={{ delay: l.at + 0.12, duration: 0.62, times: [0, 0.4, 1], ease: ['easeOut', 'easeIn'], opacity: { delay: l.at + 0.12, duration: 0.01 } }}>
+            <Photo id={l.id} size={ITEM} />
           </m.div>
         );
       })}
 
-      <m.div lang={lang} className="absolute inset-x-0 bottom-[26px] text-center text-[17px] font-semibold tracking-[-0.02em] text-coriander" initial={still ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: WIN + 0.4, duration: 0.35 }}>
-        {ft(lang, 'scene.less', { x: formatPaise((STORES[0].total - STORES[BEST].total) * 100) })}
+      <m.div className="absolute inset-x-0 bottom-0 origin-bottom" style={{ top: RIM_TOP }} initial={false} animate={still ? {} : { y: [0, 4, 0, 4, 0, 4, 0, 7, 0] }} transition={{ duration: 3, times: [0.46, 0.49, 0.53, 0.68, 0.72, 0.9, 0.93, 0.96, 1], delay: 0.1 }}>
+        <BasketFront label={<m.span lang={lang} initial={still ? false : { opacity: 0, scale: 0.7 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: RAIN + 0.7, duration: 0.25 }}>{ft(lang, 'scene.items', { n: COUNT })}</m.span>} />
+        <div className="absolute inset-x-0 top-[56px] flex items-center justify-between rounded-[32px] bg-bar py-[9px] pr-[9px] pl-[20px] text-left">
+          <div>
+            <div className="text-[22px] leading-[1.15] font-extrabold tracking-[-0.03em]"><Count to={TOTAL} delay={RAIN} duration={0.9} still={still} /></div>
+            <div lang={lang} className="mt-[2px] text-[12px] text-muted">{ft(lang, 'scene.example')}</div>
+          </div>
+          <m.div className="grid h-[48px] shrink-0 place-items-center whitespace-nowrap rounded-full bg-[#FF6A2B] px-[18px] text-[15px] font-extrabold tracking-[-0.02em] text-[#14140F]" initial={still ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: RAIN + 1, type: 'spring', stiffness: 420, damping: 19 }}>
+            Swiggy Instamart
+          </m.div>
+        </div>
       </m.div>
-      <div lang={lang} className="absolute inset-x-0 bottom-0 text-center text-[12px] text-muted">{ft(lang, 'scene.example')}</div>
     </>
   );
 }

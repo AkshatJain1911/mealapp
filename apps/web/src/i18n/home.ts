@@ -46,8 +46,8 @@ const en = {
   'task.need.add': 'Add to list',
   'task.need.have': 'I have them',
   'task.order.title': '{n} items to get for this week',
-  'task.order.sub': '{total} on {store}, the cheapest today',
-  'task.order.sub_sample': '{total} on {store}, the cheapest today (sample prices)', // CHANGED: prices are mock
+  'task.order.sub': '{total} on {store}',
+  'task.order.sub_sample': '{total} on {store} (sample prices)', // CHANGED: prices are mock
   'task.order.checking': 'Checking prices…', // NEW
   'task.order.yes': 'See groceries',
   'task.order.no': 'I have everything',

@@ -4,7 +4,8 @@
  * TODO(i18n): Hinglish launch copy. The share list itself is always Hindi (item names come from data).
  */
 const en = {
-  'title': 'Groceries for {range}',
+  'title': 'Groceries',
+  'from': '{eta}, for {range}',
   'back': 'Back to your week',
   'back.home': 'Back to home',
   'later': 'I’ll order later',
@@ -12,7 +13,7 @@ const en = {
   'sample': 'Sample prices', // not in the design: mock prices are labelled while in use
   'stores.label': 'Choose an app',
   'untick': 'Untick what you already have',
-  'eta': '{store}, {mins} min',
+  'eta': '{store} in {mins} min',
 
   'group.veg': 'Veg and fruit',
   'group.dairy': 'Milk, dahi, paneer',
@@ -34,7 +35,7 @@ const en = {
   'row.times': '{n} x {pack}',
   'row.missing': 'Missing',
   'row.none': 'None',
-  'row.compare': 'Compare prices for {item}',
+  'row.compare': 'Details for {item}',
   'row.for': 'For {uses}.',
   'row.less': 'One less',
   'row.more': 'One more',

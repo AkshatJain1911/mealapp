@@ -56,13 +56,16 @@ export function SavingsSheet({ s, people, onClose }: { s: SavingsSummary; people
               </span>
               <span className="text-[17px] font-extrabold">{formatPaise(s.dinners.paise)}</span>
             </div>
-            <div className="flex min-h-[58px] items-center justify-between gap-3">
-              <span>
-                <span className="block text-[15px] font-bold">{st('sheet.app')}</span>
-                <span className="mt-px block text-[13px] text-muted">{appNote}</span>
-              </span>
-              <span className="text-[17px] font-extrabold">{formatPaise(s.app.paise)}</span>
-            </div>
+            {/* Only for orders from when several apps were compared. */}
+            {s.app.paise > 0 && (
+              <div className="flex min-h-[58px] items-center justify-between gap-3">
+                <span>
+                  <span className="block text-[15px] font-bold">{st('sheet.app')}</span>
+                  <span className="mt-px block text-[13px] text-muted">{appNote}</span>
+                </span>
+                <span className="text-[17px] font-extrabold">{formatPaise(s.app.paise)}</span>
+              </div>
+            )}
           </div>
           <p className="mx-[6px] mt-[14px] mb-0 text-[13px] leading-[1.5] text-muted">
             <b>{st('sheet.how')}</b> {people === 1 ? st('sheet.how.text_one') : st('sheet.how.text', { n: people })}

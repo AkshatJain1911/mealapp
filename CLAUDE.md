@@ -45,7 +45,12 @@ from a chat thread, and that recording is the entire content strategy. So:
 Native app is a later scaling decision, driven by push notifications being free where WhatsApp
 conversations are billed. Not now.
 
-### 2. Multi-platform from day one. Not Instamart-only.
+### 2. Swiggy Instamart only for now; built so others can be added.
+
+**Changed by the founder, late Dec 2026.** Blinkit and Zepto have no API we can connect to, so the app
+offers only Swiggy Instamart: no other store is named, and nothing claims to be the "cheapest cart".
+The provider interface and the comparison code stay, so a store can be switched on when it opens up
+(`LIVE_STORES` in `apps/web/src/groceries/store/config.ts`). The original reasoning, for that day:
 
 Market share is roughly Blinkit 46%, Swiggy Instamart 24%, Zepto 22%. Building Swiggy-only serves
 a quarter of the market.
@@ -143,7 +148,8 @@ interface GroceryProvider {
 ```
 
 The cheapest-cart feature is `quote()` across all providers in parallel, then rank. That comparison
-is a headline feature, not a detail — it is the thing nobody else does.
+is a headline feature, not a detail — it is the thing nobody else does. (Parked while only Swiggy is
+connected: see decision 2.)
 
 ### Swiggy MCP integration
 
