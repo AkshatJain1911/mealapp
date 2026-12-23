@@ -5,7 +5,7 @@ import { catalogue, plannerSource as src } from '@/plan/planner-source';
 import type { PlanState } from '@/plan/types';
 import { buildGroceryList } from './build-list';
 import { displayOf } from './catalog';
-import { NO_PICKS, inCart, screenModel, storeSum, type Picks } from './compare';
+import { NO_PICKS, inCart, packText, packsOf, screenModel, storeSum, type Picks } from './compare';
 import type { StoreQuote } from './store/types';
 import type { GroceryList } from './types';
 
@@ -69,6 +69,19 @@ describe('the list for the real planner’s weeks', () => {
     const two = storeSum(seedQuote(l), l.items, { ...NO_PICKS, qty: { atta: 2 } });
     expect(two.total).toBeGreaterThan(one.total);
     expect(two.week).toBe(one.week);
+  });
+
+  it('goes up and down a pack at a time, in words, price and total', () => {
+    const state = src.makePlan(household('veg', 3), '2026-12-28');
+    const l = buildGroceryList(state, state.household);
+    const i = l.items.find((x) => x.packs > 1 && x.week_share === 1)!;
+    const q = seedQuote(l);
+    const one = q.prices[i.id]! / i.packs;
+    const base = storeSum(q, l.items, NO_PICKS).goods;
+    expect(storeSum(q, l.items, { ...NO_PICKS, extra: { [i.id]: 1 } }).goods - base).toBe(one);
+    expect(storeSum(q, l.items, { ...NO_PICKS, extra: { [i.id]: -1 } }).goods - base).toBe(-one);
+    expect(packsOf({ ...NO_PICKS, extra: { [i.id]: -99 } }, i)).toBe(1); // the plan changed and now needs fewer
+    expect(packText(i, i.packs + 1).en).not.toBe(i.pack_label);
   });
 
   it('has a plain name for every ingredient any dish can bring', () => {

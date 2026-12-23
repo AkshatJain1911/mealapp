@@ -1,5 +1,5 @@
 /** The list in Hindi, as the sabziwala or whoever shops gets it on WhatsApp. Pure. */
-import { qtyOf, type Picks } from './compare';
+import { packText, packsOf, type Picks } from './compare';
 import type { GroceryItem } from './types';
 
 export interface ShareRow {
@@ -8,12 +8,9 @@ export interface ShareRow {
   pack: string;
 }
 
-/** "आलू, 3 किलो"; with the stepper above 1, "2 x 3 किलो". */
+/** "आलू, 3 किलो"; with a pack more on the stepper, "4 किलो". */
 export function shareRows(items: readonly GroceryItem[], p: Picks): ShareRow[] {
-  return items.map((i) => {
-    const q = qtyOf(p, i.id);
-    return { id: i.id, name: i.name_hi, pack: q > 1 ? `${q} x ${i.pack_label_hi}` : i.pack_label_hi };
-  });
+  return items.map((i) => ({ id: i.id, name: i.name_hi, pack: packText(i, packsOf(p, i)).hi }));
 }
 
 export const shareText = (rows: readonly ShareRow[]): string => rows.map((r) => `${r.name}: ${r.pack}`).join('\n');

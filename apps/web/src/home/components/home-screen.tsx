@@ -12,7 +12,7 @@ import { loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import thaliPhoto from '@/first-run/welcome/thali.webp';
 import { buildGroceryList } from '@/groceries/build-list';
-import { inCart, isOn, qtyOf } from '@/groceries/compare';
+import { inCart, isOn, packsOf } from '@/groceries/compare';
 import { changedDishIds, compareNeeds, coveredOf } from '@/groceries/needs';
 import { baselineNow, needFor } from '@/groceries/week-need';
 import { joinAnd } from '@/groceries/text';
@@ -129,8 +129,8 @@ export function plateOfView(v: MealView | null): PlateOf {
 const dishPlate = (dish: PlanDish): PlateOf => ({ kind: 'dish', dish, carry: false });
 const dishMeta = (d: PlanDish) => (d.side ? ht('meal.with', { mins: d.prep_mins, side: d.side.name }) : ht('meal.mins', { mins: d.prep_mins }));
 
-/** Packs of each item, as the list suggests them (× the stepper). */
-const packsOf = (items: GroceryList['items'], picks: AppDoc['week']['picks']) => Object.fromEntries(items.map((i) => [i.id, i.packs * qtyOf(picks, i.id)]));
+/** Packs of each item to buy, from the stepper. */
+const packsById = (items: GroceryList['items'], picks: AppDoc['week']['picks']) => Object.fromEntries(items.map((i) => [i.id, packsOf(picks, i)]));
 
 /**
  * After a purchase the stepper and "buy again" ticks start over: the list now asks only for what's
@@ -139,9 +139,10 @@ const packsOf = (items: GroceryList['items'], picks: AppDoc['week']['picks']) =>
  */
 function afterPurchase(d: AppDoc, bought: Readonly<Record<string, number>>): AppDoc {
   const qty = Object.fromEntries(Object.entries(d.week.picks.qty).filter(([id]) => !(id in bought)));
+  const extra = Object.fromEntries(Object.entries(d.week.picks.extra ?? {}).filter(([id]) => !(id in bought)));
   const home = d.week.order.home ?? {};
   const off = Object.fromEntries(Object.entries(d.week.picks.off).filter(([id]) => !(id in home))) as Record<string, true>;
-  return { ...d, week: { ...d.week, picks: { ...d.week.picks, qty, off, again: {} } } };
+  return { ...d, week: { ...d.week, picks: { ...d.week.picks, qty, extra, off, again: {} } } };
 }
 
 function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
@@ -342,7 +343,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
           no: {
             label: ht('task.order.no'),
             onClick: () => act((d) => {
-              const items = packsOf(toBuy, d.week.picks);
+              const items = packsById(toBuy, d.week.picks);
               return afterPurchase(withWeek(haveEverythingDoc(d, items, baselineNow(d)), { need: null }), items);
             }, ht('toast.have_all')),
           },
@@ -357,7 +358,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
           no: {
             label: ht('task.extra.no'),
             onClick: () => act((d) => {
-              const items = packsOf(toBuy, d.week.picks);
+              const items = packsById(toBuy, d.week.picks);
               return afterPurchase(withWeek(d, { order: haveEverything(d.week.order, items) }), items);
             }, ht('toast.have_all')),
           },

@@ -6,7 +6,7 @@ import { cheapest, inCart, sumsFor, type Picks, type QuoteState } from './compar
 import type { FillEvent, FillResult, StoreId } from './store/types';
 import type { GroceryList } from './types';
 
-export type Sheet = { type: 'share'; which: 'veg' | 'all' } | { type: 'cart' };
+export type Sheet = { type: 'share'; which: 'veg' | 'all' } | { type: 'items'; ids: readonly string[] } | { type: 'cart' };
 
 export interface CartRun {
   run: number;
@@ -39,13 +39,16 @@ export interface GroceryState {
 export type Action =
   | { type: 'toggle'; id: string; have?: boolean }
   | { type: 'more'; id: string }
-  | { type: 'less'; id: string; have?: boolean }
+  /** `packs`: how many are on the stepper now. At one, it is struck out: the household has it. */
+  | { type: 'less'; id: string; packs: number; have?: boolean }
   | { type: 'plus'; id: string; have?: boolean }
   | { type: 'basic'; id: string }
   | { type: 'toLocal' }
   | { type: 'unlocal' }
   | { type: 'pick'; store: StoreId }
   | { type: 'share'; which: 'veg' | 'all' }
+  /** Tapping the cart. `ids`: what is in it now. */
+  | { type: 'items'; ids: readonly string[] }
   | { type: 'closeSheet' }
   | { type: 'order'; store: StoreId; items: readonly string[] }
   | { type: 'fillItem'; run: number; event: FillEvent }
@@ -70,6 +73,12 @@ function picksWith(s: GroceryState, p: Partial<Picks>): GroceryState {
   return { ...s, picks: { ...s.picks, ...p } };
 }
 
+/** One pack more or fewer than now. Back at the suggested amount, nothing is kept. */
+function step(p: Picks, id: string, by: 1 | -1): Record<string, number> {
+  const n = (p.extra?.[id] ?? 0) + by;
+  return n === 0 ? without(p.extra ?? {}, id) : { ...p.extra, [id]: n };
+}
+
 export function reducer(s: GroceryState, a: Action): GroceryState {
   const p = s.picks;
   switch (a.type) {
@@ -80,15 +89,13 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
     case 'more':
       return { ...s, open: s.open === a.id ? null : a.id };
     case 'less': {
-      const q = p.qty[a.id] ?? 1;
-      // Below one, the item is unticked: the household has it.
-      if (q > 1) return picksWith(s, { qty: q === 2 ? without(p.qty, a.id) : { ...p.qty, [a.id]: q - 1 } });
+      if (a.packs > 1) return picksWith(s, { extra: step(p, a.id, -1) });
       if (a.have) return { ...picksWith(s, { again: without(p.again ?? {}, a.id) }), open: null };
       return { ...picksWith(s, { off: { ...p.off, [a.id]: true } }), open: null };
     }
     case 'plus':
-      if (a.have) return picksWith(s, { qty: { ...p.qty, [a.id]: (p.qty[a.id] ?? 1) + 1 }, again: { ...(p.again ?? {}), [a.id]: true } });
-      return picksWith(s, { qty: { ...p.qty, [a.id]: (p.qty[a.id] ?? 1) + 1 }, off: without(p.off, a.id) });
+      if (a.have) return picksWith(s, { extra: step(p, a.id, 1), again: { ...(p.again ?? {}), [a.id]: true } });
+      return picksWith(s, { extra: step(p, a.id, 1), off: without(p.off, a.id) });
     case 'basic':
       return picksWith(s, { basics: p.basics[a.id] ? without(p.basics, a.id) : { ...p.basics, [a.id]: true } });
     case 'toLocal':
@@ -100,6 +107,8 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
       return { ...s, store: a.store, firstLoadDone: true };
     case 'share':
       return { ...s, sheet: { type: 'share', which: a.which }, open: null };
+    case 'items':
+      return { ...s, sheet: { type: 'items', ids: a.ids }, open: null };
     case 'closeSheet':
       // Closing the cart sheet while it fills cancels the filling (the screen aborts the run).
       return { ...s, sheet: null, cart: null };

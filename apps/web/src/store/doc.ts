@@ -300,7 +300,8 @@ export function validPicks(v: unknown): v is Picks {
   if (!obj(v)) return false;
   const p = v as Partial<Picks>;
   return isFlags(p.off) && isCounts(p.qty) && Object.values(p.qty).every((x) => Number.isInteger(x) && x >= 1) &&
-    isFlags(p.basics) && typeof p.local === 'boolean' && (p.again === undefined || isFlags(p.again));
+    isFlags(p.basics) && typeof p.local === 'boolean' && (p.again === undefined || isFlags(p.again)) &&
+    (p.extra === undefined || (isCounts(p.extra) && Object.values(p.extra).every(Number.isInteger)));
 }
 
 const isKind = (v: unknown) => v === undefined || v === 'main' || v === 'extra';

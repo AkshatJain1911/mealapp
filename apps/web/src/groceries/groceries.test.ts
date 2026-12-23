@@ -175,7 +175,7 @@ describe('comparing apps (the design list and prices)', () => {
     s = reducer(s, { type: 'unlocal' });
     expect(totals(REFERENCE_LIST, q, s.picks)).toEqual(before);
     expect(s.picks.off['ref:onion']).toBe(true);
-    expect(s.picks.qty['ref:potato']).toBe(2);
+    expect(s.picks.extra?.['ref:potato']).toBe(1);
   });
 
   it('adds handling, and delivery under ₹199 of goods', async () => {
@@ -260,9 +260,13 @@ describe('the screen state', () => {
     s = reducer(s, { type: 'more', id: 'ref:onion' });
     expect(s.open).toBe('ref:onion');
     s = reducer(s, { type: 'plus', id: 'ref:onion' });
-    expect(s.picks.qty['ref:onion']).toBe(2);
-    s = reducer(s, { type: 'less', id: 'ref:onion' });
-    s = reducer(s, { type: 'less', id: 'ref:onion' });
+    s = reducer(s, { type: 'items', ids: ['ref:onion'] });
+    expect(s.picks.extra?.['ref:onion']).toBe(1);
+    // Changing amounts from the open cart leaves it open.
+    expect(reducer(s, { type: 'less', id: 'ref:onion', packs: 2 }).sheet).toEqual({ type: 'items', ids: ['ref:onion'] });
+    s = reducer(s, { type: 'less', id: 'ref:onion', packs: 2 });
+    expect(s.picks.extra).toEqual({});
+    s = reducer(s, { type: 'less', id: 'ref:onion', packs: 1 });
     expect(s.picks.off['ref:onion']).toBe(true);
     expect(s.open).toBeNull();
   });

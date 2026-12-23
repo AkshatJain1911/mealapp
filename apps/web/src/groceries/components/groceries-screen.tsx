@@ -1,13 +1,11 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gt, items as countText } from '@/i18n/groceries';
 import { introFontVar } from '@/first-run/intro-font';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
-import thali from '@/first-run/welcome/thali.webp';
 import { BackArrow } from '@/nav/back-arrow';
 import { PLAN_SETUP, inSetup } from '@/nav/flow';
 import { finishSetup, goBack, markStep, setFlash, tagSetupUrl } from '@/nav/nav';
@@ -20,7 +18,8 @@ import { planOf, type AppDoc } from '@/store/doc';
 import { sendOrder } from '@/home/order';
 import { useAppDoc } from '@/store/use-app-doc';
 import { GROUPS } from '../catalog';
-import { allBought, fillable, inCart, isOn, qtyOf, rowModel, screenModel, storeSum, type QuoteState, type StoreRef } from '../compare';
+import { byDish } from '../by-dish';
+import { allBought, fillable, inCart, isOn, packsOf, rowModel, screenModel, storeSum, type QuoteState, type StoreRef } from '../compare';
 import { namesText } from '../needs';
 import { REFERENCE_LIST } from '../reference-list';
 import { shareRows } from '../share';
@@ -29,10 +28,15 @@ import { createProviders, groceryConfig, type GroceryConfig } from '../store/con
 import type { QuoteItem, StoreId, StoreProvider } from '../store/types';
 import type { GroceryItem, GroceryList } from '../types';
 import { baselineNow, comparisonOf } from '../week-need';
+import { ItemAisle } from './aisle';
+import { AisleStack } from './aisle-stack';
 import { BasicsCard } from './basics-card';
+import { CartItemsSheet } from './cart-items-sheet';
 import { CartSheet } from './cart-sheet';
-import { GroceryCart } from './grocery-cart';
-import { GroceryGroup } from './grocery-group';
+import { GroceryCart, throwInCart } from './grocery-cart';
+import { DishShop } from './dish-shop';
+import { DeliveryStrip } from './delivery-strip';
+import { ItemDetail } from './item-detail';
 import { Money } from './money';
 import { ShareListSheet } from './share-list-sheet';
 import { StorePicker } from './store-picker';
@@ -184,20 +188,20 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   const byId = useMemo(() => new Map([...list.items, ...list.basics].map((i) => [i.id, i])), [list]);
 
   // ─── Filling the cart: one run at a time; closing the sheet aborts it ───
-  const latest = useRef({ providers, picks: s.picks });
+  const latest = useRef({ providers, picks: s.picks, byId });
   useEffect(() => {
-    latest.current = { providers, picks: s.picks };
+    latest.current = { providers, picks: s.picks, byId };
   });
   const runId = s.cart?.phase === 'filling' ? s.cart.run : null;
   const runStore = s.cart?.store;
   const runItems = s.cart?.items;
   useEffect(() => {
     if (runId === null || !runStore || !runItems) return;
-    const { providers: ps, picks } = latest.current;
+    const { providers: ps, picks, byId } = latest.current;
     const p = ps.find((x) => x.id === runStore);
     if (!p) return;
     const ac = new AbortController();
-    p.fillCart(runItems.map((id) => ({ id, qty: qtyOf(picks, id) })), {
+    p.fillCart(runItems.flatMap((id) => (byId.has(id) ? [{ id, qty: packsOf(picks, byId.get(id)!) }] : [])), {
       signal: ac.signal,
       // Something running out shows in the sheet ("Ran out just now"), not as a toast over it.
       onItem: (event) => dispatch({ type: 'fillItem', run: runId, event }),
@@ -235,20 +239,40 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
   const vegItems = list.items.filter((i) => i.section === 'veg' && isOn(s.picks, i));
   const cartItems = inCart(list, s.picks);
   const calm = stores.length === 1 && model.me !== null && !model.empty && !model.allFailed;
+  const over = model.me !== null && model.me.week > budget;
   const sheetOpen = s.sheet !== null;
-  const rows = (id: string) => list.items.filter((i) => i.section === id && !freshIds.has(i.id)).map((i) => rowModel(i, s.picks, stores, quotes, sel));
-  const freshRows = fresh.map((i) => rowModel(i, s.picks, stores, quotes, sel));
+  const rows = (its: readonly GroceryItem[]) => its.map((i) => rowModel(i, s.picks, stores, quotes, sel));
   const sample = providers.some((p) => p.sample);
   const had = (id: string) => byId.get(id)?.have === true;
+  /** Oil, salt and masalas are in the cart only when added, so they are taken out another way. */
+  const loose = (id: string) => byId.get(id)?.section === 'basic' && !had(id);
   const handlers = {
     onToggle: (id: string) => dispatch({ type: 'toggle', id, have: had(id) }),
     onMore: (id: string) => dispatch({ type: 'more', id }),
-    onLess: (id: string) => dispatch({ type: 'less', id, have: had(id) }),
-    onPlus: (id: string) => dispatch({ type: 'plus', id, have: had(id) }),
+    onLess: (id: string) => dispatch({ type: 'less', id, have: had(id), packs: packsOf(s.picks, byId.get(id)!) }),
+    onPlus: (id: string) => {
+      const item = byId.get(id)!;
+      if (isOn(s.picks, item) && !(s.picks.local && item.section === 'veg')) throwInCart(id);
+      dispatch({ type: 'plus', id, have: had(id) });
+    },
   };
   const notSold = selQuote?.status === 'ok' ? inCart(list, s.picks).filter((i) => selQuote.quote.prices[i.id] === undefined || selQuote.quote.unavailable.includes(i.id)) : [];
   // Items that ran out during this run are reported as "ran out", not as "not sold".
   const ranOut = new Set(s.cart?.ranOut ?? []);
+
+  // By dish while the week is being bought. Once bought, what's left is a few items, not dishes.
+  const dishes = useMemo(() => byDish(list), [list]);
+  const [picked, setPicked] = useState<'dish' | 'all' | null>(null);
+  const [dishAt, setDishAt] = useState('');
+  const canDish = dishes.length > 0 && !done;
+  const view = !canDish ? 'all' : picked ?? (cmp?.mode === 'before' ? 'dish' : 'all');
+  const openItem = view === 'all' && s.open !== null ? byId.get(s.open) : undefined;
+  const opened = openItem ? rowModel(openItem, s.picks, stores, quotes, sel) : null;
+  const toast = s.toast && (
+    <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-ink px-5 py-2 text-[14px] leading-[1.35] font-semibold text-paper">
+      {s.toast.text}
+    </div>
+  );
 
   // The design has no CSS reset: text without its own line-height is "normal", not preflight's 1.5.
   return (
@@ -257,23 +281,19 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
       className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink"
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-50">
-        <Image src={thali} alt="" sizes="400px" className="plate-turn size-full" draggable={false} loading="eager" />
-        <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
-      </div>
       <div inert={sheetOpen} className="relative flex min-h-0 flex-1 flex-col">
-        <div className={`gr-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-          <div className="px-5 pt-4">
+        <div className={`gr-scroll flex min-h-0 flex-1 basis-0 flex-col overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          <div className="shrink-0 px-5 pt-4">
             <div className="flex items-center gap-3">
               {setup
                 ? <BackArrow label={gt('back')} onClick={() => goBack(router, PLAN_SETUP)} />
                 : <BackArrow label={gt('back.home')} onClick={() => goBack(router, '/')} />}
-              <h1 className="m-0 min-w-0 flex-1 text-[30px] leading-[1.1] font-bold tracking-[-1.3px]">{done ? gt('head.all_bought') : gt('title')}</h1>
+              <h1 className="m-0 min-w-0 flex-1 text-[26px] leading-[1.1] font-semibold tracking-[-1px]">{done ? gt('head.all_bought') : gt('title')}</h1>
               <button
                 type="button"
                 onClick={() => dispatch({ type: 'share', which: 'all' })}
                 aria-label={gt('share_all')}
-                className="flex size-[46px] shrink-0 items-center justify-center glass rounded-full border-0"
+                className="flex size-[46px] shrink-0 items-center justify-center rounded-full border-0 bg-ink/10"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                   <path d="M21 3 10 14M21 3l-7 18-4-7-7-4z" stroke="var(--color-ink)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -281,15 +301,14 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               </button>
             </div>
             {/* One quiet line when all is well; what's going on in words when it isn't. */}
-            <div className="mt-[14px] text-[14px] leading-[1.45] text-muted">
+            <div className="mt-3 text-[14px] leading-[1.5] text-muted">
               {done ? gt('sub.all_bought') : calm ? (
                 <>
-                  <div className="text-ink">{gt('from', { eta: model.eta, range: list.label })}</div>
-                  <div>{gt('untick')}{sample ? `. ${gt('sample')}.` : ''}</div>
+                  <DeliveryStrip eta={model.eta} range={list.label} />
                 </>
               ) : (
                 <>
-                  <div className="text-[17px] font-bold text-ink">{model.head}</div>
+                  <div className="text-[16px] font-semibold text-ink">{model.head}</div>
                   <div>{model.sub}</div>
                 </>
               )}
@@ -298,101 +317,102 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
           {!done && stores.length > 1 && <StorePicker cards={model.cards} onPick={(store) => dispatch({ type: 'pick', store })} onRetry={(id) => retry(id)} />}
 
-          <div className="px-5" style={{ paddingBottom: done ? 'calc(28px + env(safe-area-inset-bottom))' : 28 }}>
-            {changed && <div className="mt-3 glass rounded-[22px] px-[18px] py-[13px] text-[14px] leading-[1.45] text-soft">{changed}</div>}
+          {changed && <div className="mt-3 px-5 text-[14px] leading-[1.5] text-good">{changed}</div>}
 
-            {freshRows.length > 0 && (
-              <GroceryGroup
-                id="new"
-                rows={freshRows}
+          {canDish && (
+            <div role="group" aria-label={gt('view.label')} className="mx-5 mt-3 flex shrink-0 rounded-full bg-ink/10 p-1">
+              {(['dish', 'all'] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} onClick={() => setPicked(v)} className={`gr-t h-10 flex-1 rounded-full border-0 text-[14px] font-semibold ${view === v ? 'bg-ink text-paper' : 'bg-transparent text-ink'}`}>
+                  {gt(`view.${v}`)}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {view === 'all' && !done && <p className="mx-5 mt-3 mb-0 shrink-0 text-center text-[13px] text-muted">{gt('untick')}</p>}
+
+          {view === 'dish' ? (
+            <DishShop
+              dishes={dishes}
+              at={dishAt}
+              onAt={setDishAt}
+              rowOf={(l) => rowModel(l.item, s.picks, stores, quotes, sel)}
+              local={s.picks.local}
+              onToggle={handlers.onToggle}
+              onLess={handlers.onLess}
+              onPlus={handlers.onPlus}
+              onBasic={(id) => dispatch({ type: 'basic', id })}
+              basicPrice={(id) => (selQuote?.status === 'ok' ? selQuote.quote.prices[id] ?? null : null)}
+            />
+          ) : <AisleStack>
+            {[{ id: 'new' as const, its: fresh }, ...GROUPS.map((g) => ({ id: g.id, its: list.items.filter((i) => i.section === g.id && !freshIds.has(i.id)) }))].filter((a) => a.its.length > 0).map((a) => (
+              <ItemAisle
+                key={a.id}
+                id={a.id}
+                rows={rows(a.its)}
                 open={s.open}
-                local={false}
-                handlers={handlers}
-                onLocal={() => {}}
-                onSendVeg={() => {}}
-                onPutBack={() => {}}
+                local={s.picks.local}
+                onToggle={handlers.onToggle}
+                onMore={handlers.onMore}
+                onLocal={() => dispatch({ type: 'toLocal' })}
+                onSendVeg={() => dispatch({ type: 'share', which: 'veg' })}
+                onPutBack={() => dispatch({ type: 'unlocal' })}
+              />
+            ))}
+            {list.basics.length > 0 && (
+              <BasicsCard
+                basics={list.basics}
+                on={(id) => s.picks.basics[id] === true}
+                priceOf={(id) => (selQuote?.status === 'ok' ? selQuote.quote.prices[id] ?? null : null)}
+                onToggle={(id) => dispatch({ type: 'basic', id })}
               />
             )}
-
-            {GROUPS.map((g) => {
-              const r = rows(g.id);
-              if (!r.length) return null;
-              return (
-                <GroceryGroup
-                  key={g.id}
-                  id={g.id}
-                  rows={r}
-                  open={s.open}
-                  local={s.picks.local}
-                  handlers={handlers}
-                  onLocal={() => dispatch({ type: 'toLocal' })}
-                  onSendVeg={() => dispatch({ type: 'share', which: 'veg' })}
-                  onPutBack={() => dispatch({ type: 'unlocal' })}
-                />
-              );
-            })}
-
-            <BasicsCard
-              basics={list.basics}
-              on={(id) => s.picks.basics[id] === true}
-              priceOf={(id) => (selQuote?.status === 'ok' ? selQuote.quote.prices[id] ?? null : null)}
-              onToggle={(id) => dispatch({ type: 'basic', id })}
-            />
-          </div>
+          </AisleStack>}
         </div>
 
         {!done && (
-          <GroceryCart items={cartItems} label={countText(cartItems.length)}>
-            <div className="rounded-[36px] bg-bar p-[8px]" style={{ marginBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
-              <div className="flex items-center justify-between gap-[10px] pl-[14px]">
-                <div className="min-w-0">
-                  <div className="text-[21px] leading-[1.2] font-extrabold tracking-[-0.8px]">
-                    {model.me ? <Money paise={model.total} /> : '₹—'}
-                  </div>
-                  {model.better && (
-                    <button
-                      type="button"
-                      onClick={() => dispatch({ type: 'pick', store: model.better!.store })}
-                      className="relative -ml-2 min-h-[30px] rounded-[12px] border-0 bg-go px-[9px] py-[2px] text-left text-[13px] font-bold text-dark before:absolute before:inset-x-0 before:-inset-y-[7px] before:content-['']"
-                    >
-                      {model.better.text}
-                    </button>
-                  )}
-                  {model.share && <div className="mt-px text-[12.5px] max-[374px]:hidden font-medium tracking-[-0.2px] text-muted">{model.share}</div>}
-                  {model.calm && <div className={`${model.share ? 'mt-px' : 'mt-[2px]'} text-[13px] font-medium text-good`}>{model.calm}</div>}
-                </div>
-                <button
-                  ref={orderBtn}
-                  type="button"
-                  onClick={onOrder}
-                  disabled={!model.canOrder}
-                  className="gr-t h-[60px] shrink-0 max-[374px]:h-[52px] rounded-[30px] border-0 px-[22px] text-[16px] max-[374px]:px-[14px] max-[374px]:text-[15px] font-bold text-cta-ink"
-                  style={{ background: model.canOrder ? 'var(--color-cta)' : 'var(--color-off)' }}
-                >
-                  {model.orderText}
-                </button>
+          <div className="relative z-10 shrink-0 -mt-7 rounded-t-[28px] bg-bar px-5 pt-[14px] shadow-[0_-10px_30px_rgb(0_0_0/0.35)]" style={{ paddingBottom: `calc(${setup ? 4 : 16}px + env(safe-area-inset-bottom))` }}>
+            <div role="status" className="pointer-events-none absolute inset-x-4 bottom-full z-50 mb-3">{toast}</div>
+            {opened && <ItemDetail row={opened} onAdd={() => handlers.onToggle(opened.item.id)} onLess={() => handlers.onLess(opened.item.id)} onPlus={() => handlers.onPlus(opened.item.id)} onClose={() => handlers.onMore(opened.item.id)} />}
+            <div className="flex items-center gap-3">
+              <GroceryCart items={cartItems} label={countText(cartItems.length)} onOpen={() => dispatch({ type: 'items', ids: cartItems.map((i) => i.id) })} />
+              <div className="min-w-0 flex-1">
+                <div className="text-[23px] leading-[1.1] font-semibold tracking-[-0.9px] tabular-nums">{model.me ? <Money paise={model.total} /> : '₹—'}</div>
+                {model.better ? (
+                  <button type="button" onClick={() => dispatch({ type: 'pick', store: model.better!.store })} className="relative border-0 bg-transparent p-0 text-left text-[13px] font-semibold text-coriander before:absolute before:-inset-x-2 before:-inset-y-[13px] before:content-['']">
+                    {model.better.text}
+                  </button>
+                ) : sample && <div className="mt-[3px] text-[12px] leading-[1.3] whitespace-nowrap text-muted">{gt('sample')}</div>}
               </div>
-              {setup && !cfg.reference && (
-                <button
-                  type="button"
-                  onClick={() => finishSetup(router)}
-                  className="-mb-[4px] flex h-11 w-full items-center justify-center border-0 bg-transparent text-[15px] font-bold text-ink"
-                >
-                  {gt('later')}
-                </button>
-        )}
+              <button
+                ref={orderBtn}
+                type="button"
+                onClick={onOrder}
+                disabled={!model.canOrder}
+                className="gr-t h-[52px] shrink-0 rounded-full border-0 px-[18px] text-[15px] font-semibold tracking-[-0.2px] text-cta-ink max-[374px]:px-[13px] max-[374px]:text-[13.5px]"
+                style={{ background: model.canOrder ? 'var(--color-cta)' : 'var(--color-off)' }}
+              >
+                {model.orderText}
+              </button>
             </div>
-          </GroceryCart>
-        )}
-      </div>
-
-      <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: `calc(${done ? 24 : 246}px + env(safe-area-inset-bottom))` }}>
-        {s.toast && (
-          <div key={s.toast.id} className="gr-in box-border flex min-h-14 items-center rounded-[26px] bg-ink px-5 py-2 text-[14px] leading-[1.35] font-semibold text-paper">
-            {s.toast.text}
+            {(model.calm || model.share || setup) && (
+              <div className="mt-2 flex min-h-11 items-center justify-between gap-3 text-[13px]">
+                <span className="min-w-0 text-[12.5px] leading-[1.4]">
+                  {model.calm && <span className={`block font-semibold ${over ? 'text-bad' : 'text-good'}`}>{model.calm}</span>}
+                  {model.share && <span className="block text-muted">{model.share}</span>}
+                </span>
+                {setup && !cfg.reference && (
+                  <button type="button" onClick={() => finishSetup(router)} className="h-11 shrink-0 border-0 bg-transparent p-0 text-[14px] font-semibold text-ink">
+                    {gt('later')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
+
+      {done && <div role="status" className="pointer-events-none absolute inset-x-4 z-50" style={{ bottom: 'calc(24px + env(safe-area-inset-bottom))' }}>{toast}</div>}
 
       <AnimatePresence>
         {s.sheet?.type === 'share' && (
@@ -400,6 +420,21 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
             key="share"
             which={s.sheet.which}
             rows={shareRows(s.sheet.which === 'veg' ? vegItems : inCart(list, s.picks), s.picks)}
+            onClose={() => dispatch({ type: 'closeSheet' })}
+          />
+        )}
+        {s.sheet?.type === 'items' && (
+          <CartItemsSheet
+            key="items"
+            rows={rows(s.sheet.ids.map((id) => byId.get(id)).filter((i) => i !== undefined))}
+            total={model.me ? model.total : null}
+            sample={sample}
+            orderText={model.orderText}
+            canOrder={model.canOrder}
+            onOrder={onOrder}
+            onLess={(id) => (loose(id) && packsOf(s.picks, byId.get(id)!) === 1 ? dispatch({ type: 'basic', id }) : handlers.onLess(id))}
+            onPlus={(id) => dispatch({ type: 'plus', id, have: had(id) })}
+            onAdd={(id) => (loose(id) ? dispatch({ type: 'basic', id }) : handlers.onToggle(id))}
             onClose={() => dispatch({ type: 'closeSheet' })}
           />
         )}
@@ -412,6 +447,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
             shop={shop}
             notSold={notSold.filter((i) => !ranOut.has(i.id))}
             picks={s.picks}
+            rowOf={(i) => rowModel(i, s.picks, stores, quotes, sel)}
             onCancel={() => dispatch({ type: 'closeSheet' })}
             onPay={() => {
               // Sent to the app, not bought: home asks whether the order went through.
@@ -421,7 +457,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               const vs = saving > 0 && model.saving_vs ? { saving_vs: model.saving_vs } : {};
               const send = (d: AppDoc): AppDoc => {
                 if (!added.length) return d;
-                const items = Object.fromEntries(added.map((i) => [i.id, i.packs * qtyOf(s.picks, i.id)]));
+                const items = Object.fromEntries(added.map((i) => [i.id, packsOf(s.picks, i)]));
                 const missing = [...new Set([...cart.ranOut, ...notSold.map((i) => i.id)])];
                 const total = storeSum(selQuote.quote, added, s.picks).total;
                 // The main order: what's left out because the household has it counts as covered.

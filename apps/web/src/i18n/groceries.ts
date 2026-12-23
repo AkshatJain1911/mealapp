@@ -5,15 +5,33 @@
  */
 const en = {
   'title': 'Groceries',
-  'from': '{eta}, for {range}',
   'back': 'Back to your week',
   'back.home': 'Back to home',
   'later': 'I’ll order later',
   'share_all': 'Send this list on WhatsApp',
   'sample': 'Sample prices', // not in the design: mock prices are labelled while in use
   'stores.label': 'Choose an app',
-  'untick': 'Untick what you already have',
+  'untick': 'Tap what you have at home to strike it out',
   'eta': '{store} in {mins} min',
+
+  // By dish: not in the design.
+  'view.label': 'Show groceries',
+  'view.dish': 'By dish',
+  'view.all': 'All items',
+  'slot.breakfast': 'breakfast',
+  'slot.lunch': 'lunch',
+  'slot.snack': 'snack',
+  'slot.dinner': 'dinner',
+  'dish.sides': 'Lunch sides',
+  'dish.days': 'On {n} days',
+  'dish.pick': 'Choose a dish',
+  'dish.takes': '{amount} for this dish',
+  'dish.shared': 'Also in {n} other dishes',
+  'dish.shared_one': 'Also in 1 other dish',
+  'dish.add': 'Add',
+  'dish.basics': 'It also needs these. Add any you’ve run out of.',
+  'dish.next': 'Next: {dish}',
+  'dish.sabziwala': 'From your sabziwala',
 
   'group.veg': 'Veg and fruit',
   'group.dairy': 'Milk, dahi, paneer',
@@ -98,6 +116,12 @@ const en = {
   'share.note': '{items}, in Hindi.',
   'share.send': 'Send on WhatsApp',
 
+  'cart.yours': 'Your cart', // new
+  'cart.see': 'See what’s in your cart', // new
+  'cart.empty': 'Nothing in it yet.', // new
+  'cart.basics': 'Oil, salt and masalas', // new
+  'cart.show': 'See {items}', // new
+  'cart.hide': 'Back to the cart', // new
   'cart.filling': 'Filling your {store} cart',
   'cart.ready': 'Your {store} cart is ready',
   'cart.failed': 'Couldn’t fill your {store} cart', // new

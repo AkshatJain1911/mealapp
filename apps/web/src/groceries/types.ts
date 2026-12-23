@@ -1,6 +1,6 @@
 import type { BaseUnit } from '@mealapp/data';
 import type { Use } from './build-list';
-import type { Section } from './catalog';
+import type { PackStyle, Section } from './catalog';
 import type { IconId } from './components/grocery-icon';
 
 /** One line of the grocery list: an ingredient, summed over the week and rounded up to whole packs. */
@@ -16,9 +16,11 @@ export interface GroceryItem {
   /** What the week's meals need, as bought, in `unit`. */
   need: number;
   pack_size: number;
-  /** Whole packs that cover `need`. The stepper multiplies this; 1 on the stepper is this many packs. */
+  /** Whole packs that cover `need`: the suggested amount. The stepper goes up and down from it, a pack at a time. */
   packs: number;
-  /** One suggested amount: "3 kg", "7 packs of 1 L"; in Hindi "3 किलो", "7 लीटर". */
+  /** How its amounts are written. Missing in the design's reference list. */
+  style?: PackStyle;
+  /** The suggested amount: "3 kg", "7 packs of 1 L"; in Hindi "3 किलो", "7 लीटर". */
   pack_label: string;
   pack_label_hi: string;
   /** "aloo methi, Monday lunch and dinner and aloo gobi on Wednesday": what needs it, and when. */

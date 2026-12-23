@@ -38,7 +38,7 @@ export interface StoreQuote {
   fees: StoreFees;
 }
 
-/** One line to add: an item and how many of its suggested amounts (the stepper). */
+/** One line to add: an item and how many packs of it (the stepper). */
 export interface CartItem {
   id: string;
   qty: number;

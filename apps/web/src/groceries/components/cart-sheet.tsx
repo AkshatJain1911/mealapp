@@ -1,98 +1,111 @@
 'use client';
 
+import { useState } from 'react';
 import { gt, items as plural } from '@/i18n/groceries';
 import { Sheet } from '@/plan/components/sheet';
-import { readyRows, type Picks } from '../compare';
+import { readyRows, storeSum, type Picks, type RowModel } from '../compare';
 import type { CartRun } from '../state';
 import type { StoreQuote } from '../store/types';
 import type { GroceryItem } from '../types';
-import { GroceryIcon } from './grocery-icon';
+import { CartLines } from './cart-lines';
+import { CartScene } from './cart-scene';
+import { Money } from './money';
 
 /**
- * Filling the chosen app's cart, item by item, then what went in. Cancel stops the filling. Payment
- * always happens in the app itself: this never shows an order as placed.
+ * Filling the chosen app's cart: each item falls into it as the store confirms it, then what went in.
+ * Cancel stops the filling. Payment always happens in the app itself: this never shows an order as placed.
  */
-export function CartSheet({ run, byId, quote, shop, notSold, picks, onCancel, onPay }: {
+export function CartSheet({ run, byId, quote, shop, notSold, picks, rowOf, onCancel, onPay }: {
   run: CartRun;
   byId: ReadonlyMap<string, GroceryItem>;
   quote: StoreQuote;
   shop: string;
   notSold: readonly GroceryItem[];
   picks: Picks;
+  rowOf: (i: GroceryItem) => RowModel;
   onCancel: () => void;
   onPay: () => void;
 }) {
+  // The words follow what has landed, not what the store has answered: the cart fills a moment behind it.
+  const [landed, setLanded] = useState(0);
+  const [full, setFull] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [listed, setListed] = useState(false);
   const list = run.items.map((id) => byId.get(id)).filter((x): x is GroceryItem => !!x);
   const total = list.length;
-  const ready = run.phase === 'ready';
   const failed = run.phase === 'failed';
+  const ready = run.phase === 'ready' && full;
   const ranOut = new Set(run.ranOut);
   const added = list.filter((i) => run.added.includes(i.id));
+  const inside = run.added.slice(0, landed).map((id) => byId.get(id)).filter((x): x is GroceryItem => !!x);
+  const latest = inside.at(-1);
   const someLeftOut = notSold.length > 0 || ranOut.size > 0;
   const title = gt(ready ? 'cart.ready' : failed ? 'cart.failed' : 'cart.filling', { store: shop });
   const note = ready
     ? gt('cart.check', { lead: gt(someLeftOut ? 'cart.some_in' : 'cart.all_in'), store: shop })
-    : failed ? gt('cart.failed_body') : gt('cart.progress', { n: Math.min(run.added.length, total), items: plural(total) });
+    : failed ? gt('cart.failed_body') : gt('cart.progress', { n: landed, items: plural(total) });
 
   return (
     <Sheet
       label={title}
       onClose={onCancel}
-      className={`gr-t rounded-t-[34px] px-5 pt-[26px] ${ready ? 'daylight' : 'text-ink'}`}
-      style={{ background: ready ? 'var(--color-go)' : 'var(--color-sheet)', paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}
+      className="flex h-[min(800px,calc(100%-14px))] flex-col overflow-hidden rounded-t-[34px] bg-[#141511] text-ink"
+      style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}
     >
       {(grab) => (
         <>
-          <div {...grab}>
-            <h2 aria-live="polite" className="m-0 pr-5 text-[30px] leading-[1.1] font-extrabold tracking-[-1.2px]">{title}</h2>
-            <p className="mt-2 mb-0 text-[15px] leading-[1.45] text-soft">{note}</p>
+          <div {...grab} className="relative z-10 shrink-0 px-6 pt-6">
+            <h2 aria-live="polite" className="m-0 text-[25px] leading-[1.12] font-semibold tracking-[-1px]">{title}</h2>
+            <p className="mt-[6px] mb-0 text-[14px] leading-[1.45] text-soft tabular-nums">{note}</p>
           </div>
-          <div className="mt-5 flex h-[150px] [@media(max-height:640px)]:h-[94px] flex-wrap content-start gap-[6px] overflow-hidden" aria-hidden="true">
-            {list.slice(0, 21).map((i, n) => (
-              <GroceryIcon
-                key={i.id}
-                id={i.id}
-                icon={i.icon}
-                size={44}
-                radius={15}
-                tint={i.tint}
-                className={`cart-item ${!ranOut.has(i.id) && (ready || n < run.done) ? 'cart-item-in' : ''}`}
-              />
-            ))}
-          </div>
-          {!ready && !failed && (
-            <>
-              <div className="mt-5 h-3 overflow-hidden rounded-[6px] bg-track">
-                <div className="gr-bar h-3 rounded-[6px] bg-go" style={{ transform: `scaleX(${total ? Math.min(1, run.done / total) : 0})` }} />
+
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <CartScene items={list} added={run.added} finished={run.phase !== 'filling'} cheer={run.phase === 'ready'} leaving={leaving} onLand={setLanded} onFull={() => setFull(true)} onGone={onPay} />
+            {!ready && !failed && latest && (
+              <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-3 text-center">
+                <span key={latest.id} className="cart-name inline-block rounded-full bg-ink px-4 py-[7px] text-[14px] font-semibold text-paper">{latest.name}</span>
               </div>
-              <div className="mt-[14px] flex h-[58px] items-center justify-center">
-                <button type="button" onClick={onCancel} className="h-12 border-0 bg-transparent px-6 text-[15px] font-bold text-ink">
-                  {gt('cart.cancel')}
+            )}
+            {ready && listed && !leaving && (
+              <div className="cart-done gr-scroll absolute inset-0 overflow-y-auto overscroll-contain bg-[#141511] px-6">
+                <CartLines rows={added.map(rowOf)} side={(r) => <span className="shrink-0 text-right text-[14px] font-semibold tabular-nums">{r.pack}</span>} />
+              </div>
+            )}
+          </div>
+
+          <div className="relative z-10 flex min-h-[214px] shrink-0 flex-col justify-end px-5 [@media(max-height:640px)]:min-h-[120px]">
+            {!ready && !failed && (
+              <>
+                <div className="flex items-end justify-between px-1">
+                  <span className="text-[44px] leading-none font-semibold tracking-[-2px] tabular-nums [@media(max-height:640px)]:text-[34px]"><Money paise={storeSum(quote, inside, picks).goods} /></span>
+                  <span className="pb-1 text-[15px] font-semibold text-coriander tabular-nums">{total ? Math.round((landed / total) * 100) : 0}%</span>
+                </div>
+                <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink/12">
+                  <div className="gr-bar h-2 rounded-full bg-coriander" style={{ transform: `scaleX(${total ? landed / total : 0})` }} />
+                </div>
+                <button type="button" onClick={onCancel} className="mt-3 h-12 border-0 bg-transparent text-[15px] font-semibold text-ink">{gt('cart.cancel')}</button>
+              </>
+            )}
+            {failed && <button type="button" onClick={onCancel} className="h-14 w-full rounded-full border-0 bg-ink text-[16px] font-semibold text-paper">{gt('cart.close')}</button>}
+            {ready && (
+              <div className="cart-done">
+                <div className="px-1">
+                  {readyRows({ added, ranOut: list.filter((i) => ranOut.has(i.id)), notSold, quote, picks, shop }).map((r, n) => (
+                    <div key={r.a} className={`flex items-center justify-between gap-4 text-[14px] ${n === 0 ? 'min-h-[44px] [&>span:last-child]:text-[25px] [&>span:last-child]:tracking-[-1px]' : 'min-h-[30px]'}`}>
+                      {n === 0
+                        ? <button type="button" aria-expanded={listed} onClick={() => setListed(!listed)} className="press-pop h-11 shrink-0 rounded-full border-0 bg-ink/12 px-4 text-[14px] font-semibold text-ink">{listed ? gt('cart.hide') : gt('cart.show', { items: r.a })}</button>
+                        : <span className="shrink-0 text-soft">{r.a}</span>}
+                      <span className="text-right leading-[1.3] font-semibold tabular-nums">{r.b}</span>
+                    </div>
+                  ))}
+                </div>
+                <button type="button" onClick={() => setLeaving(true)} disabled={leaving} className="press-pop mt-3 h-14 w-full rounded-full border-0 bg-coriander text-[16px] font-semibold text-coriander-ink">
+                  {gt('cart.pay', { store: shop })}
                 </button>
+                <p className="mt-[10px] mb-0 text-center text-[12.5px] text-muted">{gt('cart.nothing')}</p>
               </div>
-            </>
-          )}
-          {failed && (
-            <button type="button" onClick={onCancel} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-ink text-[17px] font-bold text-paper">
-              {gt('cart.close')}
-            </button>
-          )}
-          {ready && (
-            <>
-              <div className="mt-[18px] rounded-[24px] bg-[rgba(255,255,255,0.5)] px-[18px] py-[6px]">
-                {readyRows({ added, ranOut: list.filter((i) => ranOut.has(i.id)), notSold, quote, picks, shop }).map((r) => (
-                  <div key={r.a} className="flex min-h-[42px] items-center justify-between gap-3 text-[15px]">
-                    <span className="text-soft">{r.a}</span>
-                    <span className="text-right font-bold">{r.b}</span>
-                  </div>
-                ))}
-              </div>
-              <button type="button" onClick={onPay} className="mt-[14px] h-[62px] w-full rounded-[31px] border-0 bg-ink text-[17px] font-bold text-paper">
-                {gt('cart.pay', { store: shop })}
-              </button>
-              <p className="mt-3 mb-0 text-center text-[13px] text-soft">{gt('cart.nothing')}</p>
-            </>
-          )}
+            )}
+          </div>
         </>
       )}
     </Sheet>

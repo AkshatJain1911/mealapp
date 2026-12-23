@@ -166,6 +166,7 @@ const scenarios = {
 
     await toGroceriesStep(p2);
     // Untick potatoes, then close on the groceries step.
+    await p2.getByRole('button', { name: 'All items' }).click();
     await p2.getByRole('checkbox', { name: /Potatoes/ }).first().click();
     await settle(p2, 300);
     await p2.close();
@@ -174,6 +175,7 @@ const scenarios = {
     await p2.goto(base, { waitUntil: 'domcontentloaded' });
     await onGroceriesSetup(p2);
     check((await store(p2)).week.picks.off.potato === true, 'reopened on the groceries step, untick kept');
+    await p2.getByRole('button', { name: 'All items' }).click();
     check(!(await p2.getByRole('checkbox', { name: /Potatoes/ }).first().isChecked()), 'potatoes still unticked on screen');
     await p2.getByRole('button', { name: 'Back to your week' }).click();
     await onPlanSetup(p2);

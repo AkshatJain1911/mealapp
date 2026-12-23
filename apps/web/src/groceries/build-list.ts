@@ -36,7 +36,7 @@ function householdOf(members: readonly PortionSize[]): Household {
 
 type UseKind = 'dish' | 'base' | 'side';
 /** One reason an item is on the list: a dish (or base, or side) on a day, at these meals. */
-export interface Use { kind: UseKind; id: string; day: number; slots: MealSlot[]; /** A "just me" portion. */ mine?: true }
+export interface Use { kind: UseKind; id: string; day: number; slots: MealSlot[]; /** How much of the item it takes. */ qty?: number; /** A "just me" portion. */ mine?: true }
 
 const BASE_NAMES: Readonly<Record<string, string>> = { phulka: 'phulka', 'plain-rice': 'rice', 'makki-roti': 'makki di roti', puri: 'puri' };
 const SIDE_NAMES: Readonly<Record<string, string>> = {
@@ -157,7 +157,7 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
   const add = (id: string, qty: number, use: Use) => {
     const t = totals.get(id) ?? { qty: 0, uses: [], meals: new Set<string>() };
     t.qty += qty;
-    t.uses.push(use);
+    t.uses.push({ ...use, qty });
     use.slots.forEach((s) => t.meals.add(`${use.day}:${s}`));
     totals.set(id, t);
   };
@@ -199,7 +199,7 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
     const labels = packLabels(d.style, packs, packSize, ing.base_unit);
     const item: GroceryItem = {
       id, name: d.name, name_hi: d.name_hi, section: d.section, icon: d.icon, tint: tintOf(d.section), unit: ing.base_unit,
-      need: qty, pack_size: packSize, packs, pack_label: labels.en, pack_label_hi: labels.hi,
+      need: qty, pack_size: packSize, packs, style: d.style, pack_label: labels.en, pack_label_hi: labels.hi,
       uses: usesText(uses, dayNames, cat),
       note: noteFor(qty, packs, packSize, ing, plan.week.week_of, d.keeps),
       seed_pack_paise: price?.pack_price_paise ?? null,

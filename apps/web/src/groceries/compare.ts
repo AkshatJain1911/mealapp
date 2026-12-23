@@ -12,6 +12,7 @@
  */
 import { formatPaise } from '@/i18n';
 import { gt, items as plural } from '@/i18n/groceries';
+import { amount, packLabels } from './catalog';
 import type { StoreId, StoreQuote } from './store/types';
 import { joinAnd, low } from './text';
 import type { GroceryItem, GroceryList } from './types';
@@ -25,6 +26,8 @@ export interface Picks {
   basics: Readonly<Record<string, true>>;
   /** Veg and fruit go to the sabziwala instead. */
   local: boolean;
+  /** Packs more (or fewer, below 0) than suggested, from the stepper. */
+  extra?: Readonly<Record<string, number>>;
   /** Ticked again after being bought ("Already have it" items the user wants more of). */
   again?: Readonly<Record<string, true>>;
 }
@@ -38,7 +41,21 @@ export interface StoreRef {
   name: string;
 }
 
-export const qtyOf = (p: Picks, id: string): number => p.qty[id] ?? 1;
+/** How many packs to buy. `qty` multiplies the suggestion: weeks saved before the stepper went pack by pack have it. */
+export const packsOf = (p: Picks, i: GroceryItem): number => Math.max(1, i.packs * (p.qty[i.id] ?? 1) + (p.extra?.[i.id] ?? 0));
+
+/** An amount of packs in words, English and Hindi: "3 kg", "2 packs of 500 g". */
+export function packText(i: GroceryItem, packs: number): { en: string; hi: string; /** For the stepper: "1.2 kg", not "3 tubs of 400 g". */ short: string } {
+  const t = packWords(i, packs);
+  return { ...t, short: i.style === 'pack' || i.style === 'tub' ? amount(packs * i.pack_size, i.unit) : t.en };
+}
+
+function packWords(i: GroceryItem, packs: number): { en: string; hi: string } {
+  if (packs === i.packs) return { en: i.pack_label, hi: i.pack_label_hi };
+  if (i.style) return packLabels(i.style, packs, i.pack_size, i.unit);
+  const n = packs / i.packs;
+  return { en: gt('row.times', { n, pack: i.pack_label }), hi: `${n} x ${i.pack_label_hi}` };
+}
 export const isOn = (p: Picks, item: GroceryItem): boolean =>
   item.have ? p.again?.[item.id] === true : item.section === 'basic' ? p.basics[item.id] === true : p.off[item.id] !== true;
 
@@ -51,6 +68,9 @@ export function inCart(list: GroceryList, p: Picks): GroceryItem[] {
 export function allBought(list: GroceryList, p: Picks): boolean {
   return list.items.length > 0 && list.items.every((i) => i.have) && inCart(list, p).length === 0;
 }
+
+/** An app prices the suggested amount; this is the price of what the stepper says, paise. */
+const costOf = (price: number, i: GroceryItem, p: Picks): number => Math.round((price * packsOf(p, i)) / i.packs);
 
 export interface StoreSum {
   goods: number;
@@ -72,9 +92,10 @@ export function storeSum(q: StoreQuote, cart: readonly GroceryItem[], p: Picks):
     const price = q.prices[i.id];
     if (price === undefined || q.unavailable.includes(i.id)) missing.push(i);
     else {
-      goods += price * qtyOf(p, i.id);
+      const cost = costOf(price, i, p);
+      goods += cost;
       // A second bag of atta is for later: this week still uses the same amount.
-      used += i.week_share < 1 ? Math.round(price * i.week_share) : price * qtyOf(p, i.id);
+      used += i.week_share < 1 ? Math.min(cost, Math.round(price * i.week_share)) : cost;
     }
   }
   const free = goods >= q.fees.free_delivery_from_paise;
@@ -270,7 +291,12 @@ export interface AcrossCell {
 export interface RowModel {
   item: GroceryItem;
   on: boolean;
-  qty: number;
+  /** Packs to buy. */
+  packs: number;
+  /** The amount those packs come to: "1.5 kg". */
+  pack: string;
+  /** The same, short enough for the stepper. */
+  short: string;
   meta: string;
   price: string;
   missing: boolean;
@@ -280,7 +306,8 @@ export interface RowModel {
 /** One row: ticked or not, its line at the selected app, and its price everywhere for the open view. */
 export function rowModel(item: GroceryItem, p: Picks, stores: readonly StoreRef[], quotes: ReadonlyMap<StoreId, QuoteState>, selected: StoreId): RowModel {
   const on = isOn(p, item);
-  const q = qtyOf(p, item.id);
+  const packs = packsOf(p, item);
+  const { en: pack, short } = packText(item, packs);
   const shop = stores.find((s) => s.id === selected)?.name ?? '';
   const priceAt = (id: StoreId): number | null | undefined => {
     const s = quotes.get(id);
@@ -295,15 +322,15 @@ export function rowModel(item: GroceryItem, p: Picks, stores: readonly StoreRef[
   // No highlight when every app has the same price (or only one app could be checked).
   const flat = known.length < 2 || known.every((x) => x === known[0]);
   return {
-    item, on, qty: q,
-    meta: !on ? gt('row.have') : gone ? gt('row.not_on', { store: shop }) : q > 1 ? gt('row.times', { n: q, pack: item.pack_label }) : item.pack_label,
-    price: !on ? '₹0' : mine === undefined ? '—' : gone ? gt('row.missing') : rs(mine * q),
+    item, on, packs, pack, short,
+    meta: !on ? gt('row.have') : gone ? gt('row.not_on', { store: shop }) : pack,
+    price: !on ? '₹0' : mine === undefined ? '—' : gone ? gt('row.missing') : rs(costOf(mine, item, p)),
     missing: gone,
     across: stores.map((s) => {
       const x = priceAt(s.id);
       return {
         id: s.id, name: s.name,
-        price: x === undefined ? '—' : x === null ? gt('row.none') : rs(x * q),
+        price: x === undefined ? '—' : x === null ? gt('row.none') : rs(costOf(x, item, p)),
         cheapest: !flat && x !== null && x !== undefined && x === least,
       };
     }),
