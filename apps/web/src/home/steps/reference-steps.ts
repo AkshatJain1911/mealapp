@@ -1,7 +1,7 @@
 /**
  * Cooking steps for the 16 dishes that design/home-reference.html writes out, word for word (the
  * reference's "Aloo tamatar" isn't a plan dish). Amounts in these steps are for 3 people, as in the
- * design. The other 44 dishes are in placeholder-steps.ts.
+ * design. Every other dish is in placeholder-steps.ts.
  */
 export const REFERENCE_STEPS: Readonly<Record<string, readonly string[]>> = {
   'kanda-poha': ['Rinse 3 cups of poha, drain it, and leave it to soften.', 'Fry rai, peanuts, onion and green chilli until the onion turns soft.', 'Add haldi, salt and the poha. Cover for 3 minutes, then squeeze lemon over it.'],
