@@ -10,8 +10,8 @@ import { SpinScene } from './spin-scene';
 
 /** Each feature is a short animated scene. `ms`: how long autoplay stays, enough to see how it ends. */
 const SLIDES: readonly { id: string; title: FirstRunKey; body: FirstRunKey; scene: ComponentType<{ lang: LanguageCode; still: boolean }>; ms: number; playable?: true }[] = [
-  { id: 'cook', title: 'features.cook.title', body: 'features.cook.body', scene: CookScene, ms: 7200 },
   { id: 'spin', title: 'features.spin.title', body: 'features.spin.body', scene: SpinScene, ms: 12500, playable: true },
+  { id: 'cook', title: 'features.cook.title', body: 'features.cook.body', scene: CookScene, ms: 7200 },
   { id: 'save', title: 'features.save.title', body: 'features.save.body', scene: SavingsScene, ms: 0 },
 ];
 
