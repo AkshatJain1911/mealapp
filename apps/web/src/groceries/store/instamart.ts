@@ -11,7 +11,7 @@ export const INSTAMART_URL = 'https://www.swiggy.com/instamart/';
 const MINE_KEY = 'mealapp.instamart.skus';
 
 export class CartError extends Error {
-  constructor(readonly why: 'other_address' | 'failed') {
+  constructor(readonly why: 'other_address' | 'refused' | 'failed') {
     super(why);
   }
 }
@@ -24,7 +24,7 @@ async function ask(path: string, body: unknown, signal?: AbortSignal): Promise<R
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (res.status === 401) throw new StoreNeeds('connect');
   if (res.status === 409 && json.need === 'address') throw new StoreNeeds('address', json.addresses as StoreAddress[]);
-  if (!res.ok) throw new CartError(json.error === 'other_address' ? 'other_address' : 'failed');
+  if (!res.ok) throw new CartError(json.error === 'other_address' || json.error === 'refused' ? json.error : 'failed');
   return json;
 }
 

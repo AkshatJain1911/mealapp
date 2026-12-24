@@ -21,7 +21,7 @@ import { byDish } from '../by-dish';
 import { allBought, fillable, inCart, isOn, liveCount, packsOf, rowModel, screenModel, stepOf, storeSum, type QuoteState, type StoreRef } from '../compare';
 import { namesText } from '../needs';
 import { REFERENCE_LIST } from '../reference-list';
-import { shareRows } from '../share';
+import { copyText, shareRows } from '../share';
 import { initialState, reducer, type Action, type GroceryState } from '../state';
 import { createProviders, groceryConfig, type GroceryConfig } from '../store/config';
 import { CartError, connectInstamart } from '../store/instamart';
@@ -145,7 +145,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
       .then((quote) => dispatch({ type: 'quote', sig, store: p.id, state: { status: 'ok', quote }, list, order }))
       .catch((e: unknown) => {
         if (signal.aborted) return;
-        const state: QuoteState = !(e instanceof StoreNeeds) ? { status: 'error' }
+        const state: QuoteState = !(e instanceof StoreNeeds) ? { status: 'error', refused: e instanceof CartError && e.why === 'refused' }
           : e.need === 'connect' ? { status: 'connect' } : { status: 'address', addresses: e.addresses };
         dispatch({ type: 'quote', sig, store: p.id, state, list, order });
       });
@@ -260,6 +260,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
   const onOrder = () => {
     if (model.does === 'retry') return providers.forEach((p) => retry(p.id, false));
+    // Swiggy won't take the list from us: it drops into a cart of our own, then goes along on the clipboard.
+    if (model.does === 'open') return model.canOrder ? dispatch({ type: 'order', store: sel, items: cartItems.map((i) => i.id), ours: true }) : undefined;
     if (model.does === 'connect') return connectInstamart('/groceries');
     if (model.does === 'address') return dispatch({ type: 'address' });
     if (!model.canOrder || selQuote?.status !== 'ok') return;
@@ -461,18 +463,26 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
             onClose={() => dispatch({ type: 'closeSheet' })}
           />
         )}
-        {s.sheet?.type === 'cart' && s.cart && selQuote?.status === 'ok' && (
+        {s.sheet?.type === 'cart' && s.cart && (s.cart.ours || selQuote?.status === 'ok') && (
           <CartSheet
             key="cart"
             run={s.cart}
             byId={byId}
-            quote={selQuote.quote}
+            quote={!s.cart.ours && selQuote?.status === 'ok' ? selQuote.quote : null}
             shop={shop}
-            notSold={notSold.filter((i) => !ranOut.has(i.id))}
+            notSold={s.cart.ours ? [] : notSold.filter((i) => !ranOut.has(i.id))}
             picks={s.picks}
             rowOf={(i) => rowModel(i, s.picks, stores, quotes, sel)}
             onCancel={() => dispatch({ type: 'closeSheet' })}
             onPay={() => {
+              if (s.cart!.ours || selQuote?.status !== 'ok') {
+                // Copied on this tap, as Instamart opens. Nothing was sent, so nothing is marked as ordered.
+                const say = (ok: boolean) => dispatch({ type: 'toast', text: gt(ok ? 'toast.copied' : 'toast.copy_failed', { store: shop }) });
+                if (navigator.clipboard) navigator.clipboard.writeText(copyText(cartItems, s.picks)).then(() => say(true), () => say(false));
+                else say(false);
+                dispatch({ type: 'closeSheet' });
+                return;
+              }
               // Sent to the app, not bought: home asks whether the order went through.
               const cart = s.cart!;
               const added = cart.added.map((id) => byId.get(id)).filter((x) => x !== undefined);

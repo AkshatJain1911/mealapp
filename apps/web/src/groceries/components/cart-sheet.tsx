@@ -14,12 +14,13 @@ import { Money } from './money';
 
 /**
  * Filling the chosen app's cart: each item falls into it as the store confirms it, then what went in.
+ * With no `quote` the app won't take the list: the same cart is filled here, and the list is copied for the app.
  * Cancel stops the filling. Payment always happens in the app itself: this never shows an order as placed.
  */
 export function CartSheet({ run, byId, quote, shop, notSold, picks, rowOf, onCancel, onPay }: {
   run: CartRun;
   byId: ReadonlyMap<string, GroceryItem>;
-  quote: StoreQuote;
+  quote: StoreQuote | null;
   shop: string;
   notSold: readonly GroceryItem[];
   picks: Picks;
@@ -38,15 +39,16 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, rowOf, onCan
   const ready = run.phase === 'ready' && full;
   const ranOut = new Set(run.ranOut);
   /** A live app takes the whole list at once, so nothing falls until it answers. Then it can't be called off. */
-  const live = quote.lines !== undefined;
+  const live = quote?.lines !== undefined;
+  const ours = quote === null;
   const waiting = live && run.phase === 'filling' && run.added.length === 0;
   const added = list.filter((i) => run.added.includes(i.id));
   const inside = run.added.slice(0, landed).map((id) => byId.get(id)).filter((x): x is GroceryItem => !!x);
   const latest = inside.at(-1);
   const someLeftOut = notSold.length > 0 || ranOut.size > 0;
-  const title = gt(ready ? 'cart.ready' : failed ? 'cart.failed' : 'cart.filling', { store: shop });
+  const title = gt(ours ? (ready ? 'cart.ours_ready' : 'cart.ours_filling') : ready ? 'cart.ready' : failed ? 'cart.failed' : 'cart.filling', { store: shop });
   const note = ready
-    ? gt('cart.check', { lead: gt(someLeftOut ? 'cart.some_in' : 'cart.all_in'), store: shop })
+    ? ours ? gt('cart.ours_check', { store: shop }) : gt('cart.check', { lead: gt(someLeftOut ? 'cart.some_in' : 'cart.all_in'), store: shop })
     : failed ? gt(run.otherAddress ? 'cart.other_address' : 'cart.failed_body', { store: shop })
       : waiting ? gt('cart.sending', { items: plural(total) }) : gt('cart.progress', { n: landed, items: plural(total) });
 
@@ -83,7 +85,7 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, rowOf, onCan
               <>
                 {!waiting && (
                   <div className="flex items-end justify-between px-1">
-                    <span className="text-[44px] leading-none font-semibold tracking-[-2px] tabular-nums [@media(max-height:640px)]:text-[34px]">{live ? <Money paise={storeSum(quote, inside, picks).goods} /> : `${landed}/${total}`}</span>
+                    <span className="text-[44px] leading-none font-semibold tracking-[-2px] tabular-nums [@media(max-height:640px)]:text-[34px]">{live && quote ? <Money paise={storeSum(quote, inside, picks).goods} /> : `${landed}/${total}`}</span>
                     <span className="pb-1 text-[15px] font-semibold text-coriander tabular-nums">{total ? Math.round((landed / total) * 100) : 0}%</span>
                   </div>
                 )}
@@ -99,7 +101,7 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, rowOf, onCan
             {ready && (
               <div className="cart-done">
                 <div className="px-1">
-                  {readyRows({ added, ranOut: list.filter((i) => ranOut.has(i.id)), notSold, quote, shop, result: run.result }).map((r, n) => (
+                  {(quote ? readyRows({ added, ranOut: list.filter((i) => ranOut.has(i.id)), notSold, quote, shop, result: run.result }) : [{ a: gt('cart.added'), b: plural(added.length) }]).map((r, n) => (
                     <div key={r.a} className={`flex items-center justify-between gap-4 text-[14px] ${n === 0 ? 'min-h-[44px] [&>span:last-child]:text-[25px] [&>span:last-child]:tracking-[-1px]' : 'min-h-[30px]'}`}>
                       {n === 0
                         ? <button type="button" aria-expanded={listed} onClick={() => setListed(!listed)} className="press-pop h-11 shrink-0 rounded-full border-0 bg-ink/12 px-4 text-[14px] font-semibold text-ink">{listed ? gt('cart.hide') : gt('cart.show')}</button>
@@ -108,17 +110,17 @@ export function CartSheet({ run, byId, quote, shop, notSold, picks, rowOf, onCan
                     </div>
                   ))}
                 </div>
-                {live ? (
+                {live || ours ? (
                   // A real link, so a phone with the app opens it there, on this very tap: opened any later, Safari blocks it.
                   <a href={INSTAMART_URL} target="_blank" rel="noopener noreferrer" onClick={onPay} className="press-pop mt-3 flex h-14 w-full items-center justify-center rounded-full bg-coriander text-[16px] font-semibold text-coriander-ink no-underline">
-                    {gt('cart.pay', { store: shop })}
+                    {gt(ours ? 'cart.open' : 'cart.pay', { store: shop })}
                   </a>
                 ) : (
                   <button type="button" onClick={() => setLeaving(true)} disabled={leaving} className="press-pop mt-3 h-14 w-full rounded-full border-0 bg-coriander text-[16px] font-semibold text-coriander-ink">
                     {gt('cart.pay', { store: shop })}
                   </button>
                 )}
-                <p className="mt-[10px] mb-0 text-center text-[12.5px] text-muted">{gt('cart.nothing')}</p>
+                <p className="mt-[10px] mb-0 text-center text-[12.5px] text-muted">{gt(ours ? 'cart.ours_nothing' : 'cart.nothing')}</p>
               </div>
             )}
           </div>

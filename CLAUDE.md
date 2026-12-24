@@ -170,6 +170,9 @@ side `apps/web/src/server/swiggy-session.ts` and `app/api/swiggy/*`, the client 
   Wi-Fi included. Once an https address is approved, set `SWIGGY_REDIRECT_URI`. `SWIGGY_MCP_URL` points the app at a stand-in.
 - **`checkout` is never called.** "Order on Instamart" fills the cart, keeps what the user already had in it, and opens
   Instamart, where they pay. No cart deep link is documented, so it opens Instamart itself. Minimum order ₹99.
+- **When Swiggy refuses a signed-in call** (403, seen live in Dec 2026 on every call, with a sign-in a minute old; cause unknown, perhaps
+  too many searches), the button still says "Order on Instamart" (founder decision): the same cart animation plays with the list,
+  then "Open Instamart" copies the list and opens it, with no prices and nothing marked as ordered. A refusal is never shown as "Not on Instamart". Searches run two at a time.
 - `match.ts` picks the cheapest sensible packs that cover the need, by words in the product name. **The word lists are written
   from general knowledge and have not been checked against real Instamart results.**
 - Blinkit and Zepto are not named anywhere (decision 2). The mock stores run only in tests and with `?stores=`, `?sim=` or

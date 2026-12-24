@@ -22,6 +22,8 @@ export interface CartRun {
   result: FillResult | null;
   /** Why it failed: the cart holds things for another address. */
   otherAddress?: boolean;
+  /** Our own cart, not the app's: the app won't take the list, so it is copied and the app opened. */
+  ours?: true;
 }
 
 export interface GroceryState {
@@ -54,7 +56,7 @@ export type Action =
   /** Tapping the cart. `ids`: what is in it now. */
   | { type: 'items'; ids: readonly string[] }
   | { type: 'closeSheet' }
-  | { type: 'order'; store: StoreId; items: readonly string[] }
+  | { type: 'order'; store: StoreId; items: readonly string[]; ours?: true }
   | { type: 'fillItem'; run: number; event: FillEvent }
   | { type: 'fillDone'; run: number; result: FillResult }
   | { type: 'fillFailed'; run: number; otherAddress?: boolean }
@@ -121,6 +123,7 @@ export function reducer(s: GroceryState, a: Action): GroceryState {
       return { ...s, sheet: null, cart: null };
     case 'order': {
       const run = s.runSeq + 1;
+      if (a.ours) return { ...s, sheet: { type: 'cart' }, open: null, runSeq: run, cart: { run, store: a.store, items: a.items, done: a.items.length, added: a.items, ranOut: [], phase: 'ready', result: null, ours: true } };
       return { ...s, sheet: { type: 'cart' }, open: null, runSeq: run, cart: { run, store: a.store, items: a.items, done: 0, added: [], ranOut: [], phase: 'filling', result: null } };
     }
     case 'fillItem': {

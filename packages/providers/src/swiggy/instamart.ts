@@ -52,7 +52,7 @@ export async function getAddresses(o: CallOptions): Promise<{ addresses: Address
 // ─── Prices ───────────────────────────────────────────────────────────────────────────────────
 
 /** Searches at once: enough to be quick, few enough to be a polite guest. */
-const AT_ONCE = 4;
+const AT_ONCE = 2;
 const KEEP_MS = 10 * 60_000;
 const KEEP_MOST = 400;
 /** Search results by address and query, in memory only, so going back to the list doesn't search again. */
@@ -72,6 +72,8 @@ async function search(query: string, addressId: string, o: CallOptions): Promise
 
 export async function priceList(wants: readonly Want[], addressId: string, o: CallOptions): Promise<Priced> {
   const found = new Map<string, Match | null>();
+  let answered = 0;
+  let failed: unknown = null;
   const queue = [...wants];
   // The first failure stops the rest: half a list of prices would give a wrong total.
   const stop = new AbortController();
@@ -79,11 +81,14 @@ export async function priceList(wants: readonly Want[], addressId: string, o: Ca
   await Promise.all(Array.from({ length: Math.min(AT_ONCE, wants.length) }, async () => {
     for (let w = queue.shift(); w; w = queue.shift()) {
       try {
-        found.set(w.id, pick(w, await search(searchFor(w), addressId, { ...o, signal })));
+        const products = await search(searchFor(w), addressId, { ...o, signal });
+        answered++;
+        found.set(w.id, pick(w, products));
       } catch (e) {
         // One search Instamart can't answer is one item missing; anything else is a real failure.
         if (e instanceof SwiggyError && e.kind === 'tool' && !/address|serviceab/i.test(e.message)) {
           found.set(w.id, null);
+          failed = e;
           continue;
         }
         stop.abort(e);
@@ -91,6 +96,8 @@ export async function priceList(wants: readonly Want[], addressId: string, o: Ca
       }
     }
   }));
+  // Not one search worked: that is Instamart failing, not a shop with nothing in it.
+  if (failed && !answered) throw failed;
   const matches: Record<string, Match> = {};
   const unavailable: string[] = [];
   for (const w of wants) {

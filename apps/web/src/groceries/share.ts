@@ -15,5 +15,8 @@ export function shareRows(items: readonly GroceryItem[], p: Picks): ShareRow[] {
 
 export const shareText = (rows: readonly ShareRow[]): string => rows.map((r) => `${r.name}: ${r.pack}`).join('\n');
 
+/** The same in English, to paste or look at while searching in the app: "Onions, 2 kg". */
+export const copyText = (items: readonly GroceryItem[], p: Picks): string => items.map((i) => `${i.name}, ${packText(i, packsOf(p, i)).en}`).join('\n');
+
 /** wa.me with no number: WhatsApp asks who to send it to. */
 export const shareUrl = (rows: readonly ShareRow[]): string => `https://wa.me/?text=${encodeURIComponent(shareText(rows))}`;

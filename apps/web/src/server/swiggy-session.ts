@@ -173,7 +173,9 @@ export function failure(e: unknown, jar: CookieJar): Response {
       jar.signedOut();
       return reply({ need: 'connect' }, 401, jar);
     }
-    return reply({ error: e.kind }, 502, jar);
+    // The kind only: Swiggy's own words can hold an address.
+    console.warn(`[swiggy] ${e.kind}`);
+    return reply({ error: e.kind }, e.kind === 'refused' ? 403 : 502, jar);
   }
   return reply({ error: 'failed' }, 500, jar);
 }

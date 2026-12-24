@@ -36,7 +36,8 @@ export const NO_PICKS: Picks = { off: {}, qty: {}, basics: {}, local: false };
 
 export type QuoteState =
   | { status: 'loading' }
-  | { status: 'error' }
+  /** `refused`: the app itself is turned away, whoever is signed in. The list is copied and the app opened instead. */
+  | { status: 'error'; refused?: boolean }
   /** Not signed in to the app yet. */
   | { status: 'connect' }
   /** Signed in, with several saved addresses and none picked. */
@@ -169,7 +170,7 @@ export interface ScreenModel {
   /** "At your door in 12 min". Empty when the app doesn't say. */
   eta: string;
   /** What the big button does. */
-  does: 'order' | 'retry' | 'connect' | 'address';
+  does: 'order' | 'open' | 'retry' | 'connect' | 'address';
   /** Live prices are in: the list's total there, before the app's own charges. */
   total: string;
   /** "A little over your weekly budget", or empty when the week is within it. */
@@ -220,6 +221,7 @@ export function screenModel(args: {
   const allFailed = settled && order.every((id) => status(id) === 'error');
   const needs = st === 'connect' || st === 'address' ? st : null;
   const q = quotes.get(sel);
+  const refused = q?.status === 'error' && q.refused === true;
   const live = q?.status === 'ok' && q.quote.lines !== undefined;
   const solo = stores.length === 1;
   const etaOf = (id: StoreId) => {
@@ -232,7 +234,7 @@ export function screenModel(args: {
   const failed = order.filter((id) => status(id) === 'error').map(nameOf);
   if (allFailed) {
     head = gt('head.failed_all');
-    sub = gt('sub.failed_all');
+    sub = refused ? gt('sub.refused', { store: shop }) : gt('sub.failed_all');
   } else if (needs) {
     head = gt('head.ready');
     sub = gt(needs === 'connect' ? 'sub.connect' : 'sub.address', { store: shop });
@@ -288,11 +290,11 @@ export function screenModel(args: {
   return {
     head, sub, cards, sel,
     eta: eta === null ? '' : gt('eta', { mins: eta }),
-    does: allFailed ? 'retry' : needs ?? 'order',
+    does: allFailed ? (refused ? 'open' : 'retry') : needs ?? 'order',
     total: live && me?.goods && !empty ? formatPaise(me.goods) : '',
     over: me && !empty ? overText(me.week, budget_paise) : '',
-    canOrder: allFailed || needs !== null || (!empty && me !== null && me.count > 0),
-    orderText: allFailed ? gt('retry') : needs ? gt(needs === 'connect' ? 'connect' : 'address.pick', { store: shop }) : gt('order', { store: shop }),
+    canOrder: (refused ? cart.length > 0 : allFailed) || needs !== null || (!empty && me !== null && me.count > 0),
+    orderText: allFailed && !refused ? gt('retry') : needs ? gt(needs === 'connect' ? 'connect' : 'address.pick', { store: shop }) : gt('order', { store: shop }),
     best, me, saving_paise, saving_vs,
   };
 }

@@ -366,6 +366,18 @@ describe('live prices', () => {
     expect(m.cards.every((c) => c.price === '')).toBe(true);
     expect(model({ status: 'address', addresses: [] }).does).toBe('address');
     expect(model({ status: 'error' }).does).toBe('retry');
+    // Turned away by Swiggy: the button still says order (it copies the list and opens Instamart), and no item is called missing.
+    const r = model({ status: 'error', refused: true });
+    expect([r.does, r.canOrder, r.me]).toEqual(['open', true, null]);
+    expect(r.orderText).toBe('Order on Instamart');
+    expect(r.sub).not.toContain('doesn’t have');
+  });
+
+  it('turned away: the list still drops into a cart, ours, with nothing sent to the app', () => {
+    const s = reducer(initialState({ picks: NO_PICKS, store: 'swiggy' }), { type: 'order', store: 'swiggy', items: ['onion', 'milk'], ours: true });
+    expect(s.sheet).toEqual({ type: 'cart' });
+    // Not 'filling', which is what sends it.
+    expect(s.cart).toMatchObject({ phase: 'ready', ours: true, added: ['onion', 'milk'], ranOut: [], result: null });
   });
 
   it('adds up what Instamart has, and shows no other app', () => {

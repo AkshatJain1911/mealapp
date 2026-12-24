@@ -4,7 +4,11 @@
  */
 export const SWIGGY_BASE = 'https://mcp.swiggy.com';
 
-export type SwiggyErrorKind = 'auth' | 'busy' | 'offline' | 'tool';
+/**
+ * `tool`: Swiggy ran the call and it failed (an item it can't look up). `refused`: signed in, but Swiggy blocks
+ * every call. Seen live (Dec 2026) with a sign-in a minute old, so signing in again doesn't help. Neither `refused` nor `busy` says anything about an item.
+ */
+export type SwiggyErrorKind = 'auth' | 'refused' | 'busy' | 'offline' | 'tool';
 
 export class SwiggyError extends Error {
   constructor(readonly kind: SwiggyErrorKind, message: string) {
@@ -111,13 +115,16 @@ export async function callTool(name: string, args: Json, o: CallOptions): Promis
       await wait(ms, o.signal);
       continue;
     }
+    // Sent with a web page, not a reply, so the reason isn't given.
+    if (res.status === 403) throw new SwiggyError('refused', 'Refused (403)');
     const reply = parseReply(text, res.headers.get('content-type') ?? '');
     const error = reply?.error;
     if (isObj(error)) {
       if (error.code === -32001) throw new SwiggyError('auth', 'Signed out');
+      if (error.code === -32003) throw new SwiggyError('refused', 'Refused (-32003)');
       throw new SwiggyError(error.code === -32000 ? 'busy' : 'tool', typeof error.message === 'string' ? error.message : 'The call failed');
     }
-    if (!res.ok || !reply) throw new SwiggyError('tool', `Unexpected reply (${res.status})`);
+    if (!res.ok || !reply) throw new SwiggyError('busy', `Unexpected reply (${res.status})`);
     return readToolData(reply.result);
   }
 }

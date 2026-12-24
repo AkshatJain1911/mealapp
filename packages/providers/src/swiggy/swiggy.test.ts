@@ -120,7 +120,7 @@ describe('calling Swiggy', () => {
     expect(await callTool('x', {}, s.o)).toEqual({ ok: 1 });
     expect(s.calls).toHaveLength(2);
   });
-  it.each([[{ status: 401 }, 'auth'], [{ status: 419 }, 'auth'], [{ rpc: -32001 }, 'auth'], [{ status: 429, headers: { 'retry-after': '60' } }, 'busy'], [{ error: 'Address not serviceable' }, 'tool']] as [Reply, string][])('%o is %s', async (r, kind) => {
+  it.each([[{ status: 401 }, 'auth'], [{ status: 419 }, 'auth'], [{ rpc: -32001 }, 'auth'], [{ status: 429, headers: { 'retry-after': '60' } }, 'busy'], [{ error: 'Address not serviceable' }, 'tool'], [{ status: 403 }, 'refused'], [{ rpc: -32003 }, 'refused']] as [Reply, string][])('%o is %s', async (r, kind) => {
     const e = await callTool('x', {}, server({ x: [r] }).o).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(SwiggyError);
     expect((e as SwiggyError).kind).toBe(kind);
@@ -141,7 +141,7 @@ describe('prices for a list', () => {
     expect(s.calls).toHaveLength(4);
     expect(s.calls[0]!.args).toEqual({ addressId: 'home', query: 'onion' });
   });
-  it('never more than four at once', async () => {
+  it('never more than two at once', async () => {
     let now = 0;
     let most = 0;
     const s = server({ search_products: shop });
@@ -152,7 +152,19 @@ describe('prices for a list', () => {
       return s.o.fetch(...a);
     }) as typeof globalThis.fetch;
     await priceList(ingredients.slice(0, 20).map((i) => want(i.id, 100, i.base_unit)), 'home', { ...s.o, fetch: slow });
-    expect(most).toBe(4);
+    expect(most).toBe(2);
+  });
+  it('a refusal is not "not sold": it stops at once and says so', async () => {
+    const s = server({ search_products: [{ status: 403 }] });
+    const wants = ingredients.slice(0, 20).map((i) => want(i.id, 100, i.base_unit));
+    await expect(priceList(wants, 'home', s.o)).rejects.toMatchObject({ kind: 'refused' });
+    expect(s.calls.length).toBeLessThanOrEqual(2);
+  });
+  it('one search that fails is one item missing; all of them failing is a failure', async () => {
+    const one = server({ search_products: (a) => (a.query === 'onion' ? shop(a) : { error: 'Search failed' }) });
+    expect((await priceList([want('onion', 1000), want('tinda', 500)], 'home', one.o)).unavailable).toEqual(['tinda']);
+    const all = server({ search_products: [{ error: 'Search failed' }] });
+    await expect(priceList([want('onion', 1000), want('tinda', 500)], 'home', all.o)).rejects.toMatchObject({ kind: 'tool' });
   });
   it('gives up rather than price half a list', async () => {
     const s = server({ search_products: (a) => (a.query === 'onion' ? shop(a) : { status: 401 }) });
