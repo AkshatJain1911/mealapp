@@ -141,18 +141,16 @@ main's real planner, onboarding wiring, dishes and cook languages met ui's share
 
 There is no bottom bar (removed with its component). From `design/flow-screens.png` and the v3 references.
 
-**Setup**, once a week: onboarding (first time only) → `/plan` → `/groceries` → home.
-- `/plan` during setup: the loader, then the first look at the week (`first-week-screen.tsx`): "Your week is done", seven plates, no prices, one button, "Looks good".
-- `/groceries` during setup: back arrow to `/plan`, "I'll order later" under the order button.
-- Setup is done after "Open … to pay" (home then asks "Did your order go through?") or "I'll order later" (home shows "N items to get"). Both replace the page with home.
-- The step is saved in the shared store (`week.setup`: `plan` / `groceries` / `done`, or null when there is no plan). Until it is done, opening `/` goes back to that step; at the groceries step `/plan` goes underneath first, so the back arrow and Back both return to it. Swaps and ticks were already saved as made.
+**Setup**, once a week: onboarding (first time only) → `/plan` → home (founder decision, Dec 2026: groceries are no longer a step; home leads to them).
+- `/plan` during setup: the loader, then the first look at the week (`first-week-screen.tsx`): "Your week is done", seven plates, no prices, one button. "Looks good" finishes setup and opens home in place of the page; the week stays on screen until home is up.
+- The step is saved in the shared store (`week.setup`: `plan` / `done`; null only in older saves with no plan). Until it is done, opening `/` goes to the week. Saves left at the old groceries step count as done.
 - A household with a saved plan from before this (v2 without the field, or v1) counts as done.
-- A new week straight after the last starts setup again at the new plan, without onboarding. After a break there is no plan: home's "Plan the rest of this week" (or "Plan the rest of this week?" after "just tonight") starts the same path.
+- Every new week opens the same way, without onboarding: the week, "Looks good", home. Straight after the last week it is already planned; after a break `/plan` makes it behind the loader. Home's "Plan the rest of this week" is only for older saves (and the dev panel).
 
 **After setup** the app always opens on home.
 - Home ends with two cards, "Your week" ("Tomorrow: paneer bhurji", "Tomorrow: rava upma" after dinner, "See or change it" on Sunday) and "Groceries" ("N items to get", what a new pick needs first, else "All bought"). They replace the old "Tomorrow" row; hidden with no plan.
 - `/plan` from home: back arrow, "Your week" (25 px; 22 px below 375 px so it stays on one line beside the toggle), no total bar. Changes save as they are made, as before.
-- `/groceries` from home: back arrow to home, no "I'll order later", the panel's bottom padding 22 px. Only what is still needed is priced and ordered (bought packs come off, as before).
+- `/groceries` from home: back arrow to home. Only what is still needed is priced and ordered (bought packs come off, as before).
 - Sunday's "Look at next week" opens `/next-week` (`home/components/next-week-screen.tsx`, the former sheet's content, read only, PLACEHOLDER data) with a back arrow to home.
 - Toasts and safe areas moved into the bar's space: home toast 20 px from the bottom, Your week 24, the setup plan 106 (above the total bar), groceries 134 (24 when all bought); `env(safe-area-inset-bottom)` is now on the total bar, the groceries panel and the bottom of home, Your week and Next week.
 
@@ -161,15 +159,14 @@ There is no bottom bar (removed with its component). From `design/flow-screens.p
 - Forward through setup replaces. The browser still keeps the earlier entries (onboarding questions, setup pages), so `nav/back-guard.tsx` passes over the ones behind the user (`flow.ts isStale`): setup pages (tagged `?setup=1` in the URL) once setup is done, and the onboarding questions reached from another page once all are answered (unless opened from the plan). Its popstate listener is added at module load in the capture phase, so it runs before Next's router and stops it drawing the skipped page; it then calls `history.back()` again. Back from home therefore leaves the app, as on an app's home screen. With nothing before the entry it puts the right page back (`entryHref`) after 600 ms. A full page load onto such an entry (Back past a reload) is skipped the same way, behind a cover. Forward (iPhone swipe-forward) onto such an entry is also skipped.
 - The page's version (setup or not) comes from the store, never the URL; the tag only marks history.
 
-**Files**: `nav/flow.ts` (pure rules: `setupStep`, `inSetup`, `entryHref`, `isStale`; tested in `flow.test.ts`), `nav/nav.ts` (`push`, `goBack`, `startSetup`, `resumeSetup`, `finishSetup`, `markStep`, `tagSetupUrl`, and a one-shot message for home), `nav/back-guard.tsx` (in the root layout), `nav/back-arrow.tsx`.
+**Files**: `nav/flow.ts` (pure rules: `setupOpen`, `inSetup`, `entryHref`, `isStale`; tested in `flow.test.ts`), `nav/nav.ts` (`push`, `goBack`, `startSetup`, `resumeSetup`, `finishSetup`, `tagSetupUrl`, and a one-shot message for home), `nav/back-guard.tsx` (in the root layout), `nav/back-arrow.tsx`.
 
 **Verification**
 - `npm test`: setup step saved, read back, migrated (old save with a plan → done; without → not started; v1 → done), rolled over (next week → plan; after a break → none); the flow rules; the two home cards' text; "all bought" and ordering only what is still needed.
-- `node scripts/flow-check.mjs`: 171 checks in Chrome at 390×844, all passing: the full setup path from the last onboarding question to paying; Back and the arrow at every step (plan step, groceries step, home after paying and after "later", Your week, Groceries, Next week, the answers from ✎); closing halfway at each step (a shuffle and an untick survive, `/` reopens the step, Back from a reopened groceries goes to the plan); "I'll order later"; an existing saved plan; a swap of Thursday's lunch in Your week showing on home's card; groceries before buying, after "I have everything" and with one item out of stock; a new week; no plan → setup again; Back past a reload.
+- `node scripts/flow-check.mjs` in Chrome at 390×844: setup to home to paying; Back at every step; closing halfway; a new week and one after a break; an existing saved plan; a swap showing on home; groceries before and after buying; next week; the answers from ✎; Back past a reload.
 - `compare-flow.mjs` against `flow-screens.png` at 390×844, mean difference: plan day 2.0, plan week 1.9, setup groceries 4.0, home 1.9, Your week 1.9, groceries from home 4.0. The rest is content that already differed from the design: dates (21–27 Dec, not 28 Dec–3 Jan), sample prices, "44 items" and "(sample prices)" in the task (home not ordered: 15.4), khichdi 12 min, and Sunday's placeholder week with four tiles (31.5). Navigation elements (cards, arrows, bars, "I'll order later") line up. At 360×640 nothing clips; the groceries title wraps to two lines between its buttons.
 
 **Open**
-- Android Chrome skips history entries added without a user tap. Reopening at the groceries step adds `/groceries` on top of `/plan` by itself, so on a real Android phone Back from there may leave instead of going to the plan (the arrow still goes to the plan). Not reproducible in automated Chrome; untested on a phone.
 - iPhone swipe-back from home shows Safari's snapshot of the skipped setup page for a moment before leaving. Untested on a real iPhone.
 - Home's demo-payment note is a toast after a page change (`setFlash`); it is lost if the user reloads first.
 - "Opened from home" groceries shows the same "Untick what you already have" line; it doesn't count bought items separately.

@@ -31,8 +31,8 @@ const fillOf = (n: number): BowlFill => [n >= 1, n >= 2, n >= 3];
 
 /**
  * The household questions live at /onboarding, between the name screen and home. Its first question's
- * back arrow comes back here with ?at=name. Finishing it starts the week's setup (/plan, then
- * /groceries); see nav/flow.ts. Home sends an unfinished setup back to its step.
+ * back arrow comes back here with ?at=name. Finishing it starts the week's setup (/plan);
+ * see nav/flow.ts. Home sends an unfinished setup back to its step.
  */
 const SETUP_URL = '/onboarding';
 /** The splash plays once per page load: coming back to home from Your week or Groceries goes straight in. */

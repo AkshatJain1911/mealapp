@@ -175,11 +175,10 @@ export interface Need {
 }
 
 /**
- * Where this week's setup is: the plan (`/plan`), the groceries (`/groceries`), or done. Done after
- * "Open … to pay" or "I'll order later". Null: not started, because there is no plan this week (back
- * after a break): Today offers to plan, and that starts setup.
+ * Where this week's setup is: waiting for a yes to the week (`/plan`), or done, after "Looks good".
+ * Null: not started, with no plan (older saves): Today offers to plan, and that starts setup.
  */
-export type SetupStep = 'plan' | 'groceries' | 'done';
+export type SetupStep = 'plan' | 'done';
 
 export interface WeekDoc {
   week_of: string;
@@ -240,11 +239,11 @@ export function emptyWeek(weekOf: string, setup: SetupStep | null = null): WeekD
 /** A first-time household: setup starts at the plan. */
 export const emptyDoc = (weekOf: string): AppDoc => ({ v: 4, week: emptyWeek(weekOf, 'plan'), never: {}, ratings: {}, recipes: {}, savings: [], repeats: [], ways: [], planned: false });
 
-const SETUP_STEPS: readonly (SetupStep | null)[] = ['plan', 'groceries', 'done', null];
+const SETUP_STEPS: readonly (SetupStep | null)[] = ['plan', 'done', null];
 
 /**
  * The saved setup step. A document from before setup was saved has none: a household with a plan
- * has finished setup; without one, nothing is started.
+ * has finished setup; without one, nothing is started. So has one saved at the groceries, once a step of setup.
  */
 export function setupOf(week: { setup?: unknown; plan?: unknown }): SetupStep | null {
   if (week.setup === undefined) return week.plan ? 'done' : null;
@@ -549,12 +548,12 @@ export function freshPlan(weekOf: string, freshFor: FreshFor, never: Record<stri
 
 /**
  * A new week, from Monday. Straight after last week the new week is planned, as Sunday's preview
- * promised, and setup starts again at that plan. After a break there is no plan and setup isn't
- * started: Today offers to plan the days left (plan/start-week.ts).
+ * promised, and setup starts again at that plan. After a break there is no plan, and setup makes one
+ * for the days left (plan/start-week.ts), so every week opens the same way: the week, a yes, home.
  */
 export function rollover(doc: AppDoc, weekOf: string, freshFor: FreshFor, prevWeekOf: string, hadPlan: boolean): AppDoc {
   const consecutive = hadPlan && addDays(prevWeekOf, 7) === weekOf;
-  const next: AppDoc = { ...doc, week: { ...emptyWeek(weekOf, consecutive ? 'plan' : null), plan: consecutive ? freshPlan(weekOf, freshFor, doc.never) : null } };
+  const next: AppDoc = { ...doc, week: { ...emptyWeek(weekOf, 'plan'), plan: consecutive ? freshPlan(weekOf, freshFor, doc.never) : null } };
   return consecutive ? standing.apply(next) : next;
 }
 

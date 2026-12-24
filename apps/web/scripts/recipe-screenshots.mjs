@@ -39,10 +39,9 @@ try {
     localStorage.setItem('mealapp.onboarding.v1', d);
     localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 2, minutes: 19 * 60 }));
   }, [PROFILE, DRAFT]);
-  // A first-time user lands on /plan, which makes the week; then setup is done ("I'll order later").
+  // A first-time user lands on /plan, which makes the week; then setup is done ("Looks good").
   await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('link', { name: /See groceries/ }).click();
-  await page.getByRole('button', { name: 'I’ll order later' }).click();
+  await page.getByRole('button', { name: 'Looks good' }).click();
   await page.goto(base, { waitUntil: 'domcontentloaded' });
   await page.getByRole('link', { name: /^Your week/ }).waitFor();
   await page.waitForTimeout(400);

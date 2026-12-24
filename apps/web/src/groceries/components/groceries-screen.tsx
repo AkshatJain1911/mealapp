@@ -7,8 +7,7 @@ import { gt, items as countText } from '@/i18n/groceries';
 import { introFontVar } from '@/first-run/intro-font';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import { BackArrow } from '@/nav/back-arrow';
-import { PLAN_SETUP, inSetup } from '@/nav/flow';
-import { finishSetup, forgetParent, goBack, markStep, setFlash, tagSetupUrl } from '@/nav/nav';
+import { forgetParent, goBack, setFlash } from '@/nav/nav';
 import { useNightPage } from '@/nav/use-night-page';
 import { emptyPlanFor } from '@/plan/from-today';
 import { sameHousehold } from '@/plan/household';
@@ -92,18 +91,11 @@ function Groceries() {
  * The list follows the shared plan; ticks, quantities and the chosen app are saved in the shared
  * store, so Today sees them too. `?list=reference` (the design's list) neither reads nor writes them.
  *
- * Two versions (nav/flow.ts). During setup: back to the plan, and "I'll order later" under the order
- * button; ordering or "later" finishes setup and opens home. After setup, opened from home: back to
- * home; only what is still needed is priced and ordered, and when everything is bought it says so.
+ * Opened from home, and back to it: only what is still needed is priced and ordered, and when everything is
+ * bought it says so.
  */
 function GroceriesBody({ doc }: { doc: AppDoc }) {
   const router = useRouter();
-  const setup = inSetup(doc);
-  // On each visit (Next re-runs effects when it shows this route again).
-  useEffect(() => {
-    tagSetupUrl(setup);
-    if (setup) markStep('groceries');
-  }, [setup]);
   const [cfg] = useState<GroceryConfig>(() => groceryConfig(window.location.search));
   const weekPlan = doc.week.plan;
   const never = doc.never;
@@ -208,8 +200,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
   const budget = household.budget_per_person_weekly_paise * household.members.length;
   const model = screenModel({ list, picks: s.picks, stores, quotes, selected: s.store, budget_paise: budget, people: household.members.length, rest: cmp?.mode === 'after', firstLoadDone: s.firstLoadDone });
-  // After setup, with every item bought (and nothing ticked again): no prices, no order button.
-  const done = !setup && !cfg.reference && allBought(list, s.picks);
+  // With every item bought (and nothing ticked again): no prices, no order button.
+  const done = !cfg.reference && allBought(list, s.picks);
   const sel = model.sel;
   const shop = stores.find((x) => x.id === sel)!.name;
   const selQuote = quotes.get(sel);
@@ -268,7 +260,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
 
   const onOrder = () => {
     if (model.does === 'retry') return providers.forEach((p) => retry(p.id, false));
-    if (model.does === 'connect') return connectInstamart(setup ? '/groceries?setup' : '/groceries');
+    if (model.does === 'connect') return connectInstamart('/groceries');
     if (model.does === 'address') return dispatch({ type: 'address' });
     if (!model.canOrder || selQuote?.status !== 'ok') return;
     dispatch({ type: 'order', store: sel, items: fillable(list, s.picks, selQuote.quote).map((i) => i.id) });
@@ -327,9 +319,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
         <div className={`gr-scroll flex min-h-0 flex-1 basis-0 flex-col overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
           <div className="shrink-0 px-5 pt-4">
             <div className="flex items-center gap-3">
-              {setup
-                ? <BackArrow label={gt('back')} onClick={() => goBack(router, PLAN_SETUP)} />
-                : <BackArrow label={gt('back.home')} onClick={() => goBack(router, '/')} />}
+              <BackArrow label={gt('back.home')} onClick={() => goBack(router, '/')} />
               <h1 className="m-0 min-w-0 flex-1 text-[26px] leading-[1.1] font-semibold tracking-[-1px]">{done ? gt('head.all_bought') : gt('title')}</h1>
               <button
                 type="button"
@@ -415,7 +405,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
         </div>
 
         {!done && (
-          <div className="relative z-10 shrink-0 -mt-7 rounded-t-[28px] bg-bar px-5 pt-[14px] shadow-[0_-10px_30px_rgb(0_0_0/0.35)]" style={{ paddingBottom: `calc(${setup ? 4 : 16}px + env(safe-area-inset-bottom))` }}>
+          <div className="relative z-10 shrink-0 -mt-7 rounded-t-[28px] bg-bar px-5 pt-[14px] shadow-[0_-10px_30px_rgb(0_0_0/0.35)]" style={{ paddingBottom: 'calc(16px + env(safe-area-inset-bottom))' }}>
             <div role="status" className="pointer-events-none absolute inset-x-4 bottom-full z-50 mb-3">{toast}</div>
             {opened && <ItemDetail row={opened} onAdd={() => handlers.onToggle(opened.item.id)} onLess={() => handlers.onLess(opened.item.id)} onPlus={() => handlers.onPlus(opened.item.id)} onClose={() => handlers.onMore(opened.item.id)} />}
             <div className="flex items-center gap-3">
@@ -432,16 +422,7 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
                 {model.orderText}
               </button>
             </div>
-            {(small || setup) && (
-              <div className="mt-2 flex min-h-11 items-center justify-between gap-4">
-                <span role="status" className={`min-w-0 text-[12.5px] leading-[1.4] ${model.over ? 'font-semibold text-warn' : 'text-muted'}`}>{small}</span>
-                {setup && !cfg.reference && (
-                  <button type="button" onClick={() => finishSetup(router)} className="h-11 shrink-0 border-0 bg-transparent p-0 text-[14px] font-semibold text-ink">
-                    {gt('later')}
-                  </button>
-                )}
-              </div>
-            )}
+            {small && <p role="status" className={`mt-3 mb-0 text-[12.5px] leading-[1.4] ${model.over ? 'font-semibold text-warn' : 'text-muted'}`}>{small}</p>}
           </div>
         )}
       </div>
@@ -516,12 +497,8 @@ function GroceriesBody({ doc }: { doc: AppDoc }) {
               }
               // Shown on home, which opens next, behind the app.
               setFlash(said);
-              if (setup) {
-                finishSetup(router, send);
-              } else {
-                appStore.update(send);
-                goBack(router, '/');
-              }
+              appStore.update(send);
+              goBack(router, '/');
             }}
           />
         )}

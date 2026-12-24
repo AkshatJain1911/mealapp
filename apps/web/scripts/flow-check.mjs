@@ -1,5 +1,4 @@
-// How the app flows: setup (onboarding → /plan → /groceries → home), closing halfway, "I'll order
-// later", the phone's back button at every step, an existing saved plan, a swap in Your week showing
+// How the app flows: setup (onboarding → /plan → home), closing halfway, a week off, the phone's back button at every step, an existing saved plan, a swap in Your week showing
 // on home, groceries after everything is bought, Sunday's next week, and a new week.
 // Every scenario starts from fresh storage in its own browser context, at 390×844, in the installed Chrome.
 // Usage: node scripts/flow-check.mjs [baseUrl] [--only=name]   (dev server on :3001)
@@ -66,26 +65,27 @@ const settle = (page, ms = 700) => page.waitForTimeout(ms);
 const visible = (loc) => loc.first().isVisible().catch(() => false);
 
 const onPlanSetup = async (page) => {
-  await page.getByRole('link', { name: 'Looks good' }).waitFor();
+  await page.getByRole('button', { name: 'Looks good' }).waitFor();
   check(path(page).startsWith('/plan?setup=1'), `plan step: URL is ${path(page)}`);
   check(await visible(page.getByRole('heading', { name: 'Your week is done' })), 'plan step: the first look at the week');
   check((await page.locator('[data-cell]').count()) === 7, 'plan step: seven plates, Monday to Sunday');
   check(!(await visible(page.getByRole('button', { name: 'Back to home' }))), 'plan step: no back arrow');
   check(!(await visible(page.getByText(/₹/))), 'plan step: no prices');
 };
-const onGroceriesSetup = async (page) => {
-  await page.getByRole('button', { name: 'I’ll order later' }).waitFor();
-  check(path(page).startsWith('/groceries?setup=1'), `groceries step: URL is ${path(page)}`);
-  check(await visible(page.getByRole('button', { name: 'Back to your week' })), 'groceries step: back arrow to the plan');
-};
 const onHome = async (page, what = 'home') => {
   await page.getByRole('link', { name: /Your week/ }).waitFor({ timeout: 8000 });
   check(path(page) === '/', `${what}: URL is ${path(page)}`);
   check(!(await visible(page.getByRole('navigation', { name: 'Main' }))), `${what}: no bottom bar`);
 };
-const toGroceriesStep = async (page) => {
-  await page.getByRole('link', { name: 'Looks good' }).click();
-  await onGroceriesSetup(page);
+/** "Looks good": home, straight away. */
+const accept = async (page) => {
+  await page.getByRole('button', { name: 'Looks good' }).click();
+  await onHome(page, 'after "Looks good"');
+};
+const openGroceries = async (page) => {
+  await page.getByRole('link', { name: /Groceries/ }).click();
+  await page.getByRole('button', { name: 'Back to home' }).waitFor();
+  check(path(page) === '/groceries', `groceries: URL is ${path(page)}`);
 };
 /** Order on the selected app, wait for the cart, "Open … to pay". */
 const orderAndPay = async (page) => {
@@ -123,14 +123,22 @@ const scenarios = {
     const { ctx, page, errors } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    check((await store(page)).week.setup === 'plan', 'plan step saved');
-    await toGroceriesStep(page);
-    check((await store(page)).week.setup === 'groceries', 'groceries step saved');
+    check((await store(page)).week.setup === 'plan', 'the week waits for a yes');
+    await page.getByRole('button', { name: 'Looks good' }).click();
+    // Home at once: Your week's own page must not flash by.
+    let flashed = false;
+    for (let i = 0; i < 40 && path(page) !== '/'; i++) { flashed ||= await visible(page.getByRole('heading', { name: 'Your week', exact: true })); await settle(page, 25); }
+    check(!flashed, 'nothing else shows on the way');
+    await onHome(page, 'after "Looks good"');
+    check((await store(page)).week.setup === 'done' && (await store(page)).week.order.status === 'none', 'setup saved as done, nothing ordered');
+    check(await visible(page.getByText(/items to get for this week/)), 'home shows "N items to get for this week"');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await onHome(page, 'opened again');
+    await openGroceries(page);
     await orderAndPay(page);
     await onHome(page, 'after paying');
     check(await visible(page.getByText('Did your order go through?')), 'home asks "Did your order go through?"');
     check(await visible(page.getByText(/Your Instamart cart is filled/)), 'home says the cart is filled');
-    check((await store(page)).week.setup === 'done', 'setup saved as done');
     check((await store(page)).week.order.status === 'sent', 'the order is saved as sent, not bought');
     const after = await phoneBack(page);
     check(after === 'about:blank' || after === '/', `Back from home leaves the app, never into setup (ended at ${after})`);
@@ -142,25 +150,20 @@ const scenarios = {
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    // Back from the plan step (no arrow): not into the answered questions.
+    // Back from the week (no arrow): not into the answered questions.
     const fromPlan = await phoneBack(page);
-    check(fromPlan === 'about:blank' || fromPlan.startsWith('/plan?setup=1'), `Back from the plan step doesn't reopen onboarding (ended at ${fromPlan})`);
+    check(fromPlan === 'about:blank' || fromPlan.startsWith('/plan?setup=1'), `Back from the week doesn't reopen onboarding (ended at ${fromPlan})`);
+    await ctx.close();
 
     const b = await fresh();
     await finishOnboarding(b.page);
     await onPlanSetup(b.page);
-    await toGroceriesStep(b.page);
-    await b.page.getByRole('button', { name: 'Back to your week' }).click();
-    await onPlanSetup(b.page);
-    check((await store(b.page)).week.setup === 'plan', 'back arrow: step back to the plan');
-    await toGroceriesStep(b.page);
+    await accept(b.page);
+    await openGroceries(b.page);
     const back = await phoneBack(b.page);
-    check(back.startsWith('/plan?setup=1'), `phone back from groceries goes to the plan (${back})`);
-    await onPlanSetup(b.page);
-    // The arrow did a real history back too, so Back again leaves rather than returning to groceries.
+    check(back === '/', `phone back from groceries goes home (${back})`);
     const again = await phoneBack(b.page);
-    check(again === 'about:blank', `Back from the plan after that leaves the app (${again})`);
-    await ctx.close();
+    check(again === 'about:blank' || again === '/', `Back from home never returns to setup (${again})`);
     await b.ctx.close();
   },
 
@@ -183,40 +186,37 @@ const scenarios = {
     await onPlanSetup(p2);
     check(JSON.stringify((await store(p2)).week.plan) === swapped, 'reopened on the plan step, with the change kept');
 
-    await toGroceriesStep(p2);
-    // Untick potatoes, then close on the groceries step.
+    await accept(p2);
+    await p2.close();
+    p2 = await ctx.newPage();
+    await p2.goto(base, { waitUntil: 'domcontentloaded' });
+    await onHome(p2, 'reopened after "Looks good"');
+    await openGroceries(p2);
     await p2.getByRole('button', { name: 'All items' }).click();
     await p2.getByRole('checkbox', { name: /Potatoes/ }).first().click();
     await settle(p2, 300);
-    await p2.close();
-
-    p2 = await ctx.newPage();
-    await p2.goto(base, { waitUntil: 'domcontentloaded' });
-    await onGroceriesSetup(p2);
-    check((await store(p2)).week.picks.off.potato === true, 'reopened on the groceries step, untick kept');
-    await p2.getByRole('button', { name: 'All items' }).click();
-    check(!(await p2.getByRole('checkbox', { name: /Potatoes/ }).first().isChecked()), 'potatoes still unticked on screen');
-    await p2.getByRole('button', { name: 'Back to your week' }).click();
-    await onPlanSetup(p2);
-    await toGroceriesStep(p2);
-    const back = await phoneBack(p2);
-    check(back.startsWith('/plan?setup=1'), `after reopening, phone back from groceries goes to the plan (${back})`);
+    check((await store(p2)).week.picks.off.potato === true, 'an untick is saved at once');
     await ctx.close();
   },
 
-  async orderLater() {
-    const { ctx, page } = await fresh();
-    await finishOnboarding(page);
+  async afterABreak() {
+    // Weeks missed: the new week is planned and shown first, then home. No questions again.
+    const seed = await fresh();
+    await seed.page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
+    await seed.page.getByRole('button', { name: 'Looks good' }).waitFor();
+    const doc = await store(seed.page);
+    await seed.ctx.close();
+    const back = (iso) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 21); return d.toISOString().slice(0, 10); };
+    doc.week.week_of = back(doc.week.week_of);
+    doc.week.setup = 'done';
+    doc.week.plan.week.week_of = doc.week.week_of;
+    doc.week.plan.week.days.forEach((d) => { d.date = back(d.date); });
+    const { ctx, page, errors } = await fresh({ doc: JSON.stringify(doc) });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
     await onPlanSetup(page);
-    await toGroceriesStep(page);
-    await page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(page, 'after "I’ll order later"');
-    check(await visible(page.getByText(/items to get for this week/)), 'home shows "N items to get for this week"');
-    const door = await page.getByRole('link', { name: /Groceries/ }).textContent();
-    check(/\d+ items to get/.test(door ?? ''), `Groceries card says what's left: "${door}"`);
-    check((await store(page)).week.setup === 'done' && (await store(page)).week.order.status === 'none', 'setup done, nothing ordered');
-    const after = await phoneBack(page);
-    check(after === 'about:blank' || after === '/', `Back from home leaves the app (ended at ${after})`);
+    check(!(await visible(page.locator('[data-cell="6"]').getByText('Eating out'))), 'Sunday is cooked: only a first week ever eats out');
+    await accept(page);
+    check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
     await ctx.close();
   },
 
@@ -225,7 +225,7 @@ const scenarios = {
     // Made by visiting the plan once, then removing the step, as an old save had none.
     const seed = await fresh();
     await seed.page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
-    await seed.page.getByRole('link', { name: 'Looks good' }).waitFor();
+    await seed.page.getByRole('button', { name: 'Looks good' }).waitFor();
     const doc = await store(seed.page);
     delete doc.week.setup;
     await seed.ctx.close();
@@ -246,9 +246,7 @@ const scenarios = {
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    await toGroceriesStep(page);
-    await page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(page);
+    await accept(page);
     const door = page.getByRole('link', { name: /Your week/ });
     const before = (await door.textContent()) ?? '';
     check(/Tomorrow: /.test(before), `Your week card: "${before}"`);
@@ -295,13 +293,10 @@ const scenarios = {
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    await toGroceriesStep(page);
-    await page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(page);
-    // From home before buying: back arrow, no "later", the order button.
+    await accept(page);
+    // From home before buying: back arrow, the order button.
     await page.getByRole('link', { name: /Groceries/ }).click();
     await page.getByRole('button', { name: 'Back to home' }).waitFor();
-    check(!(await visible(page.getByRole('button', { name: 'I’ll order later' }))), 'from home: no "I’ll order later"');
     check(await visible(page.getByRole('button', { name: /^Order on / })), 'from home, nothing bought: the order button');
     const back = await phoneBack(page);
     check(back === '/', `phone back from Groceries goes home (${back})`);
@@ -343,9 +338,7 @@ const scenarios = {
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    await toGroceriesStep(page);
-    await page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(page);
+    await accept(page);
     await page.getByRole('button', { name: 'Dev: try different moments' }).click();
     await page.getByRole('button', { name: 'Last day, time for next week' }).click();
     if (await visible(page.getByRole('dialog', { name: 'Dev: try different moments' }))) await page.keyboard.press('Escape');
@@ -367,7 +360,7 @@ const scenarios = {
     // Last week's finished setup: a new week starts the plan step again, without onboarding.
     const seed = await fresh();
     await seed.page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
-    await seed.page.getByRole('link', { name: 'Looks good' }).waitFor();
+    await seed.page.getByRole('button', { name: 'Looks good' }).waitFor();
     const doc = await store(seed.page);
     await seed.ctx.close();
     const lastMonday = (iso) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() - 7); return d.toISOString().slice(0, 10); };
@@ -380,23 +373,20 @@ const scenarios = {
     const { ctx, page } = await fresh({ doc: JSON.stringify(doc) });
     await page.goto(base, { waitUntil: 'domcontentloaded' });
     await onPlanSetup(page);
-    check((await store(page)).week.setup === 'plan', 'new week: setup started again at the plan');
+    check((await store(page)).week.setup === 'plan', 'new week: the week is shown first');
+    await accept(page);
 
     // No plan (back after a break): home offers it, and that starts the same path.
     const b = await fresh();
     await finishOnboarding(b.page);
     await onPlanSetup(b.page);
-    await toGroceriesStep(b.page);
-    await b.page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(b.page);
+    await accept(b.page);
     await b.page.getByRole('button', { name: 'Dev: try different moments' }).click();
     await b.page.getByRole('button', { name: 'Back after a break, no plan' }).click();
     if (await visible(b.page.getByRole('dialog', { name: 'Dev: try different moments' }))) await b.page.keyboard.press('Escape');
     await b.page.getByRole('link', { name: 'See the plan' }).or(b.page.getByRole('button', { name: 'See the plan' })).first().click();
     await onPlanSetup(b.page);
-    await toGroceriesStep(b.page);
-    await b.page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(b.page, 'no plan → setup → home');
+    await accept(b.page);
     await ctx.close();
     await b.ctx.close();
   },
@@ -407,9 +397,7 @@ const scenarios = {
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    await toGroceriesStep(page);
-    await page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(page);
+    await accept(page);
     await page.getByRole('link', { name: /Your week/ }).click();
     const onYourWeek = () => page.getByRole('button', { name: 'Back to home' }).waitFor();
     await onYourWeek();
@@ -433,10 +421,9 @@ const scenarios = {
     const { ctx, page } = await fresh();
     await finishOnboarding(page);
     await onPlanSetup(page);
-    await toGroceriesStep(page);
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: 'I’ll order later' }).click();
-    await onHome(page);
+    await onPlanSetup(page);
+    await accept(page);
     await page.reload({ waitUntil: 'domcontentloaded' });
     await onHome(page, 'home after a reload');
     const after = await phoneBack(page);

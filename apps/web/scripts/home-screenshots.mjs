@@ -30,10 +30,9 @@ try {
     localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 2, minutes: 19 * 60 }));
   }, [PROFILE, DRAFT]);
 
-  // Setup first: the plan, the groceries, "I'll order later". Then the app opens on home.
+  // Setup first: the week, "Looks good". Then the app opens on home.
   await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('link', { name: /See groceries/ }).click();
-  await page.getByRole('button', { name: 'I’ll order later' }).click();
+  await page.getByRole('button', { name: 'Looks good' }).click();
   await page.getByRole('link', { name: /^Your week/ }).waitFor();
 
   const home = async () => {

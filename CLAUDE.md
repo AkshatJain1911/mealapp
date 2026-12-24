@@ -296,8 +296,9 @@ Week      week_of (Monday, IST), days: Day[7]
   where poriyal or thoran with sambar-rice is the meal itself.
 - Lunch and dinner are linked by these rules, so the planner builds whole days, never lone meals.
 - **The first look at a week** (`first-week-screen.tsx`, founder-approved mockup, Dec 2026) is what the user sees when setup
-  has planned it, before groceries: "Your week is done", seven plates, always Monday to Sunday, one meal at a time (Breakfast / Lunch / Dinner), one
-  button to accept. The user's work is over at that point; anything more on it is a regression. Drag a plate to trade
+  has planned it: "Your week is done", seven plates, always Monday to Sunday, one meal at a time (Breakfast / Lunch / Dinner), one
+  button to accept, "Looks good", which opens **home** (founder decision, late Dec 2026: groceries are not a step of setup, home leads
+  to them). Every new week opens the same way, one after a break included; otherwise the app opens on home. The user's work is over at that point; anything more on it is a regression. Drag a plate to trade
   days, tap one for its page (change the dish, or eat out).
   Each plate is labelled "Today", then weekday and date ("Fri 25"), Joined part-way,
   the days already gone still show their dishes, faded and locked (`PlanState.gone`, to look at only: never bought, cooked or counted). No Undo, no prices. The evening snack is planned and bought but has no

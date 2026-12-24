@@ -34,8 +34,7 @@ try {
     localStorage.setItem('mealapp.dev.clock', JSON.stringify({ weekday: 0, minutes: 9 * 60 }));
   }, [PROFILE, DRAFT]);
   await page.goto(`${base}/plan`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('link', { name: /See groceries/ }).click();
-  await page.getByRole('button', { name: 'I’ll order later' }).click();
+  await page.getByRole('button', { name: 'Looks good' }).click();
   await page.getByRole('link', { name: /^Your week/ }).waitFor();
 
   const shot = async (name) => {

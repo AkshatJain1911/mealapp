@@ -11,7 +11,7 @@
 import type { useRouter } from 'next/navigation';
 import { appStore, type UndoToken } from '@/store/app-store';
 import type { AppDoc } from '@/store/doc';
-import { GROCERIES_SETUP, PLAN_SETUP, setupStep, type OpenStep } from './flow';
+import { PLAN_SETUP } from './flow';
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -71,45 +71,22 @@ export function goBack(router: Router, parent: string): void {
 
 const withSetup = (d: AppDoc, setup: AppDoc['week']['setup']): AppDoc => (d.week.setup === setup ? d : { ...d, week: { ...d.week, setup } });
 
-/** Record the setup step a setup page is showing. */
-export function markStep(step: OpenStep): void {
-  appStore.update((d) => withSetup(d, step));
-}
-
 /** Start this week's setup (no plan yet, or straight after onboarding): the plan, in place of this page. */
 export function startSetup(router: Router): void {
-  appStore.update((d) => (setupStep(d) ? d : withSetup(d, 'plan')));
+  appStore.update((d) => withSetup(d, 'plan'));
   router.replace(PLAN_SETUP);
 }
 
-let resumeGroceries = false;
-
-/**
- * Back to an unfinished setup, from /. At the groceries step the plan goes underneath, so the back
- * arrow and the phone's back button both return to it: /plan opens first and, once it is on screen,
- * pushes /groceries (two navigations in one tick would be merged into one history entry).
- */
-export function resumeSetup(router: Router, step: OpenStep): void {
-  resumeGroceries = step === 'groceries';
-  router.replace(PLAN_SETUP);
-}
-
-/** For /plan: true once, when setup is being resumed at the groceries step. */
-export function takeResumeGroceries(): boolean {
-  const r = resumeGroceries;
-  resumeGroceries = false;
-  return r;
-}
-
-export const openGroceriesStep = (router: Router): void => push(router, GROCERIES_SETUP);
+/** Back to an unfinished setup, from /. */
+export const resumeSetup = (router: Router): void => router.replace(PLAN_SETUP);
 
 /** Home is on its way: touching the URL now would call that off while it loads. */
 let leaving = false;
 
-/** "Open … to pay" or "I'll order later" during setup: setup is done, and home replaces the list. */
-export function finishSetup(router: Router, also: (d: AppDoc) => AppDoc = (d) => d): void {
+/** "Looks good": setup is done, and home replaces the week. */
+export function finishSetup(router: Router): void {
   leaving = true;
-  appStore.update((d) => withSetup(also(d), 'done'));
+  appStore.update((d) => withSetup(d, 'done'));
   router.replace('/');
 }
 

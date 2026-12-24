@@ -19,7 +19,7 @@ import { joinAnd } from '@/groceries/text';
 import type { GroceryList } from '@/groceries/types';
 import { ht, itemsText } from '@/i18n/home';
 import { WEEKDAYS_EN } from '@/i18n/plan';
-import { setupStep } from '@/nav/flow';
+import { setupOpen } from '@/nav/flow';
 import { push, resumeSetup, startSetup, takeFlash } from '@/nav/nav';
 import { useNightPage } from '@/nav/use-night-page';
 import { CookSheet } from '@/plan/components/cook-sheet';
@@ -91,17 +91,17 @@ function Shell() {
 
 /**
  * Home, once this week's setup is done. During setup (or when a new week starts one) it sends the
- * user back to the unfinished step instead (nav/flow.ts).
+ * user to the week instead (nav/flow.ts).
  */
 function Home() {
   const doc = useAppDoc();
   const moment = useMoment();
   const router = useRouter();
-  const step = doc ? setupStep(doc) : null;
+  const waiting = doc !== null && setupOpen(doc);
   useEffect(() => {
-    if (step) resumeSetup(router, step);
-  }, [step, router]);
-  if (step) return null;
+    if (waiting) resumeSetup(router);
+  }, [waiting, router]);
+  if (waiting) return null;
   return doc && moment ? <HomeBody doc={doc} moment={moment} /> : null;
 }
 

@@ -1,11 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKey, type PointerEvent as ReactPointer } from 'react';
 import { flushSync } from 'react-dom';
 import { savedLanguage } from '@/first-run/storage';
-import { GROCERIES_SETUP } from '@/nav/flow';
-import { notePush } from '@/nav/nav';
 import { appStore } from '@/store/app-store';
 import { planOf, withPlan, type AppDoc } from '@/store/doc';
 import { cap, dayMealText, dayText, inLanguage, mealTabs, mealText, plateDay, PLATE_ROWS, plateText, weekLine } from '../first-week';
@@ -52,7 +49,7 @@ function chromeFor(h: number) {
  *
  * Money is mentioned only when the week goes over the budget. After setup, "Your week" has the details.
  */
-export function FirstWeekScreen({ plan, today, arrive }: { plan: PlanState; today: string; arrive: boolean }) {
+export function FirstWeekScreen({ plan, today, arrive, onDone }: { plan: PlanState; today: string; arrive: boolean; /** "Looks good". */ onDone: () => void }) {
   const lang = savedLanguage();
   const t = useMemo(() => inLanguage(lang), [lang]);
   const whole = useMemo(() => wholeWeek(plan), [plan]);
@@ -380,14 +377,14 @@ export function FirstWeekScreen({ plan, today, arrive }: { plan: PlanState; toda
             {toast?.sub && <span className="block font-medium text-soft">{toast.sub}</span>}
           </p>
         </div>
-        <Link
-          href={GROCERIES_SETUP}
-          onClick={() => notePush(GROCERIES_SETUP)}
-          className="mt-1 flex shrink-0 items-center justify-center rounded-full bg-cta text-[18px] font-bold text-cta-ink no-underline"
+        <button
+          type="button"
+          onClick={onDone}
+          className="mt-1 flex shrink-0 items-center justify-center rounded-full border-0 bg-cta text-[18px] font-bold text-cta-ink"
           style={{ height: c.button }}
         >
           {t('week.go')}
-        </Link>
+        </button>
       </div>
 
       {open !== null && cards.get(open) && (

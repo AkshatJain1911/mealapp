@@ -284,18 +284,27 @@ describe('setup step (week.setup)', () => {
     const ls = new FakeStorage();
     const a = storeOn(ls);
     a.update((d) => withPlan(d, freshFor(THIS_MONDAY)));
-    a.update((d) => ({ ...d, week: { ...d.week, setup: 'groceries' } }));
-    expect(storeOn(ls).getDoc().week.setup).toBe('groceries');
+    expect(storeOn(ls).getDoc().week.setup).toBe('plan');
+    a.update((d) => ({ ...d, week: { ...d.week, setup: 'done' } }));
+    expect(storeOn(ls).getDoc().week.setup).toBe('done');
   });
 
-  it('a new week straight after the last starts setup again, at the new plan; after a break nothing is started', () => {
+  it('a week saved at the groceries, once a step of setup, is done: it opens on home', () => {
+    const d = withPlan(emptyDoc(THIS_MONDAY), freshFor(THIS_MONDAY));
+    const doc = storeOn(saved({ ...d, week: { ...d.week, setup: 'groceries' } })).getDoc();
+    expect(doc.week.setup).toBe('done');
+    expect(doc.week.plan).not.toBeNull();
+  });
+
+  it('a new week straight after the last starts setup again, at the new plan; after a break too, with the plan still to make', () => {
     const last = { ...withPlan(emptyDoc('2026-12-14'), freshFor('2026-12-14')) };
     last.week = { ...last.week, setup: 'done' };
     const next = storeOn(saved(last)).getDoc();
     expect(next.week.setup).toBe('plan');
     expect(next.week.plan).not.toBeNull();
     const later = storeOn(saved(last), '2026-12-28').getDoc();
-    expect(later.week.setup).toBeNull();
+    expect(later.week.setup).toBe('plan');
+    expect(later.planned).toBe(true);
     expect(later.week.plan).toBeNull();
   });
 

@@ -5,9 +5,7 @@
  */
 const en = {
   'title': 'Groceries',
-  'back': 'Back to your week',
   'back.home': 'Back to home',
-  'later': 'I’ll order later',
   'share_all': 'Send this list on WhatsApp',
   'stores.label': 'Choose an app',
   'untick': 'Tap what you have at home to strike it out',

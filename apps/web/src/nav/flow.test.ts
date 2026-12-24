@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { emptyDoc, withPlan, type AppDoc, type SetupStep } from '@/store/doc';
-import { entryHref, inSetup, isStale, setupStep } from './flow';
+import { entryHref, inSetup, isStale, setupOpen } from './flow';
 import { mockInitialState } from '@/plan/mock-data';
 
 // The design's fixed week, through the mock source: these tests are about the app's own logic.
@@ -14,20 +14,20 @@ const doc = (setup: SetupStep | null, plan = true): AppDoc => {
 const url = (path: string) => new URL(path, 'http://localhost:3001');
 
 describe('where the app opens', () => {
-  it('the unfinished setup step, else home', () => {
+  it('the week waiting for a yes, else home', () => {
     expect(entryHref(doc('plan'))).toBe('/plan?setup=1');
-    expect(entryHref(doc('groceries'))).toBe('/groceries?setup=1');
     expect(entryHref(doc('done'))).toBe('/');
-    // Back after a break, no plan: home, which offers to plan (and that starts setup).
+    // Back after a break: the week is planned first, as in any other week.
+    expect(entryHref(doc('plan', false))).toBe('/plan?setup=1');
+    // An older save with nothing started: home, which offers to plan.
     expect(entryHref(doc(null, false))).toBe('/');
   });
 
-  it('/plan and /groceries show their setup version until setup is done', () => {
+  it('/plan shows the first look at the week until setup is done', () => {
     expect(inSetup(doc('plan'))).toBe(true);
-    expect(inSetup(doc('groceries'))).toBe(true);
     expect(inSetup(doc(null, false))).toBe(true);
     expect(inSetup(doc('done'))).toBe(false);
-    expect(setupStep(doc(null, false))).toBeNull();
+    expect(setupOpen(doc(null, false))).toBe(false);
   });
 });
 
@@ -36,13 +36,11 @@ describe('history entries Back passes over', () => {
 
   it('setup pages, once setup is done', () => {
     expect(isStale(url('/plan?setup=1'), ctx(doc('done')))).toBe(true);
-    expect(isStale(url('/groceries?setup=1'), ctx(doc('done')))).toBe(true);
     expect(isStale(url('/plan?setup=1&day=2'), ctx(doc('done')))).toBe(true);
   });
 
-  it('not during setup: Back from the groceries returns to the plan', () => {
-    expect(isStale(url('/plan?setup=1'), ctx(doc('groceries'), '/groceries'))).toBe(false);
-    expect(isStale(url('/groceries?setup=1'), ctx(doc('plan'), '/plan'))).toBe(false);
+  it('not during setup', () => {
+    expect(isStale(url('/plan?setup=1'), ctx(doc('plan'), null))).toBe(false);
   });
 
   it('never Your week, Groceries or Next week opened from home, nor home itself', () => {

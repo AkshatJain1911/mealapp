@@ -16,7 +16,7 @@ import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
 import thali from '@/first-run/welcome/thali.webp';
 import { BackArrow } from '@/nav/back-arrow';
 import { ONBOARDING_FROM_PLAN, inSetup } from '@/nav/flow';
-import { goBack, markStep, notePush, openGroceriesStep, push, tagSetupUrl, takeResumeGroceries } from '@/nav/nav';
+import { finishSetup, goBack, notePush, push, tagSetupUrl } from '@/nav/nav';
 import { useNightPage } from '@/nav/use-night-page';
 import { addedText, namesText } from '@/groceries/needs';
 import type { GroceryItem } from '@/groceries/types';
@@ -92,14 +92,13 @@ function Plan({ household }: { household: Household }) {
   const needsPlan = !!doc && !!moment && (!plan || !sameHousehold(plan.household, household));
 
   // On each visit (Next keeps this route mounted, and re-runs effects when it is shown again).
+  useEffect(() => tagSetupUrl(setup), [setup]);
+
+  // "Looks good": the week stays on screen while home opens, then is let go (Next keeps this route, hidden).
+  const [accepted, setAccepted] = useState(false);
+  useEffect(() => () => setAccepted(false), []);
   useEffect(() => {
-    if (!setup) {
-      tagSetupUrl(false);
-      return;
-    }
-    tagSetupUrl(true);
-    if (takeResumeGroceries()) openGroceriesStep(router);
-    else markStep('plan');
+    if (setup) router.prefetch('/');
   }, [setup, router]);
 
   // The loader gets a first paint before planning blocks the page, then shows the finished week land, LOADER_MS in all.
@@ -150,7 +149,7 @@ function Plan({ household }: { household: Household }) {
   }, [noPast]);
   if (!doc || !moment) return null;
   if (needsPlan || !plan) return <PlanningLoader coming={coming} veg={household.diet !== 'nonveg'} />;
-  if (setup) return <FirstWeekScreen plan={plan} today={moment.iso} arrive={arrived} />;
+  if (setup || accepted) return <FirstWeekScreen plan={plan} today={moment.iso} arrive={arrived} onDone={() => { setAccepted(true); finishSetup(router); }} />;
   return <PlanBody doc={doc} plan={plan} today={placeIn(plan.week.week_of, moment).day} recipes={doc.recipes} />;
 }
 
