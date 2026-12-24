@@ -28,7 +28,9 @@ export function CartLines({ rows, side }: { rows: readonly RowModel[]; side: (r:
                   <span className={r.on ? '' : 'opacity-55'}>{r.item.name}</span>
                   <span aria-hidden="true" className={`word-strike ${r.on ? '' : 'word-strike-on'}`} />
                 </span>
-                {r.on && <span className="mt-[2px] block text-[13px] leading-[1.3] text-muted tabular-nums">{r.missing ? r.meta : r.price}</span>}
+                {r.on && (r.missing || r.price) && (
+                  <span className="mt-[2px] line-clamp-2 text-[13px] leading-[1.3] text-muted tabular-nums">{r.price && <span className="font-semibold text-ink">{r.price} </span>}{r.meta}</span>
+                )}
               </span>
               {side(r)}
             </div>

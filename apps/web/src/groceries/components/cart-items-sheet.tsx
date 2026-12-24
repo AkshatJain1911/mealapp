@@ -8,11 +8,10 @@ import { Money } from './money';
 import { PackStepper } from './pack-stepper';
 
 /** Tapping the cart: everything in it, to change before ordering. What is taken out stays, struck out, until it closes. */
-export function CartItemsSheet({ rows, total, sample, orderText, canOrder, onOrder, onLess, onPlus, onAdd, onClose }: {
+export function CartItemsSheet({ rows, total, orderText, canOrder, onOrder, onLess, onPlus, onAdd, onClose }: {
   rows: readonly RowModel[];
-  /** Null while prices are still coming. */
+  /** Live, paise. Null without live prices. */
   total: number | null;
-  sample: boolean;
   orderText: string;
   canOrder: boolean;
   onOrder: () => void;
@@ -48,11 +47,8 @@ export function CartItemsSheet({ rows, total, sample, orderText, canOrder, onOrd
             />
           </div>
           <div className="flex shrink-0 items-center gap-3 border-0 border-t border-solid border-ink/10 px-5 pt-4">
-            <div className="min-w-0 flex-1">
-              <div className="text-[23px] leading-[1.1] font-semibold tracking-[-0.9px] tabular-nums">{total === null ? '₹—' : <Money paise={total} />}</div>
-              {sample && <div className="mt-[3px] text-[12px] text-muted">{gt('sample')}</div>}
-            </div>
-            <button type="button" onClick={onOrder} disabled={!canOrder} className={`press-pop h-[52px] shrink-0 rounded-full border-0 px-[18px] text-[15px] font-semibold text-cta-ink ${canOrder ? 'bg-cta' : 'bg-off'}`}>{orderText}</button>
+            {total !== null && <div className="min-w-0 flex-1 text-[23px] leading-[1.1] font-semibold tracking-[-0.9px] tabular-nums"><Money paise={total} /></div>}
+            <button type="button" onClick={onOrder} disabled={!canOrder} className={`press-pop h-[52px] ${total === null ? 'flex-1' : 'shrink-0'} rounded-full border-0 px-[18px] text-[15px] font-semibold text-cta-ink ${canOrder ? 'bg-cta' : 'bg-off'}`}>{orderText}</button>
           </div>
         </>
       )}

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { gt } from '@/i18n/groceries';
-import { formatPaise } from '@/i18n';
 import { MiniPlate } from '@/plan/components/mini-plate';
 import { displayName } from '@/plan/planner-source';
 import { planSource } from '@/plan/source';
@@ -34,11 +33,10 @@ export interface DishShopProps {
   onLess: (id: string) => void;
   onPlus: (id: string) => void;
   onBasic: (id: string) => void;
-  basicPrice: (id: string) => number | null;
 }
 
 /** The week's dishes in a row, and under them what the chosen one takes, each with how much of it to buy. */
-export function DishShop({ dishes, at, onAt, rowOf, local, onToggle, onLess, onPlus, onBasic, basicPrice }: DishShopProps) {
+export function DishShop({ dishes, at, onAt, rowOf, local, onToggle, onLess, onPlus, onBasic }: DishShopProps) {
   const strip = useRef<HTMLDivElement>(null);
   const k = Math.max(0, dishes.findIndex((d) => d.id === at));
   const dish = dishes[k]!;
@@ -107,11 +105,11 @@ export function DishShop({ dishes, at, onAt, rowOf, local, onToggle, onLess, onP
                     </span>
                   </span>
                 </button>
-                <div className="flex w-[118px] shrink-0 flex-col items-center">
+                <div className="flex min-w-[118px] shrink-0 flex-col items-center">
                   {on ? (
                     <>
                       <PackStepper amount={r.short} item={item.name} onLess={() => onLess(item.id)} onPlus={() => onPlus(item.id)} />
-                      <span className="mt-px text-[12.5px] leading-[1.2] font-semibold tabular-nums">{away ? gt('dish.sabziwala') : r.price === '—' ? <span className="price-wait" /> : r.price}</span>
+                      {(away || r.missing || r.wait || r.price) && <span className="mt-px text-center text-[12.5px] leading-[1.2] font-semibold tabular-nums">{away ? gt('dish.sabziwala') : r.missing ? r.meta : r.wait ? <span className="price-wait" /> : r.price}</span>}
                     </>
                   ) : (
                     <button type="button" onClick={() => onToggle(item.id)} aria-label={`${gt('dish.add')} ${item.name}`} className="press-pop h-11 rounded-full border-0 bg-(--a-ink) px-5 text-[14px] font-semibold text-(--a-bg)">+ {gt('dish.add')}</button>
@@ -128,11 +126,10 @@ export function DishShop({ dishes, at, onAt, rowOf, local, onToggle, onLess, onP
             <div className="mt-2 flex flex-wrap gap-x-2">
               {dish.basics.map((line) => {
                 const r = rowOf(line);
-                const price = basicPrice(line.item.id);
                 return (
                   <button key={line.item.id} type="button" data-cart-src={line.item.id} aria-pressed={r.on} onClick={() => onBasic(line.item.id)} className="group h-11 border-0 bg-transparent p-0 text-(--a-ink)">
                     <span className={`gr-t flex h-9 items-center gap-[6px] rounded-full px-[13px] text-[13.5px] font-semibold ${r.on ? 'bg-(--a-ink) text-(--a-bg)' : 'bg-(--a-soft)'}`}>
-                      <span aria-hidden="true">{r.on ? '✓' : '+'}</span>{line.item.name}{r.on && price !== null ? ` ${formatPaise(price)}` : ''}
+                      <span aria-hidden="true">{r.on ? '✓' : '+'}</span>{line.item.name}{r.price && ` ${r.price}`}
                     </span>
                   </button>
                 );

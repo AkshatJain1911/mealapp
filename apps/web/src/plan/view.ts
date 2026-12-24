@@ -1,12 +1,13 @@
 /**
  * What the screen shows, derived from plan state. Pure: no React, no storage. Copy goes through pt().
  */
-import { formatPaise, t } from '@/i18n';
+import { t } from '@/i18n';
 import { MONTHS_SHORT, WEEKDAYS_EN, WEEKDAYS_SHORT, pt, type PlanKey } from '@/i18n/plan';
 import { scaleLine, stepHasAmount } from '@/recipes/scale';
 import type { MyRecipe } from '@/recipes/types';
 import type { Addon } from '@/store/doc';
 import { mealOf, pickKey, skipKey } from './keys';
+import { roundCalories } from './nutrition';
 import { planSource as src } from './source';
 import type { Alternative, CookAddon, CookDay, CookExtras, DayDishes, MealSlot, PlanBase, PlanDish, PlanHousehold, PlanState, SwapSlot } from './types';
 
@@ -229,10 +230,13 @@ const matchesFor = (buy: BuyNeeds | null): Record<Filter, (a: Alternative, curre
   cheap: (a) => (buy ? needsNothing(buy, a) : a.delta_paise < 0),
 });
 
-/** Filters that would show something (the active one always stays, so it can't vanish under you). */
-export function visibleFilters(alts: readonly Alternative[], current: PlanDish, active: Filter, buy: BuyNeeds | null = null): Filter[] {
+/**
+ * Filters that would show something (the active one always stays, so it can't vanish under you). "Cheaper"
+ * only when the week is over its budget: within it, money isn't mentioned.
+ */
+export function visibleFilters(alts: readonly Alternative[], current: PlanDish, active: Filter, buy: BuyNeeds | null = null, over = false): Filter[] {
   const matches = matchesFor(buy);
-  return FILTERS.filter((f) => f === active || alts.some((a) => matches[f](a, current)));
+  return FILTERS.filter((f) => f === active || ((f !== 'cheap' || buy !== null || over) && alts.some((a) => matches[f](a, current))));
 }
 
 /** The active filter's options, then the search on top of them. */
@@ -253,15 +257,12 @@ export function buyMeta(d: PlanDish, need: { items: readonly { name: string }[] 
   return items.length ? pt('swap.meta.needs', { mins, items: items.map((i) => low(i.name.replace(/\s*\(.*\)\s*/, ''))).join(', ') }) : pt('swap.meta.have', { mins });
 }
 
-export function optionMeta(d: PlanDish): string {
+/** "25 min, light, about 320 calories". */
+export function optionMeta(d: PlanDish, kcal: number | null = null): string {
   const tag = tagOf(d);
   const mins = pt('row.mins', { mins: d.prep_mins });
-  return tag ? `${mins}, ${tag}` : mins;
-}
-
-export function formatDelta(paise: number): string {
-  if (Math.abs(paise) < 50) return pt('swap.same'); // under half a rupee would read as ₹0
-  return `${paise < 0 ? '−' : '+'}${formatPaise(Math.abs(paise))}`;
+  const meta = tag ? `${mins}, ${tag}` : mins;
+  return kcal ? pt('swap.meta.kcal', { meta, n: roundCalories(kcal) }) : meta;
 }
 
 export function swapHeader(s: PlanState, day: number, slot: SwapSlot, bought = false): { title: string; note: string; meal: string } | null {
@@ -313,14 +314,16 @@ export function cookExtras(day: CookDay, index: number, recipes: Readonly<Record
   return { addons: byMeal, recipes: own };
 }
 
-// ─── Totals ───────────────────────────────────────────────────────────────────────────────────
+// ─── Budget ───────────────────────────────────────────────────────────────────────────────────
 
-export function totals(s: PlanState, h: PlanHousehold): { total: string; under: string; over: boolean } {
+/** How the week stands against the household's budget. Over by up to a tenth is "a little". */
+export type BudgetLevel = 'ok' | 'little' | 'over';
+
+export function budgetLevel(s: PlanState, h: PlanHousehold = s.household): BudgetLevel {
+  const budget = h.budget_per_person_weekly_paise * h.members.length;
   const total = src.total(s);
-  const left = h.budget_per_person_weekly_paise * h.members.length - total;
-  return {
-    total: pt('total.about', { amount: formatPaise(total) }),
-    under: pt(left >= 0 ? 'total.under' : 'total.over', { amount: formatPaise(Math.abs(left)) }),
-    over: left < 0,
-  };
+  return total <= budget ? 'ok' : total <= budget * 1.1 ? 'little' : 'over';
 }
+
+/** The warning, or empty within the budget. No amounts: the budget was given once, at setup. */
+export const budgetText = (level: BudgetLevel): string => (level === 'ok' ? '' : pt(level === 'little' ? 'over.little' : 'over'));

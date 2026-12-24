@@ -3,7 +3,7 @@ import { MOCK_HOUSEHOLD as household, mockInitialState } from './mock-data';
 import { mockPlanSource as src } from './mock-source';
 import { initialUi, reducer, type Action, type UiState } from './reducer';
 import type { PlanState } from './types';
-import { dinnerText, filterAlternatives, mealRows, soakFor, totals, visibleFilters } from './view';
+import { budgetLevel, budgetText, dinnerText, filterAlternatives, mealRows, soakFor, visibleFilters } from './view';
 
 // The screen's logic is tested on the design's fixed week. The real planner has planner-source.test.ts.
 vi.mock('./source', async () => ({ planSource: (await import('./mock-source')).mockPlanSource }));
@@ -15,9 +15,11 @@ const run = (s: UiState, ...actions: Action[]) => actions.reduce(reducer, s);
 const ui = () => initialUi(fresh);
 
 describe('the reference week', () => {
-  it('totals ₹4,244, ₹1,156 under the ₹5,400 budget (as in the design)', () => {
+  it('totals ₹4,244 (as in the design), and speaks of money only over the budget', () => {
     expect(src.total(fresh)).toBe(424400);
-    expect(totals(fresh, household)).toEqual({ total: 'Est. ₹4,244', under: '₹1,156 under budget', over: false });
+    const at = (paise: number) => budgetLevel(fresh, { ...household, budget_per_person_weekly_paise: paise });
+    expect([at(180000), at(141500), at(130000), at(120000)]).toEqual(['ok', 'ok', 'little', 'over']);
+    expect(['ok', 'little', 'over'].map((l) => budgetText(l as 'ok'))).toEqual(['', 'A little over your weekly budget', 'Over your weekly budget']);
   });
 
   it('lists the design’s Monday sabzi alternatives, best fit first, with whole-week deltas', () => {
@@ -30,7 +32,9 @@ describe('the reference week', () => {
       ['Aloo shimla mirch', 800],
     ]);
     const cur = src.currentDish(fresh, MON, 'sabzi')!;
-    expect(visibleFilters(alts, cur, 'all')).toEqual(['all', 'quick', 'light', 'cheap']);
+    expect(visibleFilters(alts, cur, 'all')).toEqual(['all', 'quick', 'light']);
+    // "Cheaper" only when the week is over its budget.
+    expect(visibleFilters(alts, cur, 'all', null, true)).toEqual(['all', 'quick', 'light', 'cheap']);
   });
 });
 

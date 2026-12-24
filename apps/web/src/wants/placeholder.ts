@@ -26,6 +26,10 @@ const NEW_INGREDIENTS = [
   // Also what a household's own recipe with mushrooms buys (recipes/match.ts).
   veg('mushroom', 'Mushrooms', 'मशरूम', 200, 5500, { veg_density: 'regular', yield_factor: 0.95, volatile: false, protein_g_per_100: 3 }),
 ];
+/** Calories for the ingredients above and the fixtures', as in packages/data/src/calories.ts (IFCT 2017, or a label value). */
+export const WANT_CALORIES: Readonly<Record<string, number>> = {
+  'mustard-paste': 200, 'kuttu-atta': 340, 'samak-rice': 345, 'mushroom': 27, 'guava': 50, 'orange': 37, 'mooli': 33, 'til-gajak': 500, 'lobia': 320,
+};
 /** With the fixtures' (guava, mooli…), which the design week's dishes need. */
 export const WANT_INGREDIENTS: readonly Ingredient[] = [...PLACEHOLDER_INGREDIENTS, ...NEW_INGREDIENTS.map((x) => x.ingredient)];
 export const WANT_PRICES: readonly PriceSeed[] = [...PLACEHOLDER_PRICES, ...NEW_INGREDIENTS.map((x) => x.price)];

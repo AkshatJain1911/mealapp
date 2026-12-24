@@ -22,16 +22,19 @@ export function addDaysIso(iso: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Monday = 0 … Sunday = 6. */
+export const weekdayOfIso = (iso: string): number => (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
+
 export function momentOf(date: Date): Moment {
   const ist = new Date(date.getTime() + IST_OFFSET_MIN * 60_000);
   const iso = ist.toISOString().slice(0, 10);
-  const weekday = (ist.getUTCDay() + 6) % 7;
+  const weekday = weekdayOfIso(iso);
   return { iso, weekday, minutes: ist.getUTCHours() * 60 + ist.getUTCMinutes(), monday: addDaysIso(iso, -weekday) };
 }
 
 // ─── Development override ────────────────────────────────────────────────────────────────────
-// Development builds only: a weekday of the current week and a time. The week itself never changes,
-// so testing can't roll the saved week over and lose it. In production this is all dead code.
+// Development builds only: a day and a time. The dev panel offers the days of the household's own week, so
+// testing can't roll the saved week over and lose it. In production this is all dead code.
 
 export const DEV_CLOCK_KEY = 'mealapp.dev.clock';
 export const DEV = process.env.NODE_ENV === 'development';
@@ -39,6 +42,8 @@ export const DEV = process.env.NODE_ENV === 'development';
 export interface DevClock {
   weekday: number;
   minutes: number;
+  /** The exact date, for a week that doesn't start on a Monday. Absent: that weekday of the current calendar week. */
+  iso?: string;
 }
 
 function readDev(): DevClock | null {
@@ -46,7 +51,8 @@ function readDev(): DevClock | null {
   try {
     const raw = JSON.parse(window.localStorage.getItem(DEV_CLOCK_KEY) ?? 'null') as Partial<DevClock> | null;
     if (!raw || !Number.isInteger(raw.weekday) || !Number.isInteger(raw.minutes)) return null;
-    return { weekday: Math.min(6, Math.max(0, raw.weekday!)), minutes: Math.min(1439, Math.max(0, raw.minutes!)) };
+    const iso = typeof raw.iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.iso) && !Number.isNaN(Date.parse(raw.iso)) ? { iso: raw.iso } : {};
+    return { weekday: Math.min(6, Math.max(0, raw.weekday!)), minutes: Math.min(1439, Math.max(0, raw.minutes!)), ...iso };
   } catch {
     return null;
   }
@@ -75,7 +81,9 @@ export function currentMoment(at: Date = new Date()): Moment {
   const real = momentOf(at);
   const dev = typeof window === 'undefined' ? null : readDev();
   if (!dev) return real;
-  return { iso: addDaysIso(real.monday, dev.weekday), weekday: dev.weekday, minutes: dev.minutes, monday: real.monday };
+  const iso = dev.iso ?? addDaysIso(real.monday, dev.weekday);
+  const weekday = weekdayOfIso(iso);
+  return { iso, weekday, minutes: dev.minutes, monday: addDaysIso(iso, -weekday) };
 }
 
 // ─── For useSyncExternalStore: a snapshot that changes once a minute ─────────────────────────────

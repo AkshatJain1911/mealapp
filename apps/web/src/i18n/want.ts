@@ -30,8 +30,6 @@ const en = {
   'veg.note': 'Your plan is veg. This adds {food} only to the meal you pick. Everything else stays veg.',
   'dish.meta': '{mins} min, with {side}',
   'dish.meta_plain': '{mins} min',
-  'dish.cost': 'About {amount} extra to buy',
-  'dish.cost_none': 'Nothing extra to buy', // new
   'dish.none': 'Every meal this week has passed. Try again next week.', // new
   'when.title': 'When do you want {dish}?',
   'when.close': 'Close',
@@ -59,9 +57,6 @@ const en = {
   'choice.title': 'Needs your choice', // new
   'choice.text': 'We have nothing to swap in for {what}. Pick something else on Your week.', // new
   'choice.go': 'Choose', // new
-  'bar.none': 'No extra cost',
-  'bar.more': '{amount} more',
-  'bar.on': 'on groceries',
   'apply.one': 'Change 1 meal',
   'apply.other': 'Change {n} meals',
   'apply.none': 'Nothing to change', // new

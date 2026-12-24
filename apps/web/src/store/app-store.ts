@@ -20,6 +20,7 @@
 import { currentMoment } from '@/clock/clock';
 import { withBaseline } from '@/groceries/week-need';
 import { currentHousehold } from '@/plan/household';
+import { weekStart } from '@/plan/week';
 import { planSource } from '@/plan/source';
 // Registers standing.apply: repeats and ways of eating "from now on" go onto each new week.
 import '@/wants/apply';
@@ -32,7 +33,8 @@ export interface UndoToken {
 
 export interface StoreDeps {
   storage: () => Storage | null;
-  weekOf: () => string;
+  /** The start of the week today is in, given the saved week's start (null: nothing saved). */
+  weekOf: (saved: string | null) => string;
   freshFor: FreshFor;
   /** Keeps derived state in step (the grocery baseline). Identity by default. */
   normalise?: (doc: AppDoc) => AppDoc;
@@ -68,9 +70,9 @@ export function createAppStore(deps: StoreDeps): AppStore {
     }
   }
 
-  function load(weekOf: string): AppDoc {
+  function load(): AppDoc {
     const s = deps.storage();
-    if (!s) return doc && doc.week.week_of === weekOf ? doc : emptyDoc(weekOf);
+    if (!s) return emptyDoc(deps.weekOf(null));
     let saved: string | null = null;
     try {
       saved = s.getItem(DOC_KEY);
@@ -85,6 +87,7 @@ export function createAppStore(deps: StoreDeps): AppStore {
       backup = null;
     }
     const source = backup ?? saved;
+    const weekOf = deps.weekOf(weekOfSaved(source));
     const parsed = parseDoc(source, weekOf, deps.freshFor);
     const v = versionOf(source);
     const isOld = v !== DOC_VERSION && typeof v === 'number';
@@ -169,11 +172,13 @@ export function createAppStore(deps: StoreDeps): AppStore {
   }
 
   function getDoc(): AppDoc {
-    const weekOf = deps.weekOf();
     if (!doc) {
-      doc = load(weekOf);
+      doc = load();
       if (!json) json = JSON.stringify(doc);
-    } else if (doc.week.week_of !== weekOf) {
+      return doc;
+    }
+    const weekOf = deps.weekOf(doc.week.week_of);
+    if (doc.week.week_of !== weekOf) {
       // The week turned while the app was open.
       write(norm(rollover(doc, weekOf, deps.freshFor, doc.week.week_of, doc.week.plan !== null)));
       rev++;
@@ -205,6 +210,9 @@ export function createAppStore(deps: StoreDeps): AppStore {
       listeners.add(cb);
       const onStorage = (e: StorageEvent) => {
         if (e.key !== DOC_KEY && e.key !== null) return;
+        // A tab still running a version that doesn't know a week can be planned ahead (at the weekend) moves
+        // it back and drops its plan. Taking that in would plan it again, which that tab would drop again, without end.
+        if (doc?.week.plan && e.key === DOC_KEY && dropsPlan(e.newValue, doc.week.week_of)) return;
         doc = null;
         json = '';
         rev++;
@@ -248,6 +256,22 @@ function versionOf(json: string | null): unknown {
   }
 }
 
+/** Whether a saved document is for an earlier week than this one and has no plan. */
+function dropsPlan(json: string | null, weekOf: string): boolean {
+  const start = weekOfSaved(json);
+  return start !== null && start < weekOf && !(JSON.parse(json!) as { week: { plan?: unknown } }).week.plan;
+}
+
+/** The start of the saved week, or null when nothing readable says. */
+function weekOfSaved(json: string | null): string | null {
+  try {
+    const raw = json === null ? null : (JSON.parse(json) as { week?: { week_of?: unknown } } | null);
+    return typeof raw?.week?.week_of === 'string' ? raw.week.week_of : null;
+  } catch {
+    return null;
+  }
+}
+
 function browserStorage(): Storage | null {
   try {
     const s = window.localStorage;
@@ -262,7 +286,7 @@ function browserStorage(): Storage | null {
 
 export const appStore: AppStore = createAppStore({
   storage: browserStorage,
-  weekOf: () => currentMoment().monday,
+  weekOf: (saved) => weekStart(saved, currentMoment().iso),
   freshFor: Object.assign((weekOf: string, never?: Record<string, true>) => planSource.makePlan(currentHousehold(), weekOf, never), { household: currentHousehold }),
   normalise: withBaseline,
 });

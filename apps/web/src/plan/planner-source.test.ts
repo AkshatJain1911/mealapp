@@ -3,9 +3,9 @@ import { dishes } from '@mealapp/data';
 import { describe, expect, it } from 'vitest';
 import { LEFTOVERS_ID, catalogue as cat, plannerSource as src } from './planner-source';
 import type { PlanState, SwapSlot } from './types';
-import { dayMeta, lunchModel, lunchText, mealRows, soakFor, subtitle, swapHeader, totals } from './view';
+import { budgetLevel, dayMeta, lunchModel, lunchText, mealRows, soakFor, subtitle, swapHeader } from './view';
 import { DISH_VISUALS } from './visuals';
-import { dayIndex, istToday, weekIsOver, weekToPlan } from './week';
+import { dayName, dayOfWeekday, dayShort, placeIn, weekStart, weekToPlan, weekdayAt } from './week';
 
 const WEEK = '2026-12-28';
 const SLOTS: readonly SwapSlot[] = ['breakfast', 'dal', 'sabzi', 'snack', 'dinner'];
@@ -109,8 +109,8 @@ describe('the answers change the plan', () => {
     const five = src.makePlan(home({ members: ['large', 'large', 'large', 'medium', 'small'] }), WEEK);
     expect(src.total(five)).toBeGreaterThan(src.total(one) * 1.5);
     expect(subtitle(one, one.household)).toBe('28 Dec to 3 Jan, 1 person, veg');
-    const left = 5 * 175000 - src.total(five);
-    expect(totals(five, five.household).under).toContain(Math.round(left / 100).toLocaleString('en-IN'));
+    expect(budgetLevel(five)).toBe('ok');
+    expect(budgetLevel(five, { ...five.household, budget_per_person_weekly_paise: Math.floor(src.total(five) / 5.2) })).toBe('little');
   });
 
   it('a different week is a different plan; the same week is the same one', () => {
@@ -176,14 +176,24 @@ describe('details', () => {
     expect(src.isUsable(bad)).toBe(false);
   });
 
-  it('weeks run Monday to Sunday in India', () => {
-    expect(istToday(Date.parse('2026-12-27T19:00:00Z'))).toBe('2026-12-28');
-    expect(weekToPlan('2026-12-28')).toBe('2026-12-28');
-    expect(weekToPlan('2026-12-29')).toBe('2027-01-04');
-    expect(weekIsOver(WEEK, '2027-01-03')).toBe(false);
-    expect(weekIsOver(WEEK, '2027-01-04')).toBe(true);
-    expect(dayIndex(WEEK, '2026-12-23')).toBe(0);
-    expect(dayIndex(WEEK, '2026-12-31')).toBe(3);
+  it('runs weeks Monday to Sunday, and plans the next one from the weekend on', () => {
+    const THU = '2026-12-31';
+    expect(weekStart(null, THU)).toBe('2026-12-28'); // nothing saved: this calendar week
+    expect(weekStart('nonsense', THU)).toBe('2026-12-28');
+    expect(weekStart('2026-12-28', '2027-01-03')).toBe('2026-12-28');
+    expect(weekStart('2026-12-28', '2027-01-04')).toBe('2027-01-04');
+    expect(weekStart('2026-12-28', '2027-01-25')).toBe('2027-01-25');
+    expect(weekStart('2027-01-04', '2027-01-02')).toBe('2027-01-04'); // planned on Saturday for the coming week
+    expect(weekStart(THU, THU)).toBe('2026-12-28');
+    expect(weekToPlan({ iso: THU, minutes: 1400 })).toBe('2026-12-28');
+    expect(weekToPlan({ iso: '2027-01-01', minutes: 1000 })).toBe('2026-12-28');
+    expect(weekToPlan({ iso: '2027-01-01', minutes: 1350 })).toBe('2027-01-04'); // Friday's dinner has passed
+    expect(weekToPlan({ iso: '2027-01-02', minutes: 0 })).toBe('2027-01-04');
+    expect(placeIn(WEEK, { iso: '2026-12-26', minutes: 900 })).toEqual({ day: 0, minutes: 0, ahead: 2 });
+    expect(placeIn(WEEK, { iso: THU, minutes: 900 })).toEqual({ day: 3, minutes: 900, ahead: 0 });
+    expect([0, 1, 2, 3, 4, 5, 6].map((d) => dayShort(THU, d))).toEqual(['Thu', 'Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed']);
+    expect(dayName(THU, 3)).toBe('Sunday');
+    for (let w = 0; w < 7; w++) expect(weekdayAt(THU, dayOfWeekday(THU, w))).toBe(w);
   });
 });
 

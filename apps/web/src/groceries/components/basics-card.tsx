@@ -1,4 +1,3 @@
-import { formatPaise } from '@/i18n';
 import { gt } from '@/i18n/groceries';
 import type { GroceryItem } from '../types';
 import { Aisle } from './aisle';
@@ -7,8 +6,8 @@ import { Aisle } from './aisle';
 export function BasicsCard({ basics, on, priceOf, onToggle }: {
   basics: readonly GroceryItem[];
   on: (id: string) => boolean;
-  /** At the selected app, paise; null when not known. */
-  priceOf: (id: string) => number | null;
+  /** Its live price, when there is one. */
+  priceOf: (id: string) => string;
   onToggle: (id: string) => void;
 }) {
   if (!basics.length) return null;
@@ -27,7 +26,7 @@ export function BasicsCard({ basics, on, priceOf, onToggle }: {
                 </svg>
               </span>
               <span className={`gr-t text-[17px] font-medium tracking-[-0.5px] ${ticked ? 'text-ink' : 'text-ink/60'}`}>{b.name}</span>
-              {ticked && price !== null ? <span className="text-[11.5px] font-semibold text-ink/85 tabular-nums">{formatPaise(price)}</span> : null}
+              {price && <span className="text-[11.5px] font-semibold text-ink/85 tabular-nums">{price}</span>}
             </button>
           );
         })}

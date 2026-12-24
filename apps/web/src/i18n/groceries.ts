@@ -1,6 +1,6 @@
 /**
- * Grocery screen strings. English copy is from design/groceries-reference.html, word for word; the
- * states the design doesn't draw (loading, an app failing, one app) are new and marked below.
+ * Grocery screen strings, from design/groceries-reference.html. Amounts are only ever an app's live
+ * prices (founder decision, Dec 2026); savings are not shown.
  * TODO(i18n): Hinglish launch copy. The share list itself is always Hindi (item names come from data).
  */
 const en = {
@@ -9,10 +9,9 @@ const en = {
   'back.home': 'Back to home',
   'later': 'I’ll order later',
   'share_all': 'Send this list on WhatsApp',
-  'sample': 'Sample prices', // not in the design: mock prices are labelled while in use
   'stores.label': 'Choose an app',
   'untick': 'Tap what you have at home to strike it out',
-  'eta': '{store} in {mins} min',
+  'eta': 'At your door in {mins} min',
 
   // By dish: not in the design.
   'view.label': 'Show groceries',
@@ -51,9 +50,7 @@ const en = {
   'row.have': 'Already have it',
   'row.not_on': 'Not on {store}',
   'row.times': '{n} x {pack}',
-  'row.missing': 'Missing',
-  'row.none': 'None',
-  'row.compare': 'Details for {item}',
+  'row.open': 'More about {item}',
   'row.for': 'For {uses}.',
   'row.less': 'One less',
   'row.more': 'One more',
@@ -64,52 +61,59 @@ const en = {
   'item.one': '{n} item',
   'item.other': '{n} items',
 
-  'head.cheapest': '{store} is cheapest',
-  'head.has_all': '{store} has it all',
-  'head.has_more': '{store} has more of your list', // new: every app is missing something
-  'head.cheaper': '{store} is {amount} cheaper',
+  'head.ready': 'Your groceries are ready',
   'head.empty': 'Nothing to buy',
   'head.all_bought': 'You have everything', // new: opened from home after everything was bought
   'head.checking': 'Checking prices', // new
   'head.checking_one': 'Checking {store}', // new
   'head.failed_all': 'Couldn’t check prices', // new
   'head.failed_one': 'Couldn’t check {store}', // new
-  'head.solo': 'Your list on {store}', // new: one app configured
-  'head.only': 'Only {store} could be checked', // new
-  'sub.only_full': 'It’s also the only one with everything on your list.',
-  'sub.only_full_bait': 'It’s the only one with everything on your list.',
-  'sub.most': 'It has more of your list than the others.', // new
-  'sub.tie': 'It ties with {store}. Fees included.',
-  'sub.save': 'You save {amount} compared with {store}. Same list, fees included.',
-  'sub.save_bait': 'You save {amount} compared with {store}. {bait} only looks lower because it has no {items}.',
+  'sub.week.one': 'Everything for the week, for 1 person.',
+  'sub.week.other': 'Everything for the week, for {n} people.',
+  'sub.rest': 'What’s left to buy for this week.', // after the main order
   'sub.lacks': '{store} doesn’t have {items}.',
-  'sub.same_list': 'Same list, fees included.',
-  'sub.empty': 'Tick anything you need and the prices will come back.',
+  'sub.empty': 'Tick anything you need.',
   'sub.all_bought': 'Nothing left to buy this week. Tick anything that ran out.',
   'sub.checking': 'Comparing {stores} for your list.', // new
   'sub.checking_solo': 'Looking up your list on {store}.', // new
   'sub.checking_one': 'This takes a few seconds.', // new
   'sub.failed_all': 'Your list is still here. Send it on WhatsApp, or try again.', // new
   'sub.failed_one': 'Tap its card to try again, or pick another app.', // new
-  'sub.fees': 'Fees included.', // new
   'sub.only_failed': 'Couldn’t check {stores}. Tap a card to try again.', // new
 
-  'tag.cheapest': 'Cheapest',
+  'tag.connect': 'Not connected',
+  'tag.address': 'Pick an address',
+  'tag.best': 'Best price',
+  'tag.all': 'All items',
   'tag.missing': '{n} missing',
-  'tag.same': 'Same price',
-  'tag.more': '{amount} more',
   'tag.mins': '{mins} min',
   'tag.checking': 'Checking…', // new
   'tag.failed': 'Couldn’t check', // new
   'card.retry': '{store}: couldn’t check prices. Tap to try again.', // new
 
-  'better': 'Save {amount} on {store}',
-  'under': '{amount} under budget',
-  'over': '{amount} over budget',
-  'share_of_week': '{amount} is for this week', // new: the rest is staples that last the month
-  'calm.checking': 'Checking prices…', // new
+  // The only word about money: shown when the week goes over, and nothing otherwise.
+  'over': 'Over your weekly budget',
+  'over.little': 'A little over your weekly budget',
   'order': 'Order on {store}',
   'retry': 'Try again', // new
+  'connect': 'Connect {store}',
+  'connect.note': 'You sign in on Swiggy’s own page. We never see your number or OTP.',
+  'sub.connect': 'Connect it to see today’s prices and fill your cart in one tap.',
+  'sub.address': 'Pick a delivery address to see today’s prices.',
+  'address.pick': 'Pick a delivery address',
+  'address.title': 'Where should it be delivered?',
+  'address.note': 'Your addresses saved in Swiggy. Prices and stock depend on it.',
+  'address.none': 'You have no saved address in Swiggy yet. Add one in the Instamart app, then come back.',
+  'address.failed': 'Couldn’t get your addresses. Try again in a bit.',
+  'address.change': 'Change address',
+  'address.sign_out': 'Disconnect Instamart',
+  'total': 'Total',
+  'total.note': 'Before delivery and other charges',
+  'powered': 'Powered by Instamart',
+  'toast.connected': 'Instamart is connected',
+  'toast.connect_failed': 'Couldn’t connect Instamart. Try again.',
+  'toast.connect_here': 'Instamart can only be connected at localhost:3000 on this computer for now.',
+  'toast.opened': 'Your Instamart cart is filled. Pay there to place the order.',
 
   'share.veg': 'Your sabziwala list',
   'share.all': 'Send the whole list',
@@ -120,7 +124,7 @@ const en = {
   'cart.see': 'See what’s in your cart', // new
   'cart.empty': 'Nothing in it yet.', // new
   'cart.basics': 'Oil, salt and masalas', // new
-  'cart.show': 'See {items}', // new
+  'cart.show': 'See what’s in it', // new
   'cart.hide': 'Back to the cart', // new
   'cart.filling': 'Filling your {store} cart',
   'cart.ready': 'Your {store} cart is ready',
@@ -130,19 +134,22 @@ const en = {
   'cart.some_in': 'Everything they have is in.',
   'cart.check': '{lead} Check it over and pay in {store}.',
   'cart.failed_body': 'Nothing was ordered. Try again in a bit.', // new
+  'cart.other_address': 'Your {store} cart has things for another address. Empty it in {store}, or pick that address here, and try again.',
+  'cart.sending': 'Adding {items}. This takes a few seconds.',
+  'cart.kept': 'Already in your cart',
+  'cart.to_pay': 'To pay',
+  'cart.fewer': 'Fewer than you need',
   'cart.cancel': 'Cancel',
   'cart.pay': 'Open {store} to pay',
   'cart.close': 'Close',
   'cart.nothing': 'Nothing is ordered until you pay there.',
-  'cart.fees': 'Fees included',
-  'cart.free': '{fee}, free delivery',
-  'cart.with_delivery': '{fee} with delivery',
+  'cart.added': 'Added',
   'cart.arrives': 'Arrives in',
   'cart.mins': 'about {mins} min',
   'cart.not_on': 'Not on {store}',
   'cart.ran_out': 'Ran out just now', // new
 
-  'toast.demo_pay': 'This is a demo. Nothing was ordered. The real app opens your {store} cart, and you pay there.', // shown on home, under "Did your order go through?"; the design said "In the real app, this opens your … cart."
+  'toast.demo_pay': 'This is a demo. Nothing was ordered.', // sample stores only
   'toast.retry': 'Checking {store} again',
 
   'uses.every_meal': 'almost every meal',
@@ -157,7 +164,6 @@ const en = {
   'note.left': 'About {amount} left for next week.',
   'note.season': 'In season.',
   'note.keeps': 'Keeps for weeks.',
-  'note.volatile': 'Price changes week to week.', // CLAUDE.md: volatile produce is caveated
 } as const;
 
 export type GroceryKey = keyof typeof en;

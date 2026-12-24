@@ -21,6 +21,20 @@ export function passedSlots(minutes: number): Set<MealSlot> {
   return out;
 }
 
+/** The meals of a whole week that `days` leaves out. */
+const leftOut = (whole: PlanState, days: readonly Day[]): NonNullable<PlanState['gone']> =>
+  Object.fromEntries(whole.week.days.flatMap((d, i) => {
+    const meals = Object.fromEntries(Object.entries(d.meals).filter(([slot]) => !days[i]!.meals[slot as MealSlot]));
+    return Object.keys(meals).length ? [[i, meals]] : [];
+  }));
+
+/** For a plan saved before `gone` was kept. `whole`: the same week, planned in full. */
+export const withGone = (p: PlanState, whole: PlanState): PlanState => ({ ...p, gone: leftOut(whole, p.week.days) });
+
+/** Monday to Sunday with the meals that had passed put back in: to look at only. */
+export const wholeWeek = (p: PlanState): PlanState =>
+  p.gone ? { ...p, week: { ...p.week, days: p.week.days.map((d, i) => ({ ...d, meals: { ...p.gone![i], ...d.meals } })) } } : p;
+
 export function planFromToday(fresh: PlanState, today: number, minutes: number, tonight?: { dish_id: string } | null): PlanState {
   const passed = passedSlots(minutes);
   const days: Day[] = fresh.week.days.map((d, i) => {
@@ -33,7 +47,7 @@ export function planFromToday(fresh: PlanState, today: number, minutes: number, 
     if (tonight) meals.dinner = planSource.serve('dinner', tonight.dish_id);
     return { ...d, meals };
   });
-  return { ...fresh, week: { ...fresh.week, days }, picks: tonight ? { [pickKey(today, 'dinner')]: true as const } : {}, skipped: {} };
+  return { ...fresh, week: { ...fresh.week, days }, picks: tonight ? { [pickKey(today, 'dinner')]: true as const } : {}, skipped: {}, gone: leftOut(fresh, days) };
 }
 
 /** A day with nothing planned (before a plan that started mid-week). */
@@ -64,5 +78,5 @@ export function replanFromNow(old: PlanState, fresh: PlanState, today: number, m
   });
   const keep = <T,>(o: Readonly<Record<string, T>>) =>
     Object.fromEntries(Object.entries(o).filter(([k]) => { const [i, s] = k.split(':'); return stays(Number(i), mealOf(s as SwapSlot)); }));
-  return { ...fresh, week: { ...fresh.week, days }, picks: keep(old.picks as Record<string, true>), skipped: keep(old.skipped as Record<string, true>) };
+  return { ...fresh, week: { ...fresh.week, days }, picks: keep(old.picks as Record<string, true>), skipped: keep(old.skipped as Record<string, true>), gone: leftOut(fresh, days) };
 }

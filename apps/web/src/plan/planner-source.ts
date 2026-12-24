@@ -8,7 +8,7 @@
 import {
   SLOT_ORDER, accompanimentsFor, addDays, buildCatalogue, cookingFor, cuisineFit, groceryList, isCarriedForward, isProteinDish, mealBaseId,
   mealDishIds, nonvegSittingsPerWeek, planWeek, prepNotes, seasonFit, seasonOf, themeMatches, validateDay, weekdayOf,
-  type Catalogue, type CuisineFit, type Day, type Household, type Meal, type Quantities,
+  type Catalogue, type CuisineFit, type Day, type Household, type Meal, type Quantities, type Weekday,
 } from '@mealapp/core';
 import { accompaniments, bases, dishProteinPerServing, dishes, indexIngredients, ingredients, isPulseCourse, priceSeeds, type Dish } from '@mealapp/data';
 import { mealOf, pickKey, skipKey } from './keys';
@@ -40,7 +40,7 @@ const LEFTOVERS: PlanDish = {
 // ─── Core → screen ────────────────────────────────────────────────────────────────────────────
 
 const hasIngredient = (d: Dish, id: string) => d.ingredients.some((x) => x.ingredient_id === id);
-const isPaneer = (d: Dish) => hasIngredient(d, 'paneer');
+export const isPaneer = (d: Dish) => hasIngredient(d, 'paneer');
 
 /** "Aloo Paratha (2) with Dahi" → "Aloo paratha": portions go, and dahi is shown as the side. */
 export function displayName(name: string): string {
@@ -60,7 +60,7 @@ const highProtein = (d: Dish) => isProteinDish(d, CAT) ||
   (dishProteinPerServing(d, INGREDIENTS) >= 10 &&
     d.ingredients.some((x) => x.qty_per_serving >= 25 && CAT.ingredients.get(x.ingredient_id)?.food_group === 'pulse'));
 
-function toPlanDish(d: Dish, date?: string): PlanDish {
+export function toPlanDish(d: Dish, date?: string): PlanDish {
   // A no-onion-or-garlic version looks like its dish; a picked dish keeps its own drawing and name.
   const og = d.id.endsWith(NO_OG_SUFFIX);
   const of = og ? d.id.slice(0, -NO_OG_SUFFIX.length) : d.id;
@@ -74,7 +74,7 @@ function toPlanDish(d: Dish, date?: string): PlanDish {
   };
 }
 
-function toPlanBase(id: string | undefined): PlanBase | null {
+export function toPlanBase(id: string | undefined): PlanBase | null {
   const b = id === undefined ? undefined : CAT.bases.get(id);
   if (!b) return null;
   const [name, color, fleck] = BASE_VISUALS[b.id] ?? [b.name.toLowerCase(), '#E9CF9F', '#B58A52'];
@@ -86,7 +86,7 @@ const SIDE_NAME: Readonly<Record<string, string>> = {
 };
 const DAHI: Side = { id: 'dahi', name: 'dahi', name_hi: 'दही' };
 
-function sidesOf(meal: Meal): Side[] {
+export function sidesOf(meal: Meal): Side[] {
   const out = accompanimentsFor(meal, CAT).map((id): Side =>
     id === 'dahi' ? DAHI : { id, name: SIDE_NAME[id] ?? id, name_hi: CAT.accompaniments.get(id)!.name_hi });
   // Parathas and thepla carry their dahi in the recipe.
@@ -99,7 +99,7 @@ export function joinNames(xs: readonly string[]): string {
 }
 
 /** A one-dish meal as a row: its minutes include the base, and the base and sides are "with …". */
-function mealDish(meal: Meal | undefined, date: string): PlanDish | null {
+export function mealDish(meal: Meal | undefined, date: string): PlanDish | null {
   if (!meal || meal.shape === 'thali') return null;
   if (meal.shape === 'leftovers') return LEFTOVERS;
   const d = toPlanDish(CAT.dishes.get(meal.dish_id)!, date);
@@ -190,7 +190,7 @@ const total = (state: PlanState): number =>
 
 // ─── Changing a dish ──────────────────────────────────────────────────────────────────────────
 
-const servings = (days: readonly Day[], is: (d: Dish) => boolean): number =>
+export const servings = (days: readonly Day[], is: (d: Dish) => boolean): number =>
   days.flatMap((d) => Object.values(d.meals)).filter((m) => m && mealDishIds(m).some((id) => is(CAT.dishes.get(id)!))).length;
 const isNonveg = (d: Dish) => d.type === 'nonveg';
 
@@ -200,7 +200,7 @@ function carriesTheme(day: Day): boolean {
 }
 
 /** Every way to serve one dish as a whole meal, the preferred base first. */
-function oneDishMeals(slot: MealSlot, d: Dish, preferred: string | undefined): Meal[] {
+export function oneDishMeals(slot: MealSlot, d: Dish, preferred: string | undefined): Meal[] {
   if (d.texture === 'standalone') return [{ shape: 'standalone', slot, dish_id: d.id }];
   return [...bases]
     .filter((b) => d.bases.includes(b.kind))
@@ -240,7 +240,7 @@ function fit(state: PlanState, day: number, slot: SwapSlot, id: string): Day | n
 }
 
 /** Whether a dish is the right sort of thing for the slot. fit() then checks it against the day's rules. */
-function rightKind(day: Day, slot: SwapSlot, cur: PlanDish, d: Dish): boolean {
+export function rightKind(day: Day, slot: SwapSlot, cur: PlanDish, d: Dish): boolean {
   if (d.occasion && day.theme !== 'special') return false;
   if (slot !== 'dal' && slot !== 'sabzi') return d.meal_slots.includes(slot);
   const main = dishesOnDay(day).main;
@@ -250,7 +250,7 @@ function rightKind(day: Day, slot: SwapSlot, cur: PlanDish, d: Dish): boolean {
   return (CAT.dishes.get(cur.id)?.course === 'sabzi') === (d.course === 'sabzi');
 }
 
-interface Option extends Alternative {
+export interface Option extends Alternative {
   day: Day;
   themed: boolean;
   season: number;
@@ -258,15 +258,17 @@ interface Option extends Alternative {
   cuisine: CuisineFit;
 }
 
-function options(state: PlanState, day: number, slot: SwapSlot, opts: { repeats?: boolean } = {}): Option[] {
+/** `costs: false`: skip re-costing the week for each dish (slow on a phone) where the difference isn't shown. */
+export function options(state: PlanState, day: number, slot: SwapSlot, opts: { repeats?: boolean; costs?: boolean } = {}): Option[] {
   const now = state.week.days[day]!;
   const cur = dishesOnDay(now)[slot];
   if (!cur) return [];
   const days = state.week.days;
   const taken = new Set(opts.repeats ? [] : days.flatMap((d) => Object.values(d.meals).flatMap((m) => (m ? mealDishIds(m) : []))));
   const hasLeftovers = days.some((d) => Object.values(d.meals).some((m) => m?.shape === 'leftovers'));
-  const others = days.flatMap((d, i) => (i === day ? [] : [cookingOn(state, i, d)]));
-  const cost = (d: Day) => groceryList([...others, cookingOn(state, day, d)], CAT).total_paise;
+  const costs = opts.costs !== false;
+  const others = costs ? days.flatMap((d, i) => (i === day ? [] : [cookingOn(state, i, d)])) : [];
+  const cost = (d: Day) => !costs ? 0 : groceryList([...others, cookingOn(state, day, d)], CAT).total_paise;
   const before = cost(now);
   const paneerElsewhere = servings(days.filter((_, i) => i !== day), isPaneer);
 
@@ -288,14 +290,17 @@ function options(state: PlanState, day: number, slot: SwapSlot, opts: { repeats?
       cuisine: d ? cuisineFit(d, state.household) : 0,
     });
   }
-  // Best fit: keeps the day's theme, then the cuisines they chose, then in season, then the catalogue's order.
-  return out.sort((a, b) => Number(b.themed) - Number(a.themed) || b.cuisine - a.cuisine || b.season - a.season || (ORDER.get(a.dish.id) ?? 999) - (ORDER.get(b.dish.id) ?? 999));
+  return out.sort(byFit);
 }
+
+/** Best fit: keeps the day's theme, then the cuisines they chose, then in season, then the catalogue's order. */
+export const byFit = (a: Pick<Option, 'themed' | 'cuisine' | 'season' | 'dish'>, b: Pick<Option, 'themed' | 'cuisine' | 'season' | 'dish'>): number =>
+  Number(b.themed) - Number(a.themed) || b.cuisine - a.cuisine || b.season - a.season || (ORDER.get(a.dish.id) ?? 999) - (ORDER.get(b.dish.id) ?? 999);
 
 const getAlternatives = (state: PlanState, day: number, slot: SwapSlot): Alternative[] =>
   options(state, day, slot).map(({ dish, delta_paise }) => ({ dish, delta_paise }));
 
-const withDay = (state: PlanState, day: number, next: Day): PlanState =>
+export const withDay = (state: PlanState, day: number, next: Day): PlanState =>
   ({ ...state, week: { ...state.week, days: state.week.days.map((d, i) => (i === day ? next : d)) } });
 
 function applySwap(state: PlanState, day: number, slot: SwapSlot, dishId: string): ChangeResult {
@@ -399,9 +404,9 @@ function shuffleDay(state: PlanState, day: number): ChangeResult {
 /** Different weeks get different plans, and the same answers in the same week get the same one. */
 const seedFor = (weekOf: string): number => Math.round(Date.parse(`${weekOf}T00:00:00Z`) / (7 * 86_400_000));
 
-function makePlan(household: Household, weekOf: string, never: PlanState['never'] = {}): PlanState {
+function makePlan(household: Household, weekOf: string, never: PlanState['never'] = {}, away: readonly Weekday[] = []): PlanState {
   const h: Household = never[LEFTOVERS_ID] ? { ...household, leftovers_day: null } : household;
-  const opts = { week_of: weekOf, seed: seedFor(weekOf) };
+  const opts = { week_of: weekOf, seed: seedFor(weekOf), away_days: away };
   let week;
   try {
     week = planWeek(h, catalogueOf(dishes.filter((d) => !never[d.id])), opts).week;
@@ -417,7 +422,7 @@ const isSoaked = (id: string) => id === 'sabudana' || CAT.ingredients.get(id)!.f
 
 function soakTonight(state: PlanState, day: number): ReturnType<PlanSource['soakTonight']> {
   const days = state.week.days.map((d, i) => cooked(state, i, d));
-  const notes = prepNotes({ ...state.week, days }, CAT).filter((n) => n.evening_of === state.week.days[day]!.date);
+  const notes = prepNotes({ ...state.week, days }, CAT).filter((n) => n.evening_of === addDays(state.week.week_of, day));
   const what = notes.flatMap((n) => CAT.dishes.get(n.dish_id)!.ingredients
     .filter((x) => isSoaked(x.ingredient_id))
     .map((x) => CAT.ingredients.get(x.ingredient_id)!.name.replace(/\s*\([^)]*\)/g, '').toLowerCase()));

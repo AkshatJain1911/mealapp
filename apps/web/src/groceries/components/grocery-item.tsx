@@ -7,7 +7,7 @@ import { GroceryIcon } from './grocery-icon';
 
 /**
  * One thing on the shelf. Tapping its photo strikes it out (the household has it), and tapping again
- * brings it back. Tapping the price opens it in the bar below: what needs it, and how much to buy.
+ * brings it back. Tapping what's under it opens it in the bar below: what needs it, and how much to buy.
  */
 export function GroceryItemTile({ row, open, n, onToggle, onMore }: {
   row: RowModel;
@@ -37,10 +37,10 @@ export function GroceryItemTile({ row, open, n, onToggle, onMore }: {
           <span aria-hidden="true" className={`word-strike ${on ? '' : 'word-strike-on'}`} />
         </span>
       </button>
-      <button type="button" onClick={onMore} aria-expanded={open} aria-label={gt('row.compare', { item: low(item.name) })} className="block min-h-[44px] w-full border-0 bg-transparent px-0 pt-[2px] pb-2 text-[11.5px] leading-[1.35] text-(--a-ink) tabular-nums">
+      <button type="button" onClick={onMore} aria-expanded={open} aria-label={gt('row.open', { item: low(item.name) })} className="block min-h-[44px] w-full border-0 bg-transparent px-0 pt-[2px] pb-2 text-[11.5px] leading-[1.35] text-(--a-ink) tabular-nums">
         <span className={`gr-t block truncate ${on ? 'opacity-80' : 'opacity-50'}`}>{row.pack}</span>
         <span className={`gr-t inline-block rounded-full text-[13px] font-bold ${on ? '' : 'opacity-0'} ${open ? 'bg-(--a-ink) px-2 text-(--a-bg)' : ''}`}>
-          {row.price === '—' ? <span className="price-wait" /> : row.price}
+          {row.missing ? row.meta : row.wait ? <span className="price-wait" /> : row.price}
         </span>
       </button>
     </div>

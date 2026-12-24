@@ -13,14 +13,15 @@ import { Thali } from '@/plan/components/thali';
 import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
 import { useMounted } from '@/plan/use-mounted';
+import { dayName } from '@/plan/week';
 import { dayDishes, dayInfo, dinnerText, lunchText } from '@/plan/view';
 import { freshPlan } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
 
 /**
- * Next week, read only, all seven days: Sunday's "Look at next week", opened on top of home with a
- * back arrow to it. The planner's own week: the same answers and "never" list plan the same week on
- * Monday, when the store makes it for real.
+ * Next week, read only, all seven days: the last day's "Look at next week", opened on top of home with a
+ * back arrow to it. The planner's own week: the same answers and "never" list plan the same week when
+ * it starts, when the store makes it for real.
  */
 export function NextWeekScreen() {
   const mounted = useMounted();
@@ -52,7 +53,7 @@ function NextWeek() {
           <BackArrow label={ht('next.back')} onClick={() => goBack(router, '/')} />
           <h1 className="m-0 text-[25px] leading-[1.2] font-extrabold tracking-[-1.1px]">{ht('next.title')}</h1>
         </div>
-        <p className="mt-2 mb-0 pl-[6px] text-[14px] leading-[1.4] text-muted">{ht('next.line')}</p>
+        <p className="mt-2 mb-0 pl-[6px] text-[14px] leading-[1.4] text-muted">{ht('next.line', { day: dayName(plan.week.week_of, 0) })}</p>
       </div>
       <div className="wp-scroll wp-list wp-a mt-4 flex min-h-0 flex-1 basis-0 flex-col gap-[6px] overflow-y-auto overscroll-contain px-4" style={{ paddingBottom: 'calc(20px + env(safe-area-inset-bottom))' }}>
         {plan.week.days.map((_, i) => {

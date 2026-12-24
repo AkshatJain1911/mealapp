@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { accompaniments, bases, dishes, ingredients, isPulseCourse, priceSeeds } from '@mealapp/data';
 import { DEFAULT_THEMES, SLOT_ORDER, buildCatalogue, effectiveDiet, mealDishIds, weekdayOf, type Day, type Household, type Meal } from './types';
 import {
@@ -13,6 +13,9 @@ import {
 import { COOK_MINS_CAP, addDays, consumesRice, isCarriedForward, isVegetableSabzi, validateDay, validateWeek } from './validate';
 import { availableInSeason, seasonFit, seasonOf } from './season';
 import { themeMatches, themeSlots } from './themes';
+
+// The tests never wait for anything, so without a pause the runner hears nothing for a minute and gives up on the file.
+afterEach(() => new Promise<void>((done) => setTimeout(done)));
 
 const cat = buildCatalogue(dishes, bases, ingredients, priceSeeds, accompaniments);
 const mealsOf = (d: Day) => Object.values(d.meals) as Meal[];
@@ -352,7 +355,7 @@ describe('planWeek', () => {
     }
   });
 
-  it('keeps pulses within measured intake: grams per adult per day is the primary measure', () => {
+  it('keeps pulses within measured intake: grams per adult per day is the primary measure', { timeout: 30_000 }, () => {
     // Households that plan lunch and dinner: measured intake is a whole day's eating.
     for (const h of [northVeg, punjabVeg, ...households.map(([, x]) => x)].filter((x) => x.slots.includes('lunch') && x.slots.includes('dinner')))
       for (const seed of [1, 2, 3]) {

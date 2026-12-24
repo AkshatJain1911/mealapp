@@ -35,7 +35,7 @@ export function needFor(plan: PlanState, recipes: Recipes, addons: readonly Addo
 export function comparisonOf(doc: AppDoc): Comparison | null {
   const w = doc.week;
   if (!w.plan) return null;
-  return compareNeeds({ need: needFor(w.plan, doc.recipes, w.addons), covered: coveredOf(w.order), baseline: w.baseline, days: w.plan.week.days.length });
+  return compareNeeds({ need: needFor(w.plan, doc.recipes, w.addons), covered: coveredOf(w.order), baseline: w.baseline, days: w.plan.week.days });
 }
 
 /** The baseline as of now: the list the plan needs as it stands. */
@@ -69,13 +69,13 @@ export interface AltNeed {
 export function altNeeds(doc: AppDoc, plan: PlanState, day: number, slot: SwapSlot, dishIds: readonly string[]): Map<string, AltNeed> {
   const w = doc.week;
   const covered = coveredOf(w.order);
-  const now = compareNeeds({ need: needFor(plan, doc.recipes, w.addons), covered, baseline: w.baseline });
+  const now = compareNeeds({ need: needFor(plan, doc.recipes, w.addons), covered, baseline: w.baseline, days: plan.week.days });
   const left = new Map(now.toBuy.map((i) => [i.id, i.packs]));
   const out = new Map<string, AltNeed>();
   for (const id of dishIds) {
     const p = planSource.applySwap(plan, day, slot, id).state;
     const list = buildGroceryList(p, p.household, undefined, { recipeFor: recipeForList(doc.recipes), addons: listAddons(w.addons) });
-    const after = compareNeeds({ need: list, covered, baseline: w.baseline });
+    const after = compareNeeds({ need: list, covered, baseline: w.baseline, days: p.week.days });
     const items = after.toBuy
       .filter((i) => i.packs > (left.get(i.id) ?? 0))
       .map((i) => ({ ...i, packs: i.packs - (left.get(i.id) ?? 0) }));

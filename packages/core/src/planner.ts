@@ -1,6 +1,6 @@
 import { isPulseCourse, type Dish, type Kitchen } from '@mealapp/data';
 import type { Catalogue, Day, Diet, FoodRegion, Household, Meal, MealSlot, Theme, Week, Weekday } from './types';
-import { ALL_WEEKDAYS, CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
+import { CUISINE_REGIONS, SLOT_ORDER, dietAllows, effectiveDiet, mealBaseId, mealDishIds, weekdayOf } from './types';
 import {
   RICE_MEALS_PER_WEEK, cerealRegime, cuisineFit, dalNeedsRiceAtLunch, householdBudgetWeeklyPaise, lightSlot, mainSlot, nonvegSittingsPerWeek, riceMealsPerWeek,
 } from './household';
@@ -167,7 +167,7 @@ export type PlanWarning =
 
 /** Day-before prep: shown on the evening before, which is how a cook is actually instructed. */
 export interface PrepNote {
-  evening_of: string;         // the date the prep happens (the day before; Monday's falls on the Sunday before the week)
+  evening_of: string;         // the date the prep happens (the day before; the first day's falls on the evening before the week)
   for_date: string;
   slot: MealSlot;
   dish_id: string;
@@ -198,10 +198,15 @@ export interface PlanResult {
 }
 
 export interface PlanOptions {
-  week_of: string;            // Monday, IST
+  week_of: string;            // the first of the 7 days, IST; any weekday
   seed?: number;
   /** One-off theme changes for this week, on top of the household's own. */
   themes?: Partial<Record<Weekday, Theme | null>>;
+  /**
+   * Days the household is expected to eat out. They are planned all the same, so a meal can be cooked
+   * after all, but never get what the week has only once or twice: meat, fish and paneer go to days that cook.
+   */
+  away_days?: readonly Weekday[];
 }
 
 // ─── Pool and options ─────────────────────────────────────────────────────────────────────────
@@ -311,6 +316,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
   const main = mainSlot(h);
   const light = lightSlot(h);
   const leftoversDay = leftoversDayFor(h);
+  const isAway = (d: Weekday) => opts.away_days?.includes(d) === true;
   const baseList = [...cat.bases.values()];
   const st = new WeekState();
   const days: Day[] = [];
@@ -344,7 +350,8 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const isHeavy = (d: Dish, slot: MealSlot) => d.weight === 'heavy' && (slot === 'lunch' || slot === 'dinner');
 
     const dishOk = (d: Dish, slot: MealSlot) =>
-      d.meal_slots.includes(slot) && dietAllows(diet, d.type) && (!d.occasion || theme === 'special') && availableInSeason(d, season, cat);
+      d.meal_slots.includes(slot) && dietAllows(diet, d.type) && (!d.occasion || theme === 'special') && availableInSeason(d, season, cat) &&
+      !(isAway(weekday) && (d.type === 'nonveg' || isPaneer(d)));
 
     const dishScore = (d: Dish): number => {
       let s = W.noise * hash(seed, di, d.id) - W.repeat * (st.daysCooked.get(d.id) ?? 0) + W.season * seasonFit(d, season, cat);
@@ -364,7 +371,10 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
     const medianDish = poolCosts[Math.floor(poolCosts.length / 2)] || 1;
     const nonvegShort = Math.max(0, nonvegTarget.min - st.nonvegSittings);
     // Veg days can't take it, so the pull grows over the days that can: a Wednesday-only household has one chance.
-    const nonvegDaysLeft = Math.max(1, ALL_WEEKDAYS.slice(di).filter((d) => !h.veg_days?.includes(d)).length);
+    // The same days in calendar order whatever weekday the week starts on.
+    const nonvegDaysLeft = Math.max(1, Array.from({ length: 7 - di }, (_, k) => weekdayOf(addDays(opts.week_of, di + k)))
+      .filter((d) => !h.veg_days?.includes(d) && !isAway(d)).length);
+    const paneerDaysLeft = Math.max(1, Array.from({ length: 7 - di }, (_, k) => weekdayOf(addDays(opts.week_of, di + k))).filter((d) => !isAway(d)).length);
     const riceShort = Math.max(0, riceTarget.min - st.riceMeals);
     const paneerShort = Math.max(0, paneerMin - st.paneerSittings);
     const pulseAhead = di > 0 && st.pulseG >= PULSE_STEER_G_PER_DAY * di;
@@ -386,7 +396,7 @@ function buildWeek(h: Household, cat: Catalogue, pool: readonly Dish[], opts: Pl
         (st.lastRiceDay === di - 1 && fewRice ? W.riceAfterRice : 0);
       if (base?.kind === 'roti' && meal.slot !== 'breakfast') score += rw.roti;
       if (ds.some((d) => d.type === 'nonveg') && nonvegShort > 0) score += (W.nonvegUrgency * nonvegShort) / nonvegDaysLeft + (nonvegDaysLeft === 1 ? W.nonvegLastChance : 0);
-      if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / (7 - di);
+      if (!carried && ds.some(isPaneer) && paneerShort > 0) score += (W.paneerUrgency * paneerShort) / paneerDaysLeft;
       if (!carried && ds.some((d) => d.course === 'dal' && varieties(d).includes(EVERYDAY_DAL))) score += W.everydayDal;
       if (meal.shape === 'thali' && ds[0]!.course === 'dal' && (varieties(ds[0]!).includes(EVERYDAY_DAL)
         ? (st.varietySittings.get(EVERYDAY_DAL) ?? 0) < VARIETY_SITTINGS_PER_WEEK

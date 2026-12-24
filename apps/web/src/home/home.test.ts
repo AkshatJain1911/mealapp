@@ -10,6 +10,7 @@ import { confirmBought, haveEverything, notYet, sendToApp } from './order';
 import { PLACEHOLDER_STEPS } from './steps/placeholder-steps';
 import { REFERENCE_STEPS } from './steps/reference-steps';
 import { MOCK_DISHES } from '@/plan/mock-data';
+import { dishes as DATA_DISHES } from '@mealapp/data';
 import { mockInitialState } from '@/plan/mock-data';
 
 // The design's fixed week, through the mock source: these tests are about the app's own logic.
@@ -284,19 +285,29 @@ describe('order status', () => {
 });
 
 describe('cooking steps', () => {
-  it('every cookable plan dish has steps: 16 from the design, 44 placeholders, no overlap', () => {
+  it('every cookable plan dish has steps: 16 from the design, 142 placeholders, no overlap', () => {
     expect(Object.keys(REFERENCE_STEPS)).toHaveLength(16);
-    expect(Object.keys(PLACEHOLDER_STEPS)).toHaveLength(44);
+    expect(Object.keys(PLACEHOLDER_STEPS)).toHaveLength(142);
     expect(Object.keys(REFERENCE_STEPS).filter((k) => k in PLACEHOLDER_STEPS)).toEqual([]);
     for (const d of MOCK_DISHES) if (d.id !== 'leftovers') expect(appSteps(d.id).length, d.id).toBeGreaterThan(0);
   });
 
-  it('rajma, kala chana and lobia are soaked, then pressure cooked until completely soft', () => {
-    for (const id of ['rajma', 'kala-chana', 'lobia', 'kala-chana-chaat']) {
+  it('every dataset dish has its own steps, not the fallback line', () => {
+    const missing = DATA_DISHES.filter((d) => appSteps(d.id).length === 0).map((d) => d.id);
+    expect(missing).toEqual([]);
+  });
+
+  it('soaked whole legumes are soaked, then pressure cooked until completely soft', () => {
+    const ids = ['rajma', 'kala-chana', 'lobia', 'kala-chana-chaat', 'chole', 'dal-makhani', 'matki-usal', 'puttu-kadala', 'ghugni', 'misal-pav', 'chana-sundal'];
+    for (const id of ids) {
       const text = appSteps(id).join(' ').toLowerCase();
       expect(text, id).toMatch(/soak/);
       expect(text, id).toMatch(/pressure cook/);
-      expect(text, id).toMatch(/soft/);
+      expect(text, id).toMatch(/completely soft/);
     }
+  });
+
+  it('every dataset dish soaked overnight says to soak it', () => {
+    for (const d of DATA_DISHES) if (d.soak_overnight) expect(appSteps(d.id).join(' ').toLowerCase(), d.id).toMatch(/soak/);
   });
 });

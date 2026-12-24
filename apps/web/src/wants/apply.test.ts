@@ -206,17 +206,16 @@ describe('typing', () => {
   });
 });
 
-describe('extra cost and notes', () => {
-  it('fish for everyone costs more than for one; notes buy nothing', async () => {
-    const { extraCost } = await import('./apply');
+describe('extra shopping and notes', () => {
+  it('fish for everyone buys more than for one; notes buy nothing', () => {
     const d = planned();
-    const me = extraCost(d, applyWant(d, { dish_id: 'fish-curry', who: 'me', day: 0, meal: 'lunch' }));
-    const all = extraCost(d, applyWant(d, { dish_id: 'fish-curry', who: 'all', day: 0, meal: 'lunch' }));
+    const fish = (x: typeof d) => needFor(x.week.plan!, x.recipes, x.week.addons).items.find((i) => i.id === 'fish')?.need ?? 0;
+    const me = fish(applyWant(d, { dish_id: 'fish-curry', who: 'me', day: 0, meal: 'lunch' }));
+    const all = fish(applyWant(d, { dish_id: 'fish-curry', who: 'all', day: 0, meal: 'lunch' }));
     expect(me).toBeGreaterThan(0);
     expect(all).toBeGreaterThan(me);
     const jain = applyWay(d, { key: 'jain', who: 'me', span: 'week', dropped: [], now: MON_MORNING, day: null });
     expect(jain.week.addons.some((a) => a.note)).toBe(true);
-    expect(extraCost(d, jain)).toBe(0);
     expect([...items(jain)]).toEqual([...items(d)]);
   });
 });

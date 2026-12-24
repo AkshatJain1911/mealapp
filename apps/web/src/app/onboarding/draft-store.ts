@@ -29,23 +29,28 @@ function sanitise(raw: unknown): OnboardingDraft {
   return d;
 }
 
-let current: OnboardingDraft | undefined;
+/** The answers, and the saved text they were read from: another tab can change it. `text` undefined: kept in memory only. */
+let current: { draft: OnboardingDraft; text: string | null | undefined } | undefined;
 const listeners = new Set<() => void>();
 
 function read(): OnboardingDraft {
-  if (current) return current;
+  if (current && current.text === undefined) return current.draft;
+  let text: string | null = null;
   try {
-    current = sanitise(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
+    text = localStorage.getItem(KEY);
+    if (!current || current.text !== text) current = { draft: sanitise(JSON.parse(text ?? '{}')), text };
   } catch {
-    current = {};
+    if (!current || current.text !== text) current = { draft: {}, text };
   }
-  return current;
+  return current.draft;
 }
 
 export function saveDraft(d: OnboardingDraft): void {
-  current = d;
+  const text = JSON.stringify(d);
+  current = { draft: d, text: undefined };
   try {
-    localStorage.setItem(KEY, JSON.stringify(d));
+    localStorage.setItem(KEY, text);
+    current = { draft: d, text };
   } catch {
     // Private mode or full storage: the answers still last for this visit.
   }
@@ -59,18 +64,28 @@ export const loadDraft = (): OnboardingDraft => read();
 export const isSetupDone = (): boolean => nextOnboardingStep(read()) === null;
 
 export function clearDraft(): void {
-  current = {};
+  current = { draft: {}, text: undefined };
   try {
     localStorage.removeItem(KEY);
+    current = { draft: {}, text: null };
   } catch {
     // Storage is off, so nothing was saved.
   }
   listeners.forEach((l) => l());
 }
 
+/**
+ * Answers given in another tab count here too. Otherwise two open tabs plan the same week for two
+ * different households, each undoing the other's, for as long as both are open.
+ */
 function subscribe(l: () => void): () => void {
+  const onStorage = (e: StorageEvent) => { if (e.key === KEY || e.key === null) l(); };
   listeners.add(l);
-  return () => listeners.delete(l);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(l);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 /** null while prerendering and hydrating, before the browser's saved answers can be read. */

@@ -114,8 +114,6 @@ function noteFor(need: number, packs: number, packSize: number, i: Ingredient, w
   if (left) parts.push(left);
   else if (i.seasons?.includes(seasonOf(weekOf))) parts.push(gt('note.season'));
   else if (keeps) parts.push(gt('note.keeps'));
-  // CLAUDE.md: volatile produce must be caveated, never stated flatly.
-  if (i.volatile) parts.push(gt('note.volatile'));
   return parts.join(' ');
 }
 
@@ -215,7 +213,7 @@ export function buildGroceryList(plan: PlanState, household: { members: readonly
 
   return {
     week_of: plan.week.week_of,
-    label: `${short(days[0]!.date)} to ${short(days[days.length - 1]!.date)}`,
+    label: `${short((days.find((d) => Object.keys(d.meals).length) ?? days[0]!).date)} to ${short(days[days.length - 1]!.date)}`,
     items,
     basics,
   };

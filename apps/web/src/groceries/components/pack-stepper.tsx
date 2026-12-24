@@ -6,7 +6,7 @@ export function PackStepper({ amount, item, onLess, onPlus }: { amount: string; 
   return (
     <div className="flex h-11 shrink-0 items-center rounded-full bg-(--a-soft,rgb(255_255_255/0.1))">
       <button type="button" onClick={onLess} aria-label={`${gt('row.less')}, ${item}`} className={button}>&minus;</button>
-      <span key={amount} aria-live="polite" className="amount-pop min-w-[46px] text-center text-[13px] whitespace-nowrap leading-[1.1] font-bold tabular-nums">{amount}</span>
+      <span key={amount} aria-live="polite" className="amount-pop line-clamp-2 max-w-[78px] min-w-[46px] text-center text-[13px] leading-[1.3] font-bold tabular-nums">{amount}</span>
       <button type="button" onClick={onPlus} aria-label={`${gt('row.more')}, ${item}`} className={button}>+</button>
     </div>
   );

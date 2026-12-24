@@ -6,7 +6,7 @@
  * so its labels are not translated.
  */
 import { clearDraft } from '@/app/onboarding/draft-store';
-import { setDevClock } from '@/clock/clock';
+import { setDevClock, weekdayOfIso } from '@/clock/clock';
 import { clearProfile } from '@/first-run/storage';
 import { appStore } from '@/store/app-store';
 import { CloseButton, Sheet } from '@/plan/components/sheet';
@@ -21,7 +21,7 @@ const SITUATIONS: readonly [Situation, string][] = [
   ['asked', 'Just back from Instamart'],
   ['missing', 'Something was out of stock'],
   ['missed', 'Skipped lunch (17:00)'],
-  ['sunday', 'Sunday, time for next week'],
+  ['sunday', 'Last day, time for next week'],
   ['noplan', 'Back after a break, no plan'],
   ['fresh', 'Fresh plan, nothing done today'],
 ];
@@ -29,11 +29,13 @@ const SITUATIONS: readonly [Situation, string][] = [
 const pill = (on: boolean) => ({ background: on ? 'var(--color-ink)' : 'var(--color-card)', color: on ? 'var(--color-paper)' : 'var(--color-ink)' });
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSituation, onClose }: {
-  weekday: number;
+export function DevPanel({ days, iso, minutes, overridden, onClock, onReal, onSituation, onClose }: {
+  /** The household's week, which can start on any weekday, and today in it. */
+  days: readonly string[];
+  iso: string;
   minutes: number;
   overridden: boolean;
-  onClock: (weekday: number, minutes: number) => void;
+  onClock: (iso: string, minutes: number) => void;
   onReal: () => void;
   onSituation: (s: Situation) => void;
   onClose: () => void;
@@ -45,7 +47,7 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
           <div {...grab} className="flex items-center gap-3">
             <div className="min-w-0 flex-1 basis-0">
               <h2 className="m-0 text-[22px] font-extrabold tracking-[-0.7px]">Try different moments</h2>
-              <div className="mt-1 text-[13px] text-muted">Development only. {overridden ? `Clock set to ${WEEKDAYS_SHORT[weekday]} ${hhmm(minutes)}.` : 'Real clock.'}</div>
+              <div className="mt-1 text-[13px] text-muted">Development only. {overridden ? `Clock set to ${WEEKDAYS_SHORT[weekdayOfIso(iso)]} ${hhmm(minutes)}.` : 'Real clock.'}</div>
             </div>
             <CloseButton onClose={onClose} />
           </div>
@@ -74,19 +76,19 @@ export function DevPanel({ weekday, minutes, overridden, onClock, onReal, onSitu
             </button>
             <div className="text-[15px] font-bold">Day</div>
             <div className="mt-2 grid grid-cols-7 gap-1">
-              {WEEKDAYS_SHORT.map((d, i) => (
-                <button key={d} type="button" aria-pressed={i === weekday} onClick={() => onClock(i, minutes)} className="h-11 rounded-[22px] border-0 text-[13px] font-bold" style={pill(i === weekday)}>{d}</button>
+              {days.map((d) => (
+                <button key={d} type="button" aria-pressed={d === iso} onClick={() => onClock(d, minutes)} className="h-11 rounded-[22px] border-0 text-[13px] font-bold" style={pill(d === iso)}>{WEEKDAYS_SHORT[weekdayOfIso(d)]}</button>
               ))}
             </div>
             <div className="mt-4 text-[15px] font-bold">Time</div>
             <div className="mt-2 grid grid-cols-2 gap-[7px]">
               {TIMES.map(([m, label]) => (
-                <button key={m} type="button" aria-pressed={m === minutes} onClick={() => onClock(weekday, m)} className="h-12 rounded-[24px] border-0 text-[14px] font-bold" style={pill(m === minutes)}>{`${label} (${hhmm(m)})`}</button>
+                <button key={m} type="button" aria-pressed={m === minutes} onClick={() => onClock(iso, m)} className="h-12 rounded-[24px] border-0 text-[14px] font-bold" style={pill(m === minutes)}>{`${label} (${hhmm(m)})`}</button>
               ))}
             </div>
             <label className="mt-2 flex h-12 items-center gap-3 text-[14px] font-semibold">
               Exact time
-              <input type="time" value={hhmm(minutes)} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) onClock(weekday, h! * 60 + m!); }} className="h-11 rounded-[14px] border-0 bg-card px-3 text-[16px]" />
+              <input type="time" value={hhmm(minutes)} onChange={(e) => { const [h, m] = e.target.value.split(':').map(Number); if (Number.isFinite(h) && Number.isFinite(m)) onClock(iso, h! * 60 + m!); }} className="h-11 rounded-[14px] border-0 bg-card px-3 text-[16px]" />
             </label>
             <button type="button" onClick={onReal} className="h-11 rounded-[22px] border-0 bg-card px-4 text-[14px] font-bold">Use the real clock</button>
             <div className="mt-4 text-[15px] font-bold">What’s going on</div>

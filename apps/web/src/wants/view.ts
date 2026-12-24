@@ -1,13 +1,12 @@
 /**
  * What the "Want something specific?" screens show, read off the document. Pure.
  */
-import { formatPaise } from '@/i18n';
-import { WEEKDAYS_EN } from '@/i18n/plan';
 import { wt } from '@/i18n/want';
 import { planSource as src } from '@/plan/source';
 import type { PlanDish, PlanState } from '@/plan/types';
+import { dayName } from '@/plan/week';
 import type { Addon, AppDoc, Who } from '@/store/doc';
-import { REPEAT_WEEKDAY, addRepeat, applyWant, extraCost, isOpen, type Now } from './apply';
+import { addRepeat, applyWant, isOpen, type Now } from './apply';
 import { baseOfWant } from './placeholder';
 
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -60,12 +59,12 @@ export function whenOptions(doc: AppDoc, now: Now, dishId: string, who: Who): Wh
       ? wt(first.meal === 'lunch' ? 'when.lunch_today' : 'when.tonight')
       : first.day === now.day + 1
         ? wt(first.meal === 'lunch' ? 'when.tomorrow_lunch' : 'when.tomorrow_dinner')
-        : first.meal === 'lunch' ? `${WEEKDAYS_EN[first.day]} lunch` : wt('when.dinner', { day: WEEKDAYS_EN[first.day] ?? '' });
+        : first.meal === 'lunch' ? `${dayName(plan.week.week_of, first.day)} lunch` : wt('when.dinner', { day: dayName(plan.week.week_of, first.day) });
     rows.push({ id: `${first.day}:${first.meal}`, label, note: note(first.day, first.meal), primary: true, pick: { kind: 'meal', ...first } });
   }
   for (const o of open.slice(1)) {
     if (o.meal !== 'dinner') continue;
-    const label = o.day === now.day ? wt('when.tonight') : o.day === now.day + 1 ? wt('when.tomorrow_dinner') : wt('when.dinner', { day: WEEKDAYS_EN[o.day] ?? '' });
+    const label = o.day === now.day ? wt('when.tonight') : o.day === now.day + 1 ? wt('when.tomorrow_dinner') : wt('when.dinner', { day: dayName(plan.week.week_of, o.day) });
     rows.push({ id: `${o.day}:${o.meal}`, label, note: note(o.day, o.meal), primary: false, pick: { kind: 'meal', ...o } });
   }
   rows.push({ id: 'repeat', label: wt('when.every_friday'), note: wt('when.from_now'), primary: false, pick: { kind: 'repeat' } });
@@ -86,17 +85,6 @@ export function whenToast(doc: AppDoc, dishId: string, who: Who, o: WhenOption):
     return wt('toast.me', { dish, was });
   }
   return wt('toast.all', { dish, when: /^(Tonight|For |Tomorrow)/.test(o.label) ? low(o.label) : `on ${o.label}` });
-}
-
-/**
- * The cost line on a dish card: what it adds to the week's groceries at its first possible meal
- * (seed estimates). Everyone replaces a dish, so it is the difference; just me is one portion.
- */
-export function dishCost(doc: AppDoc, now: Now, dishId: string, who: Who): string {
-  const first = whenOptions(doc, now, dishId, who)[0];
-  const at = first && first.pick.kind === 'meal' ? first.pick : { day: REPEAT_WEEKDAY, meal: 'dinner' as const };
-  const n = extraCost(doc, applyWant(doc, { dish_id: dishId, who, day: at.day, meal: at.meal }));
-  return n > 0 ? wt('dish.cost', { amount: formatPaise(n) }) : wt('dish.cost_none');
 }
 
 export const dishMeta = (d: PlanDish): string =>
