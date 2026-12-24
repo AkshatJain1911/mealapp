@@ -50,10 +50,9 @@ export function nextMeal(p: PlanState, day: number, minutes: number, m: Pick<Mar
   return { kind: 'done' };
 }
 
-export function hello(next: Next, name: string): string {
-  if (next.kind === 'rate' || next.kind === 'done') return ht('hello.night', { name });
-  return ht(next.slot === 'breakfast' ? 'hello.breakfast' : next.slot === 'lunch' ? 'hello.lunch' : 'hello.dinner', { name });
-}
+/** The greeting follows the clock. */
+export const greeting = (minutes: number, name: string): string =>
+  ht(minutes < 12 * 60 ? 'hello.morning' : minutes < 17 * 60 ? 'hello.afternoon' : 'hello.evening', { name });
 
 // ─── One meal, as the card shows it ─────────────────────────────────────────────────────────────
 
@@ -104,55 +103,38 @@ export function mealView(p: PlanState, day: number, slot: MealSlot): MealView | 
 /** The dishes whose recipe the Recipe button can open for this meal (a thali has two). */
 export const recipeDishes = (v: MealView): PlanDish[] => (v.carry && v.main ? [v.main] : v.cooked);
 
-// ─── The small tiles under the card ─────────────────────────────────────────────────────────────
+// ─── A day's meals, side by side ────────────────────────────────────────────────────────────────
 
-export interface Tile {
+export type MealState = 'next' | 'later' | 'past' | 'rate' | 'out' | 'skipped';
+
+export interface DayMeal {
   slot: MealSlot;
-  label: string;
-  name: string;
+  state: MealState;
   view: MealView | null;
-  faded: boolean;
 }
 
-/** Today's other meals. Meals already past are faded. */
-export function restTiles(p: PlanState, day: number, shown: MealSlot | null, now: MealSlot | 'night', m: Pick<Marks, 'out'>): Tile[] {
-  const at = now === 'night' ? 4 : ALL_SLOTS.indexOf(now);
-  return ALL_SLOTS.filter((s) => s !== shown && hasMeal(p, day, s)).map((s) => {
-    const v = mealView(p, day, s);
-    const out = m.out[mealKey(day, s)] === true;
-    const skipped = p.skipped[skipKey(day, s)] === true;
-    const lunchName = v && s === 'lunch' && v.dishes.dal && v.dishes.sabzi ? `${v.dishes.dal.name}, ${lower(v.dishes.sabzi.name)}` : v?.name ?? '';
-    return {
-      slot: s,
-      label: ht(`slot.${s}` as const),
-      name: out ? ht('tile.out') : skipped ? ht('tile.skipped') : lunchName,
-      view: out || skipped ? null : v,
-      faded: ALL_SLOTS.indexOf(s) < at,
-    };
+/**
+ * Every meal planned for a day, in order, and where each one stands. `next` is null for a week that hasn't
+ * started: nothing in it is next, and nothing has passed.
+ */
+export function dayMeals(p: PlanState, day: number, today: number, minutes: number, next: Next | null, m: Pick<Marks, 'cooked' | 'out'>): DayMeal[] {
+  const upTo = !next ? -1 : next.kind === 'rate' || next.kind === 'done' ? ALL_SLOTS.length : ALL_SLOTS.indexOf(next.slot);
+  return ALL_SLOTS.flatMap((slot, i): DayMeal[] => {
+    if (!hasMeal(p, day, slot)) return [];
+    const view = mealView(p, day, slot);
+    const state: MealState = m.out[mealKey(day, slot)] ? 'out'
+      : p.skipped[skipKey(day, slot)] ? 'skipped'
+      : day !== today ? (day < today ? 'past' : 'later')
+      : next?.kind === 'rate' && slot === 'dinner' ? 'rate'
+      : next?.kind === 'meal' && slot === next.slot ? 'next'
+      : m.cooked[mealKey(day, slot)] || slotPassed(slot, minutes) || i < upTo ? 'past' : 'later';
+    return view || state === 'out' || state === 'skipped' ? [{ slot, state, view }] : [];
   });
 }
 
-/** For the "Your week" card: tomorrow's main food, short ("rava upma" at night, else the lunch dishes). */
-export function tomorrowShort(p: PlanState, day: number, night: boolean): string | null {
-  const t = day + 1;
-  if (t >= p.week.days.length) return null;
-  const d = src.dayDishes(p, t);
-  const breakfast = d.breakfast && !p.skipped[skipKey(t, 'breakfast')] ? lower(d.breakfast.name) : null;
-  if (night && breakfast) return breakfast;
-  if (!(d.dal || d.sabzi) || p.skipped[skipKey(t, 'lunch')]) return breakfast;
-  return [d.dal?.name, d.sabzi?.name].filter((x): x is string => !!x).map(lower).join(' and ');
-}
-
-/** The two cards at the bottom of home. `toGet`: items still to buy (or that a new pick needs). */
-export function doorsText(p: PlanState, day: number, night: boolean, toGet: number, needs: number, bought = false): { week: string; shop: string } {
-  const food = tomorrowShort(p, day, night);
-  const n = needs || toGet;
-  return {
-    week: food ? ht('doors.tomorrow', { food }) : ht('doors.see'),
-    // After the main order, what's left is new: "3 new items to get".
-    shop: !n ? ht('doors.all_bought') : bought && !needs ? ht(n === 1 ? 'doors.new_one' : 'doors.new_other', { n }) : ht('doors.to_get', { n: itemsText(n) }),
-  };
-}
+/** How much is left to buy. After the main order, what's left is new: "3 new items to get". */
+export const shopText = (toGet: number, allNew = false): string =>
+  !toGet ? ht('doors.all_bought') : allNew ? ht(toGet === 1 ? 'doors.new_one' : 'doors.new_other', { n: toGet }) : ht('doors.to_get', { n: itemsText(toGet) });
 
 // ─── Tasks: at most one, by priority ────────────────────────────────────────────────────────────
 

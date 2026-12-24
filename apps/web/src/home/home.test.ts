@@ -5,7 +5,7 @@ import type { PlanState } from '@/plan/types';
 import { NO_ORDER, emptyWeek, type Order } from '@/store/doc';
 import { choicesFor, haveFrom, haveWithoutPlan, tonightChoices } from './choices';
 import { appSteps, catalogueIngredients, fitsMood, spoils } from './dishes';
-import { keepNote, mealView, missedFact, nextMeal, pickTask, restTiles, tomorrowShort, doorsText, type TaskFacts } from './model';
+import { keepNote, mealView, missedFact, nextMeal, pickTask, dayMeals, greeting, shopText, type TaskFacts } from './model';
 import { confirmBought, haveEverything, notYet, sendToApp } from './order';
 import { PLACEHOLDER_STEPS } from './steps/placeholder-steps';
 import { REFERENCE_STEPS } from './steps/reference-steps';
@@ -76,23 +76,32 @@ describe('the meal card', () => {
     expect(mealView(week, MON, 'dinner')).toMatchObject({ name: 'Aloo methi', carry: true, cooked: [] });
   });
 
-  it('tiles: the other meals, past ones faded', () => {
-    const t = restTiles(week, WED, 'dinner', 'dinner', { out: {} });
-    expect(t.map((x) => [x.label, x.name, x.faded])).toEqual([['Breakfast', 'Kanda poha', true], ['Lunch', 'Aloo gobi', true], ['Snack', 'Masala chaas', true]]);
+  const at = (day: number, today: number, mins: number, m: Parameters<typeof nextMeal>[3] = none) =>
+    dayMeals(week, day, today, mins, nextMeal(week, today, mins, m), m).map((x) => [x.slot, x.state]);
+
+  it('today: what is over, what is next, what comes later', () => {
+    expect(at(WED, WED, h(8))).toEqual([['breakfast', 'next'], ['lunch', 'later'], ['snack', 'later'], ['dinner', 'later']]);
+    expect(at(WED, WED, h(19))).toEqual([['breakfast', 'past'], ['lunch', 'past'], ['snack', 'past'], ['dinner', 'next']]);
+    expect(at(WED, WED, h(22)).at(-1)).toEqual(['dinner', 'rate']);
   });
 
-  it('tomorrow: lunch during the day, breakfast after dinner, nothing on Sunday', () => {
-    expect(tomorrowShort(week, WED, false)).toBe('paneer bhurji');
-    expect(tomorrowShort(week, WED, true)).toBe('rava upma');
-    expect(tomorrowShort(week, SUN, false)).toBeNull();
+  it('cooked early, or eaten out: said so, and the next meal moves on', () => {
+    expect(at(WED, WED, h(8), { cooked: { '2:breakfast': true }, out: {} }).slice(0, 2)).toEqual([['breakfast', 'past'], ['lunch', 'next']]);
+    expect(at(WED, WED, h(19), { cooked: {}, out: { '2:dinner': true } }).at(-1)).toEqual(['dinner', 'out']);
   });
 
-  it('the Your week and Groceries cards: tomorrow, and what is left to get', () => {
-    expect(doorsText(week, WED, false, 32, 0)).toEqual({ week: 'Tomorrow: paneer bhurji', shop: '32 items to get' });
-    expect(doorsText(week, WED, true, 1, 0)).toEqual({ week: 'Tomorrow: rava upma', shop: '1 item to get' });
-    expect(doorsText(week, WED, false, 0, 0).shop).toBe('All bought');
-    // A new pick's items come first; Sunday has no tomorrow.
-    expect(doorsText(week, SUN, false, 0, 2)).toEqual({ week: 'See or change it', shop: '2 items to get' });
+  it('other days: all over, or all to come; a week that has not started has nothing next', () => {
+    expect(new Set(at(TUE, WED, h(12)).map((x) => x[1]))).toEqual(new Set(['past']));
+    expect(new Set(at(THU, WED, h(12)).map((x) => x[1]))).toEqual(new Set(['later']));
+    expect(new Set(dayMeals(week, MON, MON, 0, null, none).map((x) => x.state))).toEqual(new Set(['later']));
+  });
+
+  it('the greeting follows the clock', () => {
+    expect([greeting(h(8), 'Asha'), greeting(h(13), 'Asha'), greeting(h(19), 'Asha')]).toEqual(['Good morning, Asha', 'Good afternoon, Asha', 'Good evening, Asha']);
+  });
+
+  it('what is left to get', () => {
+    expect([shopText(32), shopText(1), shopText(0), shopText(3, true)]).toEqual(['32 items to get', '1 item to get', 'All bought', '3 new items to get']);
   });
 });
 

@@ -59,7 +59,7 @@ try {
   await page.getByRole('button', { name: 'We ate it' }).click();
   await shot('01-day');
 
-  await page.getByRole('button', { name: 'Not feeling this?' }).click();
+  await page.getByRole('button', { name: 'Not feeling this?' }).first().click();
   await shot('02-mood');
 
   // "Something new" pick: the first row in that group.
@@ -81,7 +81,7 @@ try {
 
   await dev('Evening', 'Groceries bought');
   if (await page.getByRole('button', { name: 'We ate it' }).count()) await page.getByRole('button', { name: 'We ate it' }).click();
-  await page.getByRole('button', { name: 'Start cooking' }).click();
+  await page.getByRole('button', { name: 'Start cooking' }).first().click();
   await page.getByRole('dialog').last().waitFor();
   const next = page.getByRole('button', { name: 'Next' });
   if (await next.isVisible().catch(() => false)) await next.click(); // past the ingredients, to the first step
@@ -103,7 +103,7 @@ try {
   await shot('09-noplan');
 
   await dev('Fresh plan, nothing done today', 'Evening');
-  await page.getByRole('button', { name: /^Recipe$/ }).click();
+  await page.getByRole('button', { name: /^Recipe$/ }).first().click();
   await shot('10-recipe');
   await page.keyboard.press('Escape');
 
@@ -115,7 +115,7 @@ try {
 
   await dev('Fresh plan, nothing done today', 'Groceries bought', 'Evening');
   await page.getByRole('button', { name: 'We ate it' }).click();
-  await page.getByRole('button', { name: 'Not feeling this?' }).click();
+  await page.getByRole('button', { name: 'Not feeling this?' }).first().click();
   await page.getByRole('button', { name: 'Eating out or ordering in' }).click();
   await shot('13-out');
 } finally {

@@ -75,7 +75,7 @@ const onPlanSetup = async (page) => {
 const onHome = async (page, what = 'home') => {
   await page.getByRole('link', { name: /Your week/ }).waitFor({ timeout: 8000 });
   check(path(page) === '/', `${what}: URL is ${path(page)}`);
-  check(!(await visible(page.getByRole('navigation', { name: 'Main' }))), `${what}: no bottom bar`);
+  check(await visible(page.getByRole('navigation', { name: 'Main' })), `${what}: the bar at the bottom`);
 };
 /** "Looks good": home, straight away. */
 const accept = async (page) => {
@@ -131,7 +131,7 @@ const scenarios = {
     check(!flashed, 'nothing else shows on the way');
     await onHome(page, 'after "Looks good"');
     check((await store(page)).week.setup === 'done' && (await store(page)).week.order.status === 'none', 'setup saved as done, nothing ordered');
-    check(await visible(page.getByText(/items to get for this week/)), 'home shows "N items to get for this week"');
+    check(await visible(page.getByRole('heading', { name: /^\d+ items to get$/ })), 'home shows "N items to get"');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await onHome(page, 'opened again');
     await openGroceries(page);
@@ -248,8 +248,9 @@ const scenarios = {
     await onPlanSetup(page);
     await accept(page);
     const door = page.getByRole('link', { name: /Your week/ });
-    const before = (await door.textContent()) ?? '';
-    check(/Tomorrow: /.test(before), `Your week card: "${before}"`);
+    const tomorrow = page.getByRole('link', { name: /^Tomorrow/ });
+    const before = (await tomorrow.textContent()) ?? '';
+    check(before.length > 'Tomorrow'.length, `tomorrow on home: "${before}"`);
 
     await door.click();
     await page.getByRole('button', { name: 'Back to home' }).waitFor();
@@ -277,7 +278,7 @@ const scenarios = {
     check(saved.includes('3:') && altName !== '', `the swap is saved at once (${oldName} → ${altName})`);
     await page.getByRole('button', { name: 'Back to home' }).click();
     await onHome(page, 'back arrow from Your week');
-    const after = (await page.getByRole('link', { name: /Your week/ }).textContent()) ?? '';
+    const after = (await tomorrow.textContent()) ?? '';
     check(after !== before && after.toLowerCase().includes(altName.toLowerCase()), `home shows the swap: "${before}" → "${after}"`);
 
     // The phone's back button matches the arrow.
@@ -304,7 +305,7 @@ const scenarios = {
 
     await page.getByRole('button', { name: 'I have everything' }).click();
     await settle(page);
-    const door = (await page.getByRole('link', { name: /Groceries/ }).textContent()) ?? '';
+    const door = (await page.getByRole('link', { name: /Groceries/ }).getAttribute('aria-label')) ?? '';
     check(door.includes('All bought'), `Groceries card: "${door}"`);
     await page.getByRole('link', { name: /Groceries/ }).click();
     await page.getByRole('button', { name: 'Back to home' }).waitFor();
@@ -324,7 +325,7 @@ const scenarios = {
     await page.getByRole('button', { name: 'Something was out of stock' }).click();
     if (await visible(page.getByRole('dialog', { name: 'Dev: try different moments' }))) await page.keyboard.press('Escape');
     await settle(page);
-    const one = (await page.getByRole('link', { name: /Groceries/ }).textContent()) ?? '';
+    const one = (await page.getByRole('link', { name: /Groceries/ }).getAttribute('aria-label')) ?? '';
     check(one.includes('1 item to get'), `one item missing: "${one}"`);
     await page.getByRole('link', { name: /Groceries/ }).click();
     await page.getByRole('button', { name: /^Order on / }).waitFor();

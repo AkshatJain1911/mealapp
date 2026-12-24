@@ -148,11 +148,11 @@ There is no bottom bar (removed with its component). From `design/flow-screens.p
 - Every new week opens the same way, without onboarding: the week, "Looks good", home. Straight after the last week it is already planned; after a break `/plan` makes it behind the loader. Home's "Plan the rest of this week" is only for older saves (and the dev panel).
 
 **After setup** the app always opens on home.
-- Home ends with two cards, "Your week" ("Tomorrow: paneer bhurji", "Tomorrow: rava upma" after dinner, "See or change it" on Sunday) and "Groceries" ("N items to get", what a new pick needs first, else "All bought"). They replace the old "Tomorrow" row; hidden with no plan.
+- Home is a full page with a bar at the bottom (Home, Your week, Groceries with the number of items, Craving). The bar is on home only: the pages it opens have a back arrow to home.
 - `/plan` from home: back arrow, "Your week" (25 px; 22 px below 375 px so it stays on one line beside the toggle), no total bar. Changes save as they are made, as before.
 - `/groceries` from home: back arrow to home. Only what is still needed is priced and ordered (bought packs come off, as before).
 - Sunday's "Look at next week" opens `/next-week` (`home/components/next-week-screen.tsx`, the former sheet's content, read only, PLACEHOLDER data) with a back arrow to home.
-- Toasts and safe areas moved into the bar's space: home toast 20 px from the bottom, Your week 24, the setup plan 106 (above the total bar), groceries 134 (24 when all bought); `env(safe-area-inset-bottom)` is now on the total bar, the groceries panel and the bottom of home, Your week and Next week.
+- Toasts and safe areas moved into the bar's space: home toast 12 px above the bar, Your week 24, the setup plan 106 (above the total bar), groceries 134 (24 when all bought); `env(safe-area-inset-bottom)` is now on the total bar, the groceries panel and the bottom of home, Your week and Next week.
 
 **Back button** (Android back, iPhone swipe-back) matches the arrows:
 - Pages with an arrow are pushed on top of their parent (`nav.push`, or `notePush` in a Link's onClick). The arrow (`goBack`) is a real history back when the page was pushed from that parent in this tab (remembered in sessionStorage `mealapp.nav.parents`, so it survives a reload); otherwise it replaces to the parent.
@@ -173,14 +173,15 @@ There is no bottom bar (removed with its component). From `design/flow-screens.p
 
 ## Today (`/`)
 
-Ported from `design/home-reference.html` (13 states in `design/home-screens.png`; the "Try different moments" panel is the dev panel here, development builds only).
+**Redesigned Dec 2026** (founder: "not enough on it", after turning down a turning table, a card stack and a winding road): top to bottom, greeting and send to cook, a search bar (opens `/want`), anything that needs an answer (cream card), the week in a strip (tap a day to see its meals), that day's meals side by side (opens on the next one), what is left to buy, "Or make this tonight", "In the mood for", the next three days. No prices. Behaviour is still that of `design/home-reference.html` (the "Try different moments" panel is the dev panel, development builds only).
 
 **Files** (under `src/`)
 - `clock/meal-times.ts`: when each meal is next (breakfast until 11:00, lunch until 16:00, dinner until 21:30, then "How was the …?"). `clock/clock.ts`: IST moment, dev override.
-- `home/model.ts`: next meal, greeting, the meal card, tiles, tomorrow, and the one task card (`pickTask` priority: did your order go through → out of stock → skipped meal → items needed → soak → not ordered).
+- `home/model.ts`: next meal, greeting (by the clock), `dayMeals` (every meal of a day and whether it is next, later, over, to be rated, eaten out or skipped), what is left to buy (`shopText`), and the one task card (`pickTask` priority: did your order go through → out of stock → skipped meal → items needed → soak). "Not ordered" and "new items" are the green groceries panel, always there.
 - `home/choices.ts`: "Not feeling this?": swap with another day (`plan/trade.ts`), cook from what's at home (only what's on this week's list or ticked as had; "Made with basics" when nothing is bought), something new (what's missing and its cost, added to the list), eating out. Moods filter all of them; every choice has Undo.
 - `home/order.ts`: order status (none / sent / bought). `home/cooking.ts`: cooking steps (app's, or the household's recipe). `home/steps/`: 16 dishes word for word from the design, 44 placeholder dishes (rajma, chole and kala chana soaked, then pressure cooked until completely soft).
-- `home/components/`: HomeScreen, cards (incl. `Doors`, the two cards at the bottom), MoodSheet, CookingMode (one step at a time, wake lock, finishing marks the meal cooked), NextWeekScreen (`/next-week`, read-only placeholder preview), DevPanel.
+- `home/components/`: HomeScreen (all the logic), `day-meals.tsx` (DayStrip, MealRail, DayOff), `sections.tsx` (SearchBar, ShopPanel, Ideas, Moods, NextDays, HomeNav), `cards.tsx` (TaskCard, WeekCard), `mosaic.tsx` and `food-photos.ts` (a meal's pictures: its dishes that have a photo, then its ingredients), MoodSheet, CookingMode (one step at a time, wake lock, finishing marks the meal cooked), NextWeekScreen (`/next-week`, read-only), DevPanel.
+- "Or make this tonight" (`dinnerIdeas` in `home/choices.ts`) lists only dinners the planner's rules allow; a tap swaps at once, with Undo.
 
 **Where it departs from the design**
 - The trade list shows only trades that keep the day rules: in the design's week that is Sattu paratha (Thu); Friday's noodles are left out by the rice rule.
@@ -241,7 +242,7 @@ Ported from `design/weekplan-reference-v4.html` and `groceries-reference-v4.html
 
 Ported from the `ask` page of `design/home-reference-v4.html`. Route `/want`, with a back arrow to home. `/want?food=fish` and `/want?way=protein` open a result directly; Home's chips use them.
 
-**Files**: `wants/placeholder.ts` (every new dish, price, diet swap and care note: PLACEHOLDER), `wants/apply.ts` (pure logic), `wants/view.ts` (screen text), `wants/components/` (WantScreen, WantCard), `i18n/want.ts`.
+**Files**: `wants/placeholder.ts` (every new dish, price, diet swap and care note: PLACEHOLDER), `wants/apply.ts` (pure logic), `wants/view.ts` (screen text), `wants/components/` (WantScreen; home's part is `Moods` in `home/components/sections.tsx`), `i18n/want.ts`.
 
 - **Typing** is matched locally against English, Hindi and Hinglish words (`WORDS`). There is no AI call. A miss says "We don’t have anything for “X” yet…".
 - **A dish for everyone**: at lunch it replaces the sabzi and the **dal stays**. If lunch had only a dal, the dish goes next to it (a thali). At dinner it is the dinner, on its base. It is **never carried into dinner**: a dinner that ate the lunch sabzi keeps that sabzi, now cooked fresh, and it stays on the grocery list. So a veg household's fish touches only the meal it picked. Tested.

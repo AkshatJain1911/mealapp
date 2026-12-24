@@ -1,24 +1,23 @@
 'use client';
 
 import { AnimatePresence, LazyMotion, MotionConfig, domMax } from 'framer-motion';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { MealSlot } from '@mealapp/core';
 import { DEV, addDaysIso, devClock, setDevClock, weekdayOfIso, type Moment } from '@/clock/clock';
 import { MEAL_TIMES } from '@/clock/meal-times';
 import { useMoment } from '@/clock/use-moment';
 import { introFontVar } from '@/first-run/intro-font';
 import { loadProfile } from '@/first-run/storage';
 import { useVisualViewportVars } from '@/first-run/use-visual-viewport';
-import thaliPhoto from '@/first-run/welcome/thali.webp';
 import { buildGroceryList } from '@/groceries/build-list';
 import { inCart, isOn, packsOf } from '@/groceries/compare';
 import { changedDishIds, compareNeeds, coveredOf } from '@/groceries/needs';
 import { baselineNow, needFor } from '@/groceries/week-need';
 import { joinAnd } from '@/groceries/text';
+import { DISH_PHOTOS } from '@/plan/food-looks';
 import type { GroceryList } from '@/groceries/types';
 import { ht, itemsText } from '@/i18n/home';
-import { WEEKDAYS_EN } from '@/i18n/plan';
 import { setupOpen } from '@/nav/flow';
 import { push, resumeSetup, startSetup, takeFlash } from '@/nav/nav';
 import { useNightPage } from '@/nav/use-night-page';
@@ -29,33 +28,36 @@ import { currentHousehold } from '@/plan/household';
 import { planSource } from '@/plan/source';
 import { startWeek, weekFrom } from '@/plan/start-week';
 import { applyTrade, canTrade, type Locked } from '@/plan/trade';
-import type { PlanDish, PlanState } from '@/plan/types';
+import type { PlanDish, PlanState, SwapSlot } from '@/plan/types';
 import { useMounted } from '@/plan/use-mounted';
 import { lunchText } from '@/plan/view';
 import { dayName, dayShort, placeIn, weekToPlan } from '@/plan/week';
 import { RecipeSheet } from '@/recipes/components/recipe-sheet';
 import { ingredientsOfFor, ownStepsFor, recipeForList, recipeIngredients } from '@/recipes/use';
 import { appStore, type UndoToken } from '@/store/app-store';
-import { NO_ORDER, emptyWeek, freshPlan, planOf, withPlan, type AppDoc, type FreshFor, type Need, type Rating } from '@/store/doc';
+import { NO_ORDER, emptyWeek, planOf, withPlan, type AppDoc, type Need, type Rating } from '@/store/doc';
 import { useAppDoc } from '@/store/use-app-doc';
-import { choicesFor, haveFrom, haveWithoutPlan, tonightChoices, type Choices, type NewChoice } from '../choices';
+import { choicesFor, dinnerIdeas, haveFrom, haveWithoutPlan, ideaChoice, tonightChoices, type Choices, type NewChoice } from '../choices';
 import { cookSteps } from '../cooking';
 import { baseIngredients, ingredientName, isBasic, type Mood } from '../dishes';
 import {
-  doorsText, hello, keepNote, mealKey, mealView, missedFact, missingFact, nextMeal, pickTask, recipeDishes, restTiles, slotPassed,
+  MAIN_SLOTS, dayMeals, greeting, keepNote, mealKey, mealView, missedFact, missingFact, nextMeal, pickTask, recipeDishes, shopText, slotPassed,
   soakFact, upcoming, type MainSlot, type MealView, type Task,
 } from '../model';
 import { confirmOrder, declineOrder, haveEverything, haveEverythingDoc, sendToApp } from '../order';
 import type { PlateOf } from '../plate';
-import { Doors, MealCard, OutCard, RateCard, SendIcon, TaskCard, Tiles, WeekCard, type TaskModel, type TileModel, type WeekRow } from './cards';
+import { TaskCard, WeekCard, type TaskModel, type WeekRow } from './cards';
 import { CookingMode } from './cooking-mode';
+import { DayOff, DayStrip, MealRail, type MealModel, type StripDay } from './day-meals';
 import { DevPanel, type Situation } from './dev-panel';
+import { photosFor } from './food-photos';
+import { Icon } from './icons';
 import { MoodSheet, type ChoiceGroup } from './mood-sheet';
+import { HomeNav, Ideas, Moods, NAV_PX, NextDays, Part, SearchBar, ShopPanel, type AheadDay, type Idea, type OnRow } from './sections';
 import { UndoToast } from '@/plan/components/undo-toast';
 import { dinnerSaving, earnDinner, unearnDinner } from '@/savings/model';
 import { wt } from '@/i18n/want';
 import { needsChoice, removeRepeat, turnOffWay, wayText } from '@/wants/apply';
-import { WantCard, type OnRow } from '@/wants/components/want-card';
 import { addonLines } from '@/wants/view';
 
 const TOAST_MS = 6500;
@@ -109,7 +111,7 @@ type Overlay =
   | { type: 'mood'; slot: MainSlot }
   | { type: 'cook'; slot: MainSlot }
   | { type: 'send' }
-  | { type: 'recipe'; dishes: PlanDish[]; slot: MainSlot }
+  | { type: 'recipe'; dishes: PlanDish[]; day: number; slot: MealSlot }
   | { type: 'dev' };
 
 type ToastState = { id: number; text: string; token: UndoToken | null };
@@ -140,13 +142,17 @@ function afterPurchase(d: AppDoc, bought: Readonly<Record<string, number>>): App
   return { ...d, week: { ...d.week, picks: { ...d.week.picks, qty, extra, off, again: {} } } };
 }
 
+/** Worked out once per plan: every dish is tried against the planner's rules. */
+const useDinnerIdeas = (plan: PlanState | null, day: number) => useMemo(() => (plan ? dinnerIdeas(plan, day) : null), [plan, day]);
+
 function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const router = useRouter();
   const [name] = useState(() => loadProfile().name.trim());
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [mood, setMood] = useState<Mood>('all');
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [tick, setTick] = useState(0);
+  /** The day being looked at, for as long as today lasts. */
+  const [picked, setPicked] = useState<{ on: string; day: number } | null>(null);
   const [soakLater, setSoakLater] = useState(false);
   const [planLater, setPlanLater] = useState(false);
   const [sundayLater, setSundayLater] = useState<string | null>(() => {
@@ -166,7 +172,6 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   // Memoised: planning a week is slow, and a new household object would plan it again on every render.
   const household = useMemo(() => stored?.household ?? currentHousehold(), [stored]);
   const PEOPLE = household.members.length;
-  const freshFor = useCallback<FreshFor>((weekOf, never) => planSource.makePlan(household, weekOf, never), [household]);
   const plan = useMemo<PlanState | null>(
     () => stored ?? (tonight ? planFromToday(emptyPlanFor(week.week_of), today, 0, tonight) : null),
     [stored, tonight, week.week_of, today],
@@ -183,7 +188,6 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const have = stored ? haveFrom({ bought: order.status === 'bought' ? order.bought : null, off: week.picks.off, listIds }) : haveWithoutPlan(week.picks.off);
 
   const next = plan && !ahead ? nextMeal(plan, today, minutes, week) : null;
-  const night = next?.kind === 'rate' || next?.kind === 'done';
   const lastDay = !!stored && today === 6 && !(sundayLater === iso && minutes < LAST_DAY_EVENING);
   const outTonightNoPlan = !stored && week.out[mealKey(today, 'dinner')] === true;
 
@@ -213,13 +217,11 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   /** One change to the shared store, with a toast whose Undo reverses only this change. */
   const act = (fn: (d: AppDoc) => AppDoc, text: string | null, undoable = true) => {
     const token = appStore.update(fn);
-    setTick((t) => t + 1);
     setToast(text ? { id: toastId(), text, token: undoable ? token : null } : null);
   };
   const undo = () => {
     if (toast?.token && appStore.canUndo(toast.token)) appStore.undo(toast.token);
     setToast(null);
-    setTick((t) => t + 1);
   };
   const close = () => setOverlay(null);
   const withWeek = (d: AppDoc, w: Partial<AppDoc['week']>): AppDoc => ({ ...d, week: { ...d.week, ...w } });
@@ -240,6 +242,9 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   const task: Task | null = stored && !lastDay
     ? pickTask({ status: order.status, missing, missed, need: needIds.length ? { ids: needIds, slot: needSlot, bought: order.status === 'bought' } : null, soak, toOrder: toBuy.length })
     : null;
+
+  // "New items" only when every one comes from a change to the week; an item the app was missing isn't new.
+  const allNew = order.status === 'bought' && toBuy.every((i) => !order.missing.some((m) => m === i.id));
 
   const confirmed = () => act((d) => afterPurchase(confirmOrder(d, new Date().toISOString()), d.week.order.sent?.items ?? {}), ht('toast.order_done'));
 
@@ -327,7 +332,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
       case 'order':
         return {
           first: false,
-          title: ht('task.order.title', { n: t.count }),
+          title: shopText(t.count),
           sub: ht('task.order.sub'),
           yes: { label: ht('task.order.yes'), href: '/groceries' },
           no: {
@@ -342,7 +347,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         const dishes = changedDishIds(toBuy, week.baseline).map((id) => lower(planSource.dish(id)?.name ?? id));
         return {
           first: false,
-          title: ht(t.count === 1 ? 'task.extra.title.one' : 'task.extra.title.other', { n: t.count }),
+          title: shopText(t.count, allNew),
           sub: dishes.length ? ht('task.extra.sub', { dishes: joinAnd(dishes) }) : upper(joinAnd(toBuy.map((i) => lower(ingredientName(i.id))))),
           yes: { label: ht('task.extra.yes'), href: '/groceries' },
           no: {
@@ -357,10 +362,12 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     }
   };
 
-  let shownTask: TaskModel | null = task ? taskModel(task) : null;
+  // What is left to buy has its own place on home, whatever else needs doing.
+  const shop = stored && order.status !== 'sent' && toBuy.length > 0 ? taskModel({ type: order.status === 'none' ? 'order' : 'extra', count: toBuy.length }) : null;
+  let shownTask: TaskModel | null = task && task.type !== 'order' && task.type !== 'extra' ? taskModel(task) : null;
   if (!stored && (tonight || outTonightNoPlan) && !planLater) {
     shownTask = {
-      first: false, title: ht('task.plan.title'), sub: ht('task.plan.sub'),
+      first: true, title: ht('task.plan.title'), sub: ht('task.plan.sub'),
       yes: { label: ht('task.plan.yes'), onClick: () => startSetup(router) }, no: { label: ht('task.plan.no'), onClick: () => setPlanLater(true) },
     };
   }
@@ -385,13 +392,12 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     }, ht('toast.traded', { dish: neu?.name ?? '', when: when(slot), old: old?.name ?? '', day: dayName(stored!.week.week_of, b) }));
   };
 
-  const pickDish = (slot: MainSlot, dish: PlanDish, fresh: NewChoice | null) => {
+  const pickDish = (slot: MainSlot, swapSlot: SwapSlot | null, dish: PlanDish, fresh: NewChoice | null) => {
     close();
-    if (!stored) {
+    if (!stored || !swapSlot) {
       act((d) => withWeek(d, { tonight: { day: today, dish_id: dish.id }, out: Object.fromEntries(Object.entries(d.week.out).filter(([k]) => k !== mealKey(today, 'dinner'))) }), ht('toast.picked', { dish: dish.name, when: when(slot) }));
       return;
     }
-    const swapSlot = choices!.slot!;
     const note = keepNote(stored, today, slot, ingredientsOf);
     const linked = planSource.applySwap(stored, today, swapSlot, dish.id).effect;
     const tail = fresh && order.status === 'none' ? ht('toast.added') : note;
@@ -413,7 +419,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
    * "items needed" task. Before ordering, the items simply join the list. Part of the save, so its
    * Undo takes both back.
    */
-  const needForRecipe = (slot: MainSlot) => (d: AppDoc, dishId: string): AppDoc => {
+  const needForRecipe = (day: number, slot: MealSlot) => (d: AppDoc, dishId: string): AppDoc => {
     const p = planOf(d);
     const r = d.recipes[dishId];
     const o = d.week.order;
@@ -422,7 +428,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     const l = compareNeeds({ need: needFor(p, d.recipes, d.week.addons), covered: coveredOf(o), baseline: d.week.baseline, days: p.week.days }).list;
     const items = l.items.filter((i) => ids.has(i.id) && !i.have);
     if (!items.length) return d;
-    const need: Need = { key: mealKey(today, slot), dish_id: dishId, ids: items.map((i) => i.id), cost_paise: items.reduce((n, i) => n + (i.seed_pack_paise ?? 0) * i.packs, 0) };
+    const need: Need = { key: mealKey(day, slot), dish_id: dishId, ids: items.map((i) => i.id), cost_paise: items.reduce((n, i) => n + (i.seed_pack_paise ?? 0) * i.packs, 0) };
     return withWeek(d, { need });
   };
 
@@ -469,7 +475,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     if (choices.home.length) {
       groups.push({
         title: ht(bought ? 'group.home' : 'group.basics'), note: ht(bought ? 'group.home.note' : 'group.basics.note'),
-        rows: choices.home.map((d) => ({ key: `h${d.id}`, name: d.name, meta: dishMeta(d), plate: dishPlate(d), right: '', onPick: () => pickDish(sheetSlot, d, null) })),
+        rows: choices.home.map((d) => ({ key: `h${d.id}`, name: d.name, meta: dishMeta(d), plate: dishPlate(d), right: '', onPick: () => pickDish(sheetSlot, choices.slot, d, null) })),
       });
     }
     if (choices.fresh.length) {
@@ -477,7 +483,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
         title: ht('group.new'), note: ht('group.new.note'),
         rows: choices.fresh.map((c) => ({
           key: `n${c.dish.id}`, name: c.dish.name, meta: ht('row.to_buy', { mins: c.dish.prep_mins, n: itemsText(c.missing.length) }),
-          plate: dishPlate(c.dish), right: '', onPick: () => pickDish(sheetSlot, c.dish, c),
+          plate: dishPlate(c.dish), right: '', onPick: () => pickDish(sheetSlot, choices.slot, c.dish, c),
         })),
       });
     }
@@ -485,15 +491,10 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
   }
 
   // ─── Cards ───
-  const greeting = (!plan && !outTonightNoPlan) || ahead ? ht('hello.back', { name }) : lastDay ? ht('hello.sunday') : next ? hello(next, name) : ht('hello.back', { name });
-  const cardSlot: MainSlot | null = next && (next.kind === 'meal' || next.kind === 'out') ? next.slot : null;
-  const cardView = plan && cardSlot ? mealView(plan, today, cardSlot) : null;
-
   // Planned once (it is slow), then cut to what is left of today as the clock moves.
   // The same week "See the plan" makes (plan/start-week.ts): the days left in this one, or the next.
   const planFor = weekToPlan(moment);
   const freshNoPlan = useMemo(() => (stored ? null : weekFrom(household, doc, moment)), [stored, planFor, iso, doc.never, doc.planned, household]); // eslint-disable-line react-hooks/exhaustive-deps
-  const nextWeek = useMemo(() => (today === 6 ? freshPlan(addDaysIso(week.week_of, 7), freshFor, doc.never) : null), [today, week.week_of, doc.never, freshFor]);
   const thaliRow = (p: PlanState, day: number): WeekRow => ({ day: dayShort(p.week.week_of, day), food: lunchText(p, day), plate: { kind: 'thali', dishes: planSource.dayDishes(p, day) } });
 
   const startCooking = (slot: MainSlot) => {
@@ -533,66 +534,114 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     }), null);
   };
 
-  let card: React.ReactNode = null;
+  /** The day on show: today until another one is tapped. */
+  const day = stored && picked?.on === iso ? picked.day : today;
+  const photosOf = (v: MealView | null, most: number) => {
+    const dishes = v ? recipeDishes(v) : [];
+    return photosFor(dishes.map((d) => d.id), dishes.flatMap((d) => ingredientsOf(d.id)), most);
+  };
+  const onDay = plan ? dayMeals(plan, day, today, minutes, next, week) : [];
+  const meals = onDay.map(({ slot, state, view }): MealModel => {
+    const dishes = view ? recipeDishes(view) : [];
+    const main = MAIN_SLOTS.find((x) => x === slot) ?? null;
+    const ahead = state === 'next' || state === 'later';
+    const cookable = ahead && day === today && next !== null && main !== null;
+    const off = state === 'out' || state === 'skipped';
+    const canMood = cookable && !view?.leftovers;
+    return {
+      slot, state,
+      name: view?.name ?? '',
+      meta: off ? (day === today && state === 'out' && main && stored ? ht('out.text', { keep: keepNote(stored, today, main, ingredientsOf) }) : '') : [view?.meta, ...addonLines(week.addons, day, slot)].filter(Boolean).join('. '),
+      photos: photosOf(view, 3),
+      plate: plateOfView(view),
+      mine: dishes.some((d) => doc.recipes[d.id]?.on === true),
+      onCook: cookable ? () => startCooking(main) : null,
+      onRecipe: dishes.length && !off ? () => { setToast(null); setOverlay({ type: 'recipe', dishes, day, slot }); } : null,
+      onMood: canMood ? () => { setMood('all'); setToast(null); setOverlay({ type: 'mood', slot: main }); } : null,
+      changeHref: stored && ((ahead && !canMood) || (off && day > today)) ? `/plan?day=${day}` : null,
+      onBack: off && day === today && main && !slotPassed(slot, minutes) ? () => cookingAfterAll(main) : null,
+      rated: week.rated[rateKey] ?? null,
+      onRate: state === 'rate' ? rate : null,
+    };
+  });
+  /** Nothing to cook that day. */
+  const dayOff = meals.every((x) => x.state === 'out' || x.state === 'skipped');
+  const start = Math.max(0, meals.findIndex((x) => x.state === 'next' || x.state === 'rate'), day === today && next?.kind === 'done' ? meals.length - 1 : 0);
+
+  let main: React.ReactNode;
   if (!plan && !outTonightNoPlan) {
     const later = planFor !== week.week_of;
     const rows: WeekRow[] = later ? [] : [{ day: dayShort(iso, 0), food: ht('week.you_choose'), plate: { kind: 'empty' } }];
     for (let d = later ? 0 : today + 1; freshNoPlan && d < 7 && rows.length < 4; d++) rows.push(thaliRow(freshNoPlan, d));
-    card = (
-      <WeekCard title={ht('week.noplan.title')} text={ht(later ? 'week.noplan.next' : 'week.noplan.text')} rows={rows}
+    main = (
+      <WeekCard text={ht(later ? 'week.noplan.next' : 'week.noplan.text')} rows={rows}
         go={{ label: ht('week.noplan.go'), onClick: () => startSetup(router) }}
         alt={{ label: ht('week.noplan.alt'), onClick: () => { setMood('all'); setOverlay({ type: 'mood', slot: 'dinner' }); } }} />
     );
-  } else if (outTonightNoPlan && !tonight) {
-    card = <OutCard text={ht('out.text_noplan')} onBack={() => act((d) => withWeek(d, { out: {} }), null)} />;
-  } else if (ahead && stored) {
-    card = (
-      <WeekCard title={ht('week.ahead.title', { day: ht(ahead === 1 ? 'week.ahead.tomorrow' : 'week.ahead.on') })} text={ht('week.ahead.text')}
-        rows={[0, 1, 2, 3].map((d) => thaliRow(stored, d))} go={{ label: ht('week.ahead.go'), href: '/plan' }} />
-    );
-  } else if (lastDay && nextWeek) {
-    card = (
-      <WeekCard title={ht('week.sunday.title')} text={ht('week.sunday.text')} rows={[0, 1, 2, 3].map((d) => thaliRow(nextWeek, d))}
-        go={{ label: ht('week.sunday.go'), onClick: () => push(router, '/next-week') }}
-        alt={{
-          label: ht('week.sunday.alt'),
-          onClick: () => {
-            try { window.localStorage.setItem(SUNDAY_LATER_KEY, iso); } catch { /* storage blocked: it just stays */ }
-            setSundayLater(iso);
-            setTick((t) => t + 1);
-            setToast({ id: toastId(), text: ht('toast.remind'), token: null });
-          },
-        }} />
-    );
-  } else if (next?.kind === 'meal' && cardView && plan) {
-    const slot = next.slot;
-    const dishes = recipeDishes(cardView);
-    card = (
-      <MealCard
-        when={ht(`when.${slot}`)}
-        name={cardView.name}
-        meta={[cardView.meta, ...addonLines(week.addons, today, slot)].join('. ')}
-        plate={plateOfView(cardView)}
-        mine={dishes.some((d) => doc.recipes[d.id]?.on === true)}
-        onRecipe={dishes.length ? () => { setToast(null); setOverlay({ type: 'recipe', dishes, slot }); } : null}
-        onCook={() => startCooking(slot)}
-        onMood={cardView.leftovers ? null : () => { setMood('all'); setToast(null); setOverlay({ type: 'mood', slot }); }}
-      />
-    );
-  } else if (next?.kind === 'out') {
-    const slot = next.slot;
-    card = <OutCard text={stored ? ht('out.text', { keep: keepNote(stored, today, slot, ingredientsOf) }) : ht('out.text_noplan')} onBack={() => cookingAfterAll(slot)} />;
-  } else if (next?.kind === 'rate' && rateDish) {
-    card = <RateCard dish={lower(rateDish.name)} plate={plateOfView(plan ? mealView(plan, today, 'dinner') : null)} rated={week.rated[rateKey] ?? null} onRate={rate} />;
+  } else if (!plan) {
+    main = <DayOff title={ht('out.title')} text={ht('out.text_noplan')} onBack={() => act((d) => withWeek(d, { out: {} }), null)} href={null} />;
+  } else if (dayOff) {
+    const nowOut = day === today && next?.kind === 'out' ? next.slot : null;
+    main = nowOut
+      ? <DayOff title={ht('out.title')} text={stored ? ht('out.text', { keep: keepNote(stored, today, nowOut, ingredientsOf) }) : ht('out.text_noplan')} onBack={() => cookingAfterAll(nowOut)} href={null} />
+      : <DayOff title={ht(meals.some((x) => x.state === 'out') ? 'tile.out' : 'tile.skipped')} text={ht('out.day')} onBack={null} href={day >= today ? `/plan?day=${day}` : null} />;
+  } else {
+    main = <MealRail key={`${week.week_of}:${day}`} meals={meals} start={start} />;
   }
 
-  const tiles: TileModel[] = stored && (lastDay || next)
-    ? restTiles(stored, today, lastDay ? null : night ? 'dinner' : cardSlot, lastDay ? 'breakfast' : night ? 'night' : cardSlot ?? 'night', week)
-      .map((t) => ({ key: t.slot, label: t.label, name: t.name, plate: plateOfView(t.view), faded: t.faded }))
+  /** Something about the week itself, above everything else. */
+  let notice: TaskModel | null = null;
+  if (ahead && stored) {
+    notice = { first: true, title: ht('week.ahead.title', { day: ht(ahead === 1 ? 'week.ahead.tomorrow' : 'week.ahead.on') }), sub: ht('week.ahead.text'), yes: { label: ht('week.ahead.go'), href: '/plan' } };
+  } else if (lastDay) {
+    notice = {
+      first: true, title: ht('week.sunday.title'), sub: ht('week.sunday.text'),
+      yes: { label: ht('week.sunday.go'), onClick: () => push(router, '/next-week') },
+      no: {
+        label: ht('week.sunday.alt'),
+        onClick: () => {
+          try { window.localStorage.setItem(SUNDAY_LATER_KEY, iso); } catch { /* storage blocked: it just stays */ }
+          setSundayLater(iso);
+          setToast({ id: toastId(), text: ht('toast.remind'), token: null });
+        },
+      },
+    };
+  }
+
+  const strip: StripDay[] = stored
+    ? stored.week.days.map((x, d) => ({
+        date: x.date, label: d === today && !ahead ? ht('strip.today') : dayShort(stored.week.week_of, d), gone: d < today,
+        empty: d < today && Object.keys(x.meals).length === 0,
+      }))
     : [];
-  // "New items" only when every one comes from a change to the week; an item the app was missing isn't new.
-  const allNew = order.status === 'bought' && toBuy.every((i) => !order.missing.some((m) => m === i.id));
-  const doors = stored ? doorsText(stored, ahead ? 6 : today, night, toBuy.length, needIds.length, allNew) : null;
+
+  // ─── Other dinners for tonight ───
+  const canChangeDinner = !!stored && !ahead && ups.includes('dinner') && dinnerV !== null && !dinnerV.leftovers;
+  const other = useDinnerIdeas(canChangeDinner ? stored : null, today);
+  const ideas: Idea[] = (other?.dishes ?? [])
+    .map((dish) => ({ dish, photos: photosFor([dish.id], ingredientsOf(dish.id), 3), need: ideaChoice(dish, have, ingredientsOf) }))
+    .filter((x) => x.photos.length > 0 && x.need !== null)
+    .sort((a, b) => Number(!!DISH_PHOTOS[b.dish.id]) - Number(!!DISH_PHOTOS[a.dish.id]))
+    .slice(0, 8)
+    .map(({ dish, photos, need }) => ({
+      dish, photos,
+      meta: need!.missing.length ? ht('row.to_buy', { mins: dish.prep_mins, n: itemsText(need!.missing.length) }) : ht('meal.mins', { mins: dish.prep_mins }),
+      onPick: () => pickDish('dinner', other!.slot, dish, need!.missing.length ? need : null),
+    }));
+
+  // ─── The days after today ───
+  const aheadDays: AheadDay[] = stored
+    ? stored.week.days.map((_, d) => d).filter((d) => d > today).slice(0, 3).map((d) => {
+        const on = dayMeals(stored, d, today, minutes, next, week).filter((x) => x.state === 'later');
+        const at = (slot: MealSlot) => on.find((x) => x.slot === slot)?.view ?? null;
+        const top = at('lunch') ?? at('dinner') ?? at('breakfast');
+        const dinner = at('lunch') ? at('dinner') : null;
+        return {
+          href: `/plan?day=${d}`, label: d === today + 1 && !ahead ? ht('ahead.tomorrow') : dayShort(stored.week.week_of, d),
+          name: top?.name ?? ht('tile.out'), dinner: dinner?.name ?? null, photos: photosOf(top, 3),
+        };
+      })
+    : [];
 
   // ─── Want something specific? ───
   const wantOn: OnRow[] = [];
@@ -607,7 +656,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     wantOn.push({ id: r.id, text: wt('card.repeat', { dish: dish.name, who: r.who === 'me' ? ' for you' : '' }), onOff: () => act((d) => removeRepeat(d, r.id), wt('toast.repeat_off')) });
   }
   const choiceRows = plan ? needsChoice(doc, { day: today, minutes }) : [];
-  const wantCard = <WantCard on={wantOn} choice={choiceRows.length ? { n: new Set(choiceRows.map((r) => `${r.day}:${r.meal}`)).size, href: `/plan?day=${choiceRows[0]!.day}` } : null} />;
+  const choice = choiceRows.length ? { n: new Set(choiceRows.map((r) => `${r.day}:${r.meal}`)).size, href: `/plan?day=${choiceRows[0]!.day}` } : null;
 
   // ─── Cooking mode ───
   const cookSlot = overlay?.type === 'cook' ? overlay.slot : null;
@@ -662,53 +711,49 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
     setToast(null);
   };
 
-  // The meal card is up: the header offers today's menu for the cook.
-  const mealShown = !lastDay && next?.kind === 'meal' && cardView !== null;
-  const doorPlate: PlateOf = stored ? { kind: 'thali', dishes: planSource.dayDishes(stored, ahead ? 0 : Math.min(6, today + 1)) } : { kind: 'empty' };
+  // Something is still to be cooked today: the header offers today's menu for the cook.
+  const toCook = plan !== null && !ahead && dayMeals(plan, today, today, minutes, next, week).some((x) => x.state === 'next' || x.state === 'later');
   const sheetOpen = overlay !== null;
-  const anim = tick === 0 ? '' : tick % 2 ? 'hm-a' : 'hm-b';
   const shownToast = toast && { id: toast.id, text: toast.text, undo: toast.token && appStore.canUndo(toast.token) ? toast.token : null };
 
   // The design has no CSS reset: text without its own line-height is "normal", not preflight's 1.5.
   return (
-    <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      {/* No meal to show: the thali looks in from the corner instead. */}
-      {!mealShown && (
-        <div aria-hidden="true" className="pointer-events-none absolute -top-[190px] -right-[170px] size-[400px] opacity-60">
-          <Image src={thaliPhoto} alt="" sizes="400px" className="plate-turn size-full" draggable={false} loading="eager" />
-          <div className="absolute inset-0 bg-[linear-gradient(200deg,transparent_35%,var(--color-paper)_72%)]" />
-        </div>
-      )}
+    <div className="relative mx-auto flex h-full w-full max-w-[430px] flex-col overflow-hidden leading-[normal] text-ink">
       <div inert={sheetOpen} className="relative flex min-h-0 flex-1 flex-col">
-        <div className={`wp-scroll min-h-0 flex-1 basis-0 overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`}>
-          <div className={`${anim} flex flex-col gap-[10px] px-4 pt-5`} style={{ paddingBottom: 'calc(24px + env(safe-area-inset-bottom))' }}>
-            <div className="flex items-center justify-between px-[6px] pb-1">
-              <div className="min-w-0">
-                <h1 className="m-0 text-[30px] leading-[1.15] font-bold tracking-[-1.1px]">{WEEKDAYS_EN[moment.weekday]}</h1>
-                <div className="mt-[2px] text-[14px] font-medium text-muted">{greeting}</div>
-              </div>
-              {mealShown && (
-                <button type="button" onClick={() => setOverlay({ type: 'send' })} aria-label={ht('meal.send')} className="glass flex size-[46px] items-center justify-center rounded-full border-0 text-ink">
-                  <SendIcon />
-                </button>
-              )}
-            </div>
-            {shownTask?.first && <TaskCard task={shownTask} />}
-            {card}
-            {shownTask && !shownTask.first && <TaskCard task={shownTask} />}
-            {wantCard}
-            {tiles.length > 0 && <Tiles tiles={tiles} />}
-            {doors && <Doors week={doors.week} shop={doors.shop} plate={doorPlate} items={toBuy.map((i) => i.id)} />}
-            {DEV && (
-              <button type="button" onClick={() => setOverlay({ type: 'dev' })} className="mx-auto mt-2 h-11 rounded-full border-0 bg-card px-5 text-[14px] font-semibold text-ink">
-                Dev: try different moments
+        <main className={`gr-scroll min-h-0 flex-1 basis-0 overflow-x-hidden overscroll-contain ${sheetOpen ? 'overflow-hidden' : 'overflow-y-auto'}`} style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: `calc(${NAV_PX + 28}px + env(safe-area-inset-bottom))` }}>
+          <header className="flex min-h-[82px] items-center justify-between px-5 pt-5 pb-4 max-[374px]:min-h-[66px] max-[374px]:pt-3 max-[374px]:pb-2">
+            <h1 className="m-0 min-w-0 truncate pr-3 text-[25px] leading-[1.25] font-semibold tracking-[-1px] max-[374px]:text-[19px]">{greeting(moment.minutes, name)}</h1>
+            {toCook && (
+              <button type="button" onClick={() => setOverlay({ type: 'send' })} aria-label={ht('meal.send')} className="press-pop flex size-[46px] shrink-0 items-center justify-center rounded-full border-0 bg-[#1E1E1B] text-ink">
+                <Icon name="send" size={20} />
               </button>
             )}
-          </div>
-        </div>
+          </header>
+          <SearchBar diet={household.diet} />
+          {notice && <div className="mt-4"><TaskCard task={notice} /></div>}
+          {shownTask?.first && <div className="mt-4"><TaskCard task={shownTask} /></div>}
+          {strip.length > 0 && <DayStrip days={strip} at={day} onPick={(d) => setPicked({ on: iso, day: d })} />}
+          {main}
+          {shownTask && !shownTask.first && <div className="mt-6"><TaskCard task={shownTask} /></div>}
+          {stored && order.status !== 'sent' && (
+            <Part>
+              <ShopPanel title={shop?.title ?? shopText(0)} sub={shop?.sub ?? ht('shop.done')} items={toBuy.map((i) => i.id)}
+                order={shop?.yes ?? { label: ht('shop.see'), href: '/groceries' }} have={shop?.no ?? null} />
+            </Part>
+          )}
+          {ideas.length > 1 && <Part title={ht('ideas.title')}><Ideas ideas={ideas} /></Part>}
+          <Part title={ht('sheet.moods')}><Moods diet={household.diet} on={wantOn} choice={choice} /></Part>
+          {aheadDays.length > 0 && <Part title={ht('ahead.title')}><NextDays days={aheadDays} /></Part>}
+          {DEV && (
+            <button type="button" onClick={() => setOverlay({ type: 'dev' })} className="mx-auto mt-8 block h-11 rounded-full border-0 bg-card px-5 text-[14px] font-semibold text-ink">
+              Dev: try different moments
+            </button>
+          )}
+        </main>
+        <HomeNav toGet={toBuy.length} shop={stored ? shopText(toBuy.length, allNew) : ht('week.noplan.title')} />
       </div>
 
-      <UndoToast toast={shownToast} onUndo={undo} bottom={20} />
+      <UndoToast toast={shownToast} onUndo={undo} bottom={NAV_PX + 12} />
 
       <AnimatePresence>
         {overlay?.type === 'mood' && choices && (
@@ -739,7 +784,7 @@ function HomeBody({ doc, moment }: { doc: AppDoc; moment: Moment }) {
             key="recipe"
             dishes={overlay.dishes}
             people={PEOPLE}
-            alsoOnSave={needForRecipe(overlay.slot)}
+            alsoOnSave={needForRecipe(overlay.day, overlay.slot)}
             onToast={(text, token) => setToast({ id: toastId(), text, token })}
             onClose={close}
           />

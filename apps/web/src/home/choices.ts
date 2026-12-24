@@ -60,18 +60,25 @@ export function haveFrom(args: {
 /** With no plan: staples and masalas count as at home, plus "already have it" ticks. */
 export const haveWithoutPlan = (off: Readonly<Record<string, true>>): Have => (id) => isBasic(id) || keeps(id) || off[id] === true;
 
+/** A dish and what would have to be bought for it; null without a recipe (we can't say what it needs). */
+function withMissing(dish: PlanDish, have: Have, ingredientsOf: (id: string) => string[]): NewChoice | null {
+  const ids = ingredientsOf(dish.id);
+  if (ids.length === 0) return null;
+  const missing = [...new Set(ids.filter((id) => !have(id)))];
+  return { dish, missing, cost_paise: missing.reduce((n, id) => n + packCost(id), 0) };
+}
+
 function split(alts: readonly PlanDish[], have: Have, ingredientsOf: (id: string) => string[], mood: Mood): { home: PlanDish[]; fresh: NewChoice[] } {
   const home: PlanDish[] = [];
   const fresh: NewChoice[] = [];
   for (const dish of alts) {
     if (!fitsMood(dish, mood)) continue;
-    const ids = ingredientsOf(dish.id);
-    if (ids.length === 0) continue; // no recipe: can't say what it needs
-    const missing = [...new Set(ids.filter((id) => !have(id)))];
-    if (missing.length === 0) {
+    const c = withMissing(dish, have, ingredientsOf);
+    if (!c) continue;
+    if (c.missing.length === 0) {
       if (home.length < LIMIT) home.push(dish);
     } else if (fresh.length < LIMIT) {
-      fresh.push({ dish, missing, cost_paise: missing.reduce((n, id) => n + packCost(id), 0) });
+      fresh.push(c);
     }
   }
   return { home, fresh };
@@ -104,6 +111,13 @@ export function choicesFor(a: {
   const alts = slot ? src.getAlternatives(plan, day, slot).map((x) => x.dish).filter((x) => x.id !== LEFTOVERS_ID) : [];
   return { slot, trade, ...split(alts, a.have, a.ingredientsOf, mood) };
 }
+
+/** "Or make this tonight": every dish the planner's rules allow instead of today's dinner, and its place in the plan. */
+export function dinnerIdeas(plan: PlanState, day: number): { slot: SwapSlot; dishes: PlanDish[] } | null {
+  const slot = swapSlotFor(plan, day, 'dinner');
+  return slot && { slot, dishes: src.getAlternatives(plan, day, slot).map((x) => x.dish).filter((x) => x.id !== LEFTOVERS_ID) };
+}
+export const ideaChoice = withMissing;
 
 /** "Just help me with tonight", with no plan: any dinner this household eats today, its cuisines first, never the "never" ones. */
 export function tonightChoices(a: { household: Household; date: string; never: Readonly<Record<string, true>>; mood: Mood; have: Have; ingredientsOf: (id: string) => string[] }): Choices {

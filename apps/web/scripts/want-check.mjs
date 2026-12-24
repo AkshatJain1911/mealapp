@@ -51,7 +51,7 @@ try {
 
   await home();
   const card = page.getByRole('link', { name: 'Want something specific?' });
-  check(await card.isVisible(), 'purple card on home');
+  check(await card.isVisible(), 'the search bar on home');
   await card.scrollIntoViewIfNeeded();
   await shot('01-home-card');
 
@@ -85,9 +85,10 @@ try {
   check(d.week.addons.length === 1 && d.week.addons[0].dish_id === 'fish-curry' && d.week.addons[0].key === '0:lunch', 'stored as an add-on');
 
   await page.goto(`${base}/groceries`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('heading', { name: 'New for your changes' }).waitFor({ timeout: 8000 });
-  await page.getByRole('button', { name: /fish, curry cut/i, expanded: false }).first().click();
-  check(await page.getByText(/fish curry for you/i).first().isVisible(), 'groceries name the portion');
+  // Groceries are by dish: the fish is on the list, under all items.
+  await page.getByRole('button', { name: 'All items' }).click();
+  await page.getByRole('checkbox', { name: /fish/i }).first().waitFor({ timeout: 8000 });
+  check(await page.getByRole('checkbox', { name: /fish/i, checked: true }).first().isVisible(), 'the fish is on the grocery list');
   await shot('08-groceries-fish-me');
 
   await page.goto(`${base}/plan?day=0`, { waitUntil: 'domcontentloaded' });

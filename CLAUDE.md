@@ -307,6 +307,9 @@ Week      week_of (Monday, IST), days: Day[7]
   the days already gone still show their dishes, faded and locked (`PlanState.gone`, to look at only: never bought, cooked or counted). No Undo, no prices. The evening snack is planned and bought but has no
   tab. The detailed "Your week" is for after setup. **In a household's first plan ever, all of Sunday is eating out**
   (`start-week.ts`); later weeks don't assume it. "Eating out" is offered only on a plate's own page.
+- **Home** (founder-approved, late Dec 2026) is a full page: search, the week in a strip, the day's meals as photo cards, what is left to
+  buy, other dinners for tonight, cravings and the next few days, with a bar at the bottom (Home, Your week, Groceries, Craving). The
+  founder wants plenty on it, on black with lime, green and cream. No prices.
 - **The web plan (`/plan`) runs this planner** (Dec 2026, `apps/web/src/plan/planner-source.ts`): the week comes from the onboarding
   answers, swaps are held to `validateDay()` and re-costed as one shopping list, and changed answers plan the week again.
 - How often rice appears depends on the household's cereal regime (see Consumption model). It is a

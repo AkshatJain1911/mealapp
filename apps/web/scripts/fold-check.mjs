@@ -60,8 +60,8 @@ try {
       await dev(s);
       await home();
       if (viewport.height === 844) {
-        const boxes = await Promise.all(['Start cooking', 'Not feeling this?'].map((n) => page.getByRole('button', { name: n }).boundingBox()));
-        const card = await page.getByText('Dinner tonight').boundingBox();
+        const boxes = await Promise.all(['Start cooking', 'Not feeling this?'].map((n) => page.getByRole('button', { name: n }).first().boundingBox()));
+        const card = await page.getByText('Dinner, up next').boundingBox();
         const ok = card && boxes.every((b) => b && b.y >= 0 && b.y + b.height <= 844);
         check(!!ok, `390x844 "${s}": dinner and both buttons on screen (${boxes.map((b) => (b ? Math.round(b.y + b.height) : 'none')).join(', ')} ≤ 844)`);
       }
