@@ -22,11 +22,11 @@ const STEPS = ['planning.meals', 'planning.budget', 'planning.groceries', 'plann
 const DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 /** How long the loader stays: the bar fills over it, and it ends with the week full. A saved plan skips it. */
-export const LOADER_MS = 9000;
+export const LOADER_MS = 6500;
 /** Time kept for the week to land day by day, however long planning took. */
-export const REVEAL_MS = 4500;
+export const REVEAL_MS = 4000;
 /** At the end, the whole week stays up this long. */
-const FINALE_MS = 1700;
+const FINALE_MS = 1300;
 
 /**
  * Shown while a week is planned: a ring of real dishes spins to a stop, and the person's own days land in

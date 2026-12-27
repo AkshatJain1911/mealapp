@@ -19,11 +19,13 @@ const fontVars = [inter, devanagari, bengali, tamil, telugu, kannada, gujarati].
 export const metadata: Metadata = {
   title: t('app.name'),
   description: t('app.description'),
+  // On an iPhone's home screen: full screen, under a black status bar.
+  appleWebApp: { capable: true, title: t('app.name'), statusBarStyle: 'black' },
 };
 
 // resizes-content: Android Chrome shrinks the layout for the keyboard. iOS Safari ignores it; the
 // first-run shell follows the visual viewport instead (use-visual-viewport.ts).
-export const viewport: Viewport = { themeColor: '#efede7', viewportFit: 'cover', interactiveWidget: 'resizes-content' };
+export const viewport: Viewport = { themeColor: '#0b0b0a', viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (

@@ -148,6 +148,7 @@ There is no bottom bar (removed with its component). From `design/flow-screens.p
 - Every new week opens the same way, without onboarding: the week, "Looks good", home. Straight after the last week it is already planned; after a break `/plan` makes it behind the loader. Home's "Plan the rest of this week" is only for older saves (and the dev panel).
 
 **After setup** the app always opens on home.
+- **Installable** (Dec 2026): "Add to Home Screen" gives the app its own icon and opens it full screen (`app/manifest.ts`, `appleWebApp` in `app/layout.tsx`). `node scripts/app-icons.mjs` draws the icons (the thali logo on lime). On an iPhone the installed app keeps its own storage, so setup is done once more there. Android installs only from an https address (or localhost); over the Wi-Fi address it makes a plain shortcut. No service worker: nothing works offline yet.
 - Home is a full page with a bar at the bottom (Home, Your week, Groceries with the number of items, Craving). The bar is on home only: the pages it opens have a back arrow to home.
 - `/plan` from home: back arrow, "Your week" (25 px; 22 px below 375 px so it stays on one line beside the toggle), no total bar. Changes save as they are made, as before.
 - `/groceries` from home: back arrow to home. Only what is still needed is priced and ordered (bought packs come off, as before).

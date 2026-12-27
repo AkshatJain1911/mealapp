@@ -43,7 +43,7 @@ const states = {
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 try {
-  // Plan the week once (behind the 9 s loader) and reuse it for every shot.
+  // Plan the week once (behind the 6.5 s loader) and reuse it for every shot.
   const planned = await plannedState(browser, base, MONDAY);
   for (const size of sizes) {
     for (const [name, act] of Object.entries(states)) {

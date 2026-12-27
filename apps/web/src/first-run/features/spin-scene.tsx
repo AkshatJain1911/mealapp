@@ -37,9 +37,10 @@ const at = (deg: number, r: number) => `${(R + r * Math.sin((deg * Math.PI) / 18
 const WEDGE = `M${R} ${R}L${at(-SEG / 2, R)}A${R} ${R} 0 0 1 ${at(SEG / 2, R)}Z`;
 const plateX = (day: number) => 14 + 46 * (day + 0.5);
 
-const TURN = 2; // seconds for the wheel to come to rest
-const HOLD = 1.25; // the result stays up to be read
-const FLY = 0.42; // then goes to its day
+const TURN = 1; // seconds for the wheel to come to rest
+const HOLD = 0.65; // the result stays up to be read
+const FLY = 0.28; // then goes to its day
+const FINGER = 0.8; // the finger comes, taps halfway, and leaves
 const wait = (s: number, ids: number[], fn: () => void) => ids.push(window.setTimeout(fn, s * 1000));
 
 /** ask: waiting for a tap; turn: spinning; won: the result is up; fly: it is on its way to its day. */
@@ -58,7 +59,7 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
 
   const spin = useCallback((d: number, then?: () => void) => {
     const turn = still ? 0 : TURN;
-    set((s) => ({ rot: Math.ceil(s.rot / 360) * 360 + 360 * 4 - LANDS[d]! * SEG, day: d, phase: 'turn', filled: d }));
+    set((s) => ({ rot: Math.ceil(s.rot / 360) * 360 + 360 * 3 - LANDS[d]! * SEG, day: d, phase: 'turn', filled: d }));
     wait(turn, timers.current, () => set((s) => ({ ...s, phase: 'won' })));
     wait(turn + HOLD, timers.current, () => set((s) => ({ ...s, phase: 'fly' })));
     wait(turn + HOLD + (still ? 0 : FLY * 0.8), timers.current, () => {
@@ -71,13 +72,13 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
     if (still) return;
     const ids = timers.current;
     const press = (d: number, after: number, then: () => void) => {
-      wait(after - 0.75, ids, () => setTap(d + 1));
+      wait(after - FINGER / 2, ids, () => setTap(d + 1));
       wait(after, ids, () => spin(d, then));
     };
-    press(0, 1.35, () => press(1, 0.95, () => {
+    press(0, 0.55, () => press(1, 0.45, () => {
       // Then the rest of the week falls into place.
-      for (let n = 3; n <= 7; n++) wait(0.35 + (n - 3) * 0.17, ids, () => set((s) => ({ ...s, filled: n, day: n - 1 })));
-      wait(1.2, ids, () => setDemo(false));
+      for (let n = 3; n <= 7; n++) wait(0.05 + (n - 3) * 0.05, ids, () => set((s) => ({ ...s, filled: n, day: n - 1 })));
+      wait(0.4, ids, () => setDemo(false));
     }));
     return () => { ids.forEach(clearTimeout); ids.length = 0; };
   }, [still, spin]);
@@ -141,7 +142,7 @@ export function SpinScene({ lang, still }: { lang: LanguageCode; still: boolean 
       <div aria-hidden="true">
         {/* A finger shows where to tap. */}
         {demo && tap > 0 && phase !== 'won' && phase !== 'fly' && filled < 2 && (
-          <m.svg key={`f${tap}`} width="58" height="58" viewBox="0 0 24 24" className="absolute z-20 drop-shadow-[0_6px_10px_rgb(0_0_0/0.6)]" style={{ left: CX - 6, top: CY + 2, originX: 0.33, originY: 0.1 }} initial={{ x: 70, y: 80, opacity: 0 }} animate={{ x: [70, 0, 0, 0, 40], y: [80, 6, 0, 6, 60], scale: [1, 1, 0.84, 1, 1], opacity: [0, 1, 1, 1, 0] }} transition={{ duration: 1.5, times: [0, 0.38, 0.5, 0.62, 1], ease: 'easeOut' }}>
+          <m.svg key={`f${tap}`} width="58" height="58" viewBox="0 0 24 24" className="absolute z-20 drop-shadow-[0_6px_10px_rgb(0_0_0/0.6)]" style={{ left: CX - 6, top: CY + 2, originX: 0.33, originY: 0.1 }} initial={{ x: 70, y: 80, opacity: 0 }} animate={{ x: [70, 0, 0, 0, 40], y: [80, 6, 0, 6, 60], scale: [1, 1, 0.84, 1, 1], opacity: [0, 1, 1, 1, 0] }} transition={{ duration: FINGER, times: [0, 0.38, 0.5, 0.62, 1], ease: 'easeOut' }}>
             <path d="M6 4a2 2 0 0 1 4 0v5a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L6 14Z" fill="#fbfaf5" stroke="#0b0b0a" strokeWidth="1.2" strokeLinejoin="round" />
           </m.svg>
         )}

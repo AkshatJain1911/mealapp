@@ -1,5 +1,5 @@
 // A finished setup and a saved plan for the browser scripts: /groceries needs both. Planning shows its
-// loader for 9 s, so it runs once and the storage is reused.
+// loader for 6.5 s, so it runs once and the storage is reused.
 const profile = JSON.stringify({ language: 'en', name: 'Akshat', completed: true });
 const draft = JSON.stringify({
   goals: [], members: ['large', 'medium', 'medium'], budget_per_person_weekly_paise: 175000, diet: 'veg',

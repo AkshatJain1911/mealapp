@@ -3,6 +3,7 @@
 import { AnimatePresence, LazyMotion, MotionConfig, domMax, m } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useNightPage } from '@/nav/use-night-page';
 import { isSetupDone } from '@/app/onboarding/draft-store';
 import { HomeScreen } from '@/home/components/home-screen';
 import { t } from '@/i18n';
@@ -48,6 +49,7 @@ function entryPhase(p: FirstRunProfile): Phase {
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export function FirstRun() {
+  useNightPage();
   return (
     <LazyMotion features={domMax} strict>
       <MotionConfig reducedMotion="user">
@@ -113,13 +115,6 @@ function Flow() {
 
   useEffect(() => {
     if (phase === 'home') splashShown = true;
-  }, [phase]);
-
-  // Browser chrome follows the screen: dark for the intro, light again on leaving it.
-  useEffect(() => {
-    const chrome = (c: string) => document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c);
-    chrome(phase === 'home' ? '#efede7' : '#0b0b0a');
-    return () => chrome('#efede7');
   }, [phase]);
 
   const update = (patch: Partial<FirstRunProfile>) => setProfile((p) => ({ ...p, ...patch }));

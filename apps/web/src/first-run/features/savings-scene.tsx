@@ -15,11 +15,11 @@ const px = (rupees: number) => (rupees / ORDERED) * TALL;
 const BOX = TALL / DAYS;
 const PLATE = px(COOKED) / DAYS;
 
-const START = 0.8;
-const EACH = 0.32;
-const FALL = 0.3;
+const START = 0.4;
+const EACH = 0.18;
+const FALL = 0.24;
 const DONE = START + (DAYS - 1) * EACH + FALL; // the last box lands, over the line
-const GROW = DONE + 0.5;
+const GROW = DONE + 0.25;
 
 /**
  * Seven dinners, day by day: takeaway boxes on the left, home plates on the right, against the
@@ -36,7 +36,7 @@ export function SavingsScene({ lang, still }: { lang: LanguageCode; still: boole
     <>
       <div className="absolute inset-x-0 bottom-[78px]" style={{ height: TALL }}>
         {/* Ordering in. It wobbles when it goes over. */}
-        <m.div className="absolute bottom-0 left-[8px] h-full w-[122px]" style={{ originY: 1 }} initial={false} animate={still ? { rotate: 0 } : { rotate: [0, -3, 2.4, -1.4, 0] }} transition={{ delay: DONE, duration: 0.6 }}>
+        <m.div className="absolute bottom-0 left-[8px] h-full w-[122px]" style={{ originY: 1 }} initial={false} animate={still ? { rotate: 0 } : { rotate: [0, -3, 2.4, -1.4, 0] }} transition={{ delay: DONE, duration: 0.45 }}>
           {Array.from({ length: DAYS }, (_, d) => (
             <m.div key={d} className="absolute inset-x-0" style={{ bottom: d * BOX, height: BOX - 2 }} {...drop(d, BOX)}>
               <div className="absolute inset-x-[4px] top-[8px] bottom-0 rounded-b-[11px] bg-[linear-gradient(100deg,#FF7B4D,#E2431C_60%,#A92C0E)]" />
@@ -60,15 +60,15 @@ export function SavingsScene({ lang, still }: { lang: LanguageCode; still: boole
             transition={{ delay: GROW, type: 'spring', stiffness: 120, damping: 15, opacity: { delay: GROW, duration: 0.05 } }}
           >
             <span lang={lang} className="text-[13px] font-semibold">{ft(lang, 'scene.keep')}</span>
-            <span className="text-[31px] leading-[1.1] font-bold tracking-[-0.06em]"><Count to={ORDERED - COOKED} delay={GROW} duration={1.1} still={still} /></span>
+            <span className="text-[31px] leading-[1.1] font-bold tracking-[-0.06em]"><Count to={ORDERED - COOKED} delay={GROW} duration={0.7} still={still} /></span>
           </m.div>
         </div>
 
         {/* The budget line. It flares when the boxes break it. */}
-        <m.div className="absolute inset-x-0" style={{ bottom: px(BUDGET), originX: 0 }} initial={still ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.25, duration: 0.5, ease: [0.3, 0, 0.1, 1] }}>
+        <m.div className="absolute inset-x-0" style={{ bottom: px(BUDGET), originX: 0 }} initial={still ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ delay: 0.1, duration: 0.35, ease: [0.3, 0, 0.1, 1] }}>
           <div className="h-[2px] w-full bg-[repeating-linear-gradient(90deg,var(--color-ink)_0_8px,transparent_8px_14px)] mix-blend-difference" />
         </m.div>
-        <m.div className="absolute left-1/2 z-10 w-[88px] rounded-[16px] bg-ink py-[7px] text-center text-paper" style={{ bottom: px(BUDGET) + 1, x: '-50%', y: '50%' }} initial={still ? false : { scale: 0 }} animate={still ? { scale: 1 } : { scale: [0, 1, 1, 1.16, 1] }} transition={{ delay: 0.5, duration: DONE - 0.1, times: [0, 0.12, 0.86, 0.92, 1] }}>
+        <m.div className="absolute left-1/2 z-10 w-[88px] rounded-[16px] bg-ink py-[7px] text-center text-paper" style={{ bottom: px(BUDGET) + 1, x: '-50%', y: '50%' }} initial={still ? false : { scale: 0 }} animate={still ? { scale: 1 } : { scale: [0, 1, 1, 1.16, 1] }} transition={{ delay: 0.25, duration: DONE - 0.1, times: [0, 0.12, 0.86, 0.92, 1] }}>
           <span lang={lang} className="block text-[11px] leading-[14px] font-semibold">{ft(lang, 'scene.budget')}</span>
           <span className="block text-[17px] leading-[20px] font-bold tracking-[-0.04em]">{formatPaise(BUDGET * 100)}</span>
         </m.div>
